@@ -44,7 +44,7 @@ python -m pytest airflow/tests/ tests/ -v
 ## Test counts (as of 2026-04-08)
 - ml_engine: 145 (all pass)
 - event_generator: 60
-- kafka_consumer: 7
+- kafka_consumer: 34
 - search_assistant: 37
 - dashboard: 64 (11 test files)
 - airflow SLA: 5

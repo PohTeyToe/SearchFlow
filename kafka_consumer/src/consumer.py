@@ -7,11 +7,13 @@ import time
 from typing import Any
 
 import duckdb
-from confluent_kafka import Consumer, KafkaError
+from confluent_kafka import Consumer, KafkaError, TopicPartition
 
 from . import config
 
 logger = logging.getLogger(__name__)
+
+RETRY_DELAY_SECONDS = 2.0
 
 
 class SearchFlowConsumer:
@@ -24,17 +26,25 @@ class SearchFlowConsumer:
             "auto.offset.reset": config.KAFKA_AUTO_OFFSET_RESET,
             "enable.auto.commit": False,
         })
-        self.consumer.subscribe(config.TOPICS)
+        self.consumer.subscribe(config.TOPICS, on_assign=self._on_assign)
         self._running = True
         self._batch: list[dict[str, Any]] = []
-        self._last_flush = time.time()
+        # Next offset per (topic, partition), covering only messages batched or deliberately skipped
+        self._offsets: dict[tuple[str, int], int] = {}
+        self._last_flush = time.monotonic()
+        self._retry_at = 0.0
+        self._paused = False
 
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
 
     def _signal_handler(self, signum, frame):
-        logger.info("Shutdown signal received, finishing current batch...")
+        # No logging here: interrupting another log call raises, and the stop request would be lost
         self._running = False
+
+    def _on_assign(self, consumer, partitions):
+        # A partition paused here, moved to another consumer and handed back may still be paused
+        self._paused = True
 
     def run(self):
         """Main consumer loop."""
@@ -43,12 +53,13 @@ class SearchFlowConsumer:
         )
         try:
             while self._running:
+                if self._flush_due():
+                    self._flush_batch()
+                self._pause_while_full()
+
                 msg = self.consumer.poll(timeout=1.0)
 
                 if msg is None:
-                    # No message, check time-based flush
-                    if self._batch and (time.time() - self._last_flush) >= config.BATCH_TIMEOUT_SECONDS:
-                        self._flush_batch()
                     continue
 
                 if msg.error():
@@ -60,62 +71,90 @@ class SearchFlowConsumer:
 
                 # Deserialize message
                 try:
-                    event = json.loads(msg.value().decode("utf-8"))
-                except (json.JSONDecodeError, UnicodeDecodeError) as e:
-                    logger.error("Failed to deserialize message: %s", e)
+                    event = json.loads((msg.value() or b"").decode("utf-8"))
+                    # Serialized here because nesting can be shallow enough to parse but too deep to write back
+                    payload = json.dumps(event)
+                except (ValueError, RecursionError) as e:
+                    logger.error(
+                        "Skipping undecodable message at %s[%s]@%s: %s",
+                        msg.topic(), msg.partition(), msg.offset(), e,
+                    )
+                    self._offsets[msg.topic(), msg.partition()] = msg.offset() + 1
                     continue
 
                 self._batch.append({
                     "event": event,
+                    "payload": payload,
                     "topic": msg.topic(),
                     "partition": msg.partition(),
                     "offset": msg.offset(),
                 })
+                self._offsets[msg.topic(), msg.partition()] = msg.offset() + 1
 
-                # Size-based flush
-                if len(self._batch) >= config.BATCH_SIZE:
-                    self._flush_batch()
-
+            logger.info("Shutdown requested, finishing current batch...")
         finally:
-            # Flush remaining
-            if self._batch:
+            try:
                 self._flush_batch()
-            self.consumer.close()
-            logger.info("Consumer shut down cleanly")
+            finally:
+                self.consumer.close()
+                if self._batch:
+                    logger.error(
+                        "Consumer shut down with %d messages uncommitted, they will be replayed on restart",
+                        len(self._batch),
+                    )
+                else:
+                    logger.info("Consumer shut down cleanly")
+
+    def _batch_full(self):
+        # An empty batch is never full, even with BATCH_SIZE=0
+        return len(self._batch) >= max(1, config.BATCH_SIZE)
+
+    def _flush_due(self):
+        """True when the batch is full or old enough, unless a write failed within the last RETRY_DELAY_SECONDS."""
+        now = time.monotonic()
+        if not self._offsets or now < self._retry_at:
+            return False
+        return self._batch_full() or now - self._last_flush >= config.BATCH_TIMEOUT_SECONDS
+
+    def _pause_while_full(self):
+        """Stop fetching while a full batch cannot be written, so an outage cannot grow it.
+
+        poll() must still be called, or Kafka removes the consumer from its group.
+        """
+        if self._batch_full():
+            # Repeated on every pass: a rebalance can hand over partitions that are not paused
+            self.consumer.pause(self.consumer.assignment())
+            self._paused = True
+        elif self._paused:
+            self.consumer.resume(self.consumer.assignment())
+            self._paused = False
 
     def _flush_batch(self):
-        """Insert accumulated messages into DuckDB with retry on write lock."""
-        if not self._batch:
+        """Try once to insert accumulated messages into DuckDB, then commit their offsets.
+
+        If the write fails, the batch is kept and its offsets stay uncommitted: the main loop
+        retries it, a restart replays it, and event_id removes duplicates.
+        """
+        if not self._offsets:
             return
 
-        max_retries = 5
-        base_delay = 1.0
-
-        for attempt in range(max_retries):
-            try:
+        try:
+            if self._batch:
                 self._insert_batch()
-                self.consumer.commit()
-                logger.info("Flushed %d messages to DuckDB", len(self._batch))
-                self._batch.clear()
-                self._last_flush = time.time()
-                return
-            except duckdb.IOException as e:
-                if attempt < max_retries - 1:
-                    delay = min(base_delay * (2 ** attempt), 30)
-                    logger.warning(
-                        "DuckDB write lock, retrying in %.1fs (attempt %d/%d): %s",
-                        delay, attempt + 1, max_retries, e,
-                    )
-                    time.sleep(delay)
-                else:
-                    logger.error(
-                        "Failed to write to DuckDB after %d retries, committing offsets to avoid infinite retry loop. "
-                        "Data loss accepted for %d messages: %s",
-                        max_retries, len(self._batch), e,
-                    )
-                    self.consumer.commit()
-                    self._batch.clear()
-                    self._last_flush = time.time()
+        except duckdb.IOException as e:
+            logger.warning(
+                "DuckDB write lock or I/O error, keeping %d messages uncommitted: %s",
+                len(self._batch), e,
+            )
+            self._retry_at = time.monotonic() + RETRY_DELAY_SECONDS
+            return
+
+        # Not a bare commit(): the poll position may already be ahead of what was stored
+        self.consumer.commit(offsets=[TopicPartition(t, p, o) for (t, p), o in self._offsets.items()])
+        logger.info("Flushed %d messages to DuckDB", len(self._batch))
+        self._batch.clear()
+        self._offsets.clear()
+        self._last_flush = time.monotonic()
 
     def _insert_batch(self):
         """Insert batch into DuckDB raw tables."""
@@ -141,12 +180,18 @@ class SearchFlowConsumer:
                 """)
                 for item in items:
                     event = item["event"]
-                    event_id = event.get("event_id", "")
                     batch_id = f"kafka-{item['partition']}-{item['offset']}"
+                    # A shared "" key would make INSERT OR IGNORE drop every later event without an ID
+                    event_id = event.get("event_id") or batch_id
+                    if type(event_id) is int:
+                        event_id = str(event_id)
+                    elif not isinstance(event_id, str):
+                        # DuckDB rejects some lists and objects, and every NaN or true would share one key
+                        event_id = batch_id
                     conn.execute(
                         f"INSERT OR IGNORE INTO {table} (event_id, payload, source_file, batch_id) "
                         "VALUES (?, ?, 'kafka', ?)",
-                        [event_id, json.dumps(event), batch_id],
+                        [event_id, item["payload"], batch_id],
                     )
         finally:
             conn.close()

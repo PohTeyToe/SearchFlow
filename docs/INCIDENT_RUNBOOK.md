@@ -27,9 +27,9 @@ This document covers the 5 most common failure modes in SearchFlow. Each scenari
 
 1. **Confirm the lag.** Open Grafana at http://localhost:3001 and navigate to the Kafka Metrics dashboard. Check the Consumer Lag panel. Alternatively, run the PromQL query:
    ```
-   kafka_consumergroup_lag{group="searchflow-consumer-group"}
+   kafka_consumergroup_lag{group="searchflow-consumers"}
    ```
-   If the value is below 1000, the alert may have auto-resolved. Verify the alert history in Prometheus at http://localhost:9090/alerts.
+   `group` must match `KAFKA_GROUP_ID` (`searchflow-consumers` unless overridden). An empty result does not mean zero lag: check the group name and that the exporter is up. If the value is below 1000, the alert may have auto-resolved. Verify the alert history in Prometheus at http://localhost:9090/alerts.
 
 2. **Check consumer health.** Verify the Kafka consumer container is running:
    ```bash
@@ -38,25 +38,26 @@ This document covers the 5 most common failure modes in SearchFlow. Each scenari
    ```
    Look for connection errors, deserialization failures, or OOM kills. Check Loki for recent errors:
    ```
-   {container="searchflow-kafka-consumer"} |= "error" | logfmt
+   {container="searchflow-kafka-consumer"} |~ "(?i)error|skipping|write lock"
    ```
 
 3. **Check broker health.** Verify Kafka brokers are reachable and partitions are healthy:
    ```bash
-   docker exec searchflow-kafka kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic search-events
+   docker exec searchflow-kafka kafka-topics.sh --bootstrap-server localhost:9092 --describe --topic searchflow.search-events
    ```
    Look for under-replicated partitions or offline leaders.
 
 4. **Check DuckDB write contention.** The consumer uses batch inserts with write-lock retry. If DuckDB is locked by a long-running dbt transformation or Spark job, inserts will back up. Check for active connections:
    ```bash
-   docker logs --tail 50 searchflow-kafka-consumer | grep "write lock"
+   docker logs --tail 50 searchflow-kafka-consumer 2>&1 | grep "write lock"
    ```
+   While DuckDB is unavailable the consumer holds at most about one batch (`BATCH_SIZE`), stops fetching, leaves offsets uncommitted and retries every 2 to 3 seconds, so lag grows until the lock clears and then drains without a restart. A restart resumes from the last committed offset and `event_id` removes duplicates, so no manual replay is needed as long as the outage is shorter than Kafka retention.
 
-5. **Remediate.** If the consumer is crashed, restart it: `docker restart searchflow-kafka-consumer`. If DuckDB is locked, wait for the blocking query to finish or restart the blocking container. If the topic has excessive partitions relative to consumer instances, scale consumers in `docker-compose.yml`.
+5. **Remediate.** Compose restarts the consumer after a crash (`restart: on-failure`). If it stopped cleanly or is stuck, restart it: `docker restart searchflow-kafka-consumer`. If it keeps crashing, the same message is probably being replayed each time. Read the traceback, then use the consumer group command under General Diagnostic Commands to find the committed offsets: the message is usually within `BATCH_SIZE` messages after one of them. Escalate with its topic, partition and offset; moving offsets past it can also lose uncommitted messages before it. If DuckDB is locked, wait for the blocking query to finish or restart the blocking container; restarting the consumer does not help. If the logged error is not a lock conflict, fix the path, disk or permissions it names. Any open DuckDB session blocks writes, even a read-only one, so close yours after checking. Do not add consumer instances: DuckDB allows one writing process at a time, so they would block each other.
 
 6. **Verify recovery.** Watch the lag metric decrease in the Kafka Metrics dashboard. Confirm new events appear in DuckDB:
    ```sql
-   SELECT max(event_timestamp) FROM raw_events.search_events;
+   SELECT max(ingested_at) FROM raw.search_events;
    ```
 
 ### Escalation
@@ -259,7 +260,7 @@ Escalate if error rate remains above 5% after container restart, if the root cau
 
 3. **Check DuckDB directly.** Query the most recent timestamps in key tables:
    ```sql
-   SELECT 'raw_events' as layer, max(event_timestamp) as latest FROM raw_events.search_events
+   SELECT 'raw' as layer, max(ingested_at) as latest FROM raw.search_events
    UNION ALL
    SELECT 'staging', max(event_timestamp) FROM staging.stg_search_events
    UNION ALL
@@ -271,9 +272,9 @@ Escalate if error rate remains above 5% after container restart, if the root cau
    {container=~"searchflow-.*"} |= "connection refused" or |= "timeout"
    ```
 
-5. **Remediate.** Restart the stalled component. If ingestion is blocked, restart the Kafka consumer or event generator. If transformation is stuck, clear the failed dbt task in Airflow. If reverse-ETL is failing, check PostgreSQL connectivity.
+5. **Remediate.** Restart the stalled component. If ingestion is blocked, follow Scenario 1 for the Kafka consumer, or restart the event generator. If transformation is stuck, clear the failed dbt task in Airflow. If reverse-ETL is failing, check PostgreSQL connectivity.
 
-6. **Backfill if needed.** If there is a significant data gap, trigger a backfill:
+6. **Backfill if needed.** Events after the committed Kafka offset need no backfill: the consumer resumes there. Messages it logged as skipped are already behind that offset and will not be retried. For a gap in data loaded by `ingestion_dag`, trigger a backfill:
    ```bash
    docker exec searchflow-airflow-scheduler airflow dags backfill ingestion_dag -s <start_date> -e <end_date>
    ```
@@ -306,4 +307,4 @@ Escalate if data staleness exceeds 1 hour for ingestion sources, 4 hours for tra
 | `docker exec searchflow-airflow-scheduler dbt test` | Run all dbt tests |
 | `docker exec searchflow-airflow-scheduler airflow dags list` | List all registered DAGs |
 | `docker exec searchflow-airflow-scheduler airflow dags trigger <dag_id>` | Manually trigger a DAG run |
-| `docker exec searchflow-kafka kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group searchflow-consumer-group --describe` | Describe consumer group lag per partition |
+| `docker exec searchflow-kafka kafka-consumer-groups.sh --bootstrap-server localhost:9092 --group searchflow-consumers --describe` | Describe consumer group lag per partition |
