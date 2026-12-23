@@ -95,9 +95,9 @@ segmented AS (
                 WHEN u.days_since_last_seen < 30 THEN 10
                 ELSE 0
               END
-        ))) AS engagement_score,
+        )))::DOUBLE AS engagement_score,
         
-        CURRENT_TIMESTAMP AS segmented_at
+        timezone('UTC', CURRENT_TIMESTAMP) AS segmented_at
         
     FROM users u
     LEFT JOIN recent_searches rs ON u.user_id = rs.user_id

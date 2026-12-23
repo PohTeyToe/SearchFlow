@@ -86,7 +86,8 @@ ranked_recommendations AS (
         supporting_users,
         ROW_NUMBER() OVER (
             PARTITION BY user_id 
-            ORDER BY raw_score DESC
+            -- Break ties by destination so rebuilding unchanged data keeps the same top 10
+            ORDER BY raw_score DESC, destination
         ) AS rank
     FROM candidate_recommendations
     WHERE raw_score > 1  -- Minimum threshold for quality
@@ -98,6 +99,6 @@ SELECT
     ROUND(recommendation_score, 4) AS recommendation_score,
     supporting_users,
     rank,
-    CURRENT_TIMESTAMP AS generated_at
+    timezone('UTC', CURRENT_TIMESTAMP) AS generated_at
 FROM ranked_recommendations
 WHERE rank <= 10  -- Top 10 recommendations per user

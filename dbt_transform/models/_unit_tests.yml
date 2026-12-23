@@ -8,8 +8,8 @@ unit_tests:
     given:
       - input: ref('stg_search_events')
         rows:
-          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel paris", result_count: 5, destination: "Paris", geo_country: "FR", device_type: "desktop", platform: "web"}
-          - {event_id: "e2", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:05:00", search_query: "hotel paris cheap", result_count: 3, destination: "Paris", geo_country: "FR", device_type: "desktop", platform: "web"}
+          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel paris", results_count: 5, geo_country: "FR", device_type: "desktop", platform: "web"}
+          - {event_id: "e2", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:05:00", search_query: "hotel paris cheap", results_count: 3, geo_country: "FR", device_type: "desktop", platform: "web"}
       - input: ref('stg_click_events')
         rows: []
       - input: ref('stg_conversion_events')
@@ -24,8 +24,8 @@ unit_tests:
     given:
       - input: ref('stg_search_events')
         rows:
-          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", result_count: 5, destination: "Paris", geo_country: "FR", device_type: "desktop", platform: "web"}
-          - {event_id: "e2", session_id: "sess2", user_id: "u1", event_timestamp: "2024-01-01 11:00:00", search_query: "resort", result_count: 3, destination: "London", geo_country: "GB", device_type: "mobile", platform: "ios"}
+          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", results_count: 5, geo_country: "FR", device_type: "desktop", platform: "web"}
+          - {event_id: "e2", session_id: "sess2", user_id: "u1", event_timestamp: "2024-01-01 11:00:00", search_query: "resort", results_count: 3, geo_country: "GB", device_type: "mobile", platform: "ios"}
       - input: ref('stg_click_events')
         rows: []
       - input: ref('stg_conversion_events')
@@ -43,7 +43,7 @@ unit_tests:
     given:
       - input: ref('stg_search_events')
         rows:
-          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", result_count: 5, destination: "Paris", geo_country: "FR", device_type: "desktop", platform: "web"}
+          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", results_count: 5, geo_country: "FR", device_type: "desktop", platform: "web"}
       - input: ref('stg_click_events')
         rows: []
       - input: ref('stg_conversion_events')
@@ -58,7 +58,7 @@ unit_tests:
     given:
       - input: ref('stg_search_events')
         rows:
-          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", result_count: 5, destination: "Paris", geo_country: "FR", device_type: "desktop", platform: "web"}
+          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", results_count: 5, geo_country: "FR", device_type: "desktop", platform: "web"}
       - input: ref('stg_click_events')
         rows:
           - {event_id: "c1", session_id: "sess1", search_event_id: "e1", user_id: "u1", event_timestamp: "2024-01-01 10:00:30", result_position: 2, result_destination: "Paris", result_price: 150.0, result_type: "hotel", result_provider: "booking"}
@@ -74,7 +74,7 @@ unit_tests:
     given:
       - input: ref('stg_search_events')
         rows:
-          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", result_count: 5, destination: "Paris", geo_country: "FR", device_type: "desktop", platform: "web"}
+          - {event_id: "e1", session_id: "sess1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel", results_count: 5, geo_country: "FR", device_type: "desktop", platform: "web"}
       - input: ref('stg_click_events')
         rows:
           - {event_id: "c1", session_id: "sess1", search_event_id: "e1", user_id: "u1", event_timestamp: "2024-01-01 10:00:30", result_position: 1, result_destination: "Paris", result_price: 200.0, result_type: "hotel", result_provider: "expedia"}
@@ -85,7 +85,38 @@ unit_tests:
       rows:
         - {session_id: "sess1", session_outcome: "converted", click_count: 1, conversion_count: 1}
 
+  - name: test_click_position_null_without_clicks
+    description: "A session without clicks has no click position, so it cannot pull averages toward 0"
+    model: int_search_sessions
+    given:
+      - input: ref('stg_search_events')
+        rows:
+          - {event_id: "e1", session_id: "sess1", event_timestamp: "2024-01-01 10:00:00", search_query: "hotel"}
+          - {event_id: "e2", session_id: "sess2", event_timestamp: "2024-01-01 11:00:00", search_query: "hotel"}
+      - input: ref('stg_click_events')
+        rows:
+          - {event_id: "c1", session_id: "sess1", search_event_id: "e1", result_position: 3}
+      - input: ref('stg_conversion_events')
+        rows: []
+    expect:
+      rows:
+        - {session_id: "sess1", click_count: 1, avg_click_position: 3.0}
+        - {session_id: "sess2", click_count: 0, avg_click_position: null}
+
   # ── Metric edge cases ──────────────────────────────────────────────
+
+  - name: test_funnel_ignores_sessions_without_a_click_position
+    model: fct_search_funnel
+    given:
+      - input: ref('int_search_sessions')
+        rows:
+          - {session_id: "s1", platform: "web", session_start: "2024-01-01 10:00:00", avg_click_position: 3.0}
+          - {session_id: "s2", platform: "web", session_start: "2024-01-01 11:00:00", avg_click_position: null}
+          - {session_id: "s3", platform: "mobile", session_start: "2024-01-01 12:00:00", avg_click_position: null}
+    expect:
+      rows:
+        - {platform: "web", avg_click_position: 3.0}
+        - {platform: "mobile", avg_click_position: null}
 
   - name: test_ctr_zero_searches
     description: "CTR is 0 when there are zero searches (no division by zero)"
@@ -118,6 +149,10 @@ unit_tests:
       - input: ref('dim_users')
         rows:
           - {user_id: "u1", first_seen_at: "2024-01-01 00:00:00", last_seen_at: "2024-03-01 00:00:00", days_since_last_seen: 5, account_age_days: 60, total_sessions: 50, lifetime_searches: 200, lifetime_clicks: 150, lifetime_conversions: 30, lifetime_revenue: 3000.0, lifetime_commission: 300.0, primary_platform: "web", primary_device: "desktop", primary_country: "US", avg_session_duration: 15.0, avg_ctr: 0.75, avg_conversion_rate: 0.2, lifetime_ctr: 0.75, lifetime_conversion_rate: 0.2, revenue_per_session: 60.0, avg_order_value: 100.0}
+      - input: ref('stg_search_events')
+        rows: []
+      - input: ref('stg_conversion_events')
+        rows: []
     expect:
       rows:
         - {user_id: "u1", segment: "high_value"}
@@ -144,13 +179,52 @@ unit_tests:
     given:
       - input: ref('stg_click_events')
         rows:
-          - {event_id: "c1", session_id: "s1", search_event_id: "e1", user_id: "u1", event_timestamp: "2024-01-01 10:00:00", result_position: 1, result_destination: "Paris", result_price: 150.0, result_type: "hotel", result_provider: "booking"}
-          - {event_id: "c2", session_id: "s1", search_event_id: "e1", user_id: "u1", event_timestamp: "2024-01-01 10:01:00", result_position: 2, result_destination: "London", result_price: 200.0, result_type: "hotel", result_provider: "expedia"}
-          - {event_id: "c3", session_id: "s2", search_event_id: "e2", user_id: "u2", event_timestamp: "2024-01-02 10:00:00", result_position: 1, result_destination: "Paris", result_price: 180.0, result_type: "hotel", result_provider: "booking"}
-          - {event_id: "c4", session_id: "s2", search_event_id: "e2", user_id: "u2", event_timestamp: "2024-01-02 10:01:00", result_position: 2, result_destination: "London", result_price: 220.0, result_type: "hotel", result_provider: "kayak"}
+          - {event_id: "c1", user_id: "u1", result_destination: "Paris"}
+          - {event_id: "c2", user_id: "u1", result_destination: "London"}
+          - {event_id: "c3", user_id: "u2", result_destination: "Paris"}
+          - {event_id: "c4", user_id: "u2", result_destination: "London"}
+          - {event_id: "c5", user_id: "u1", result_destination: "Rome"}
       - input: ref('stg_conversion_events')
         rows:
-          - {event_id: "cv1", session_id: "s1", click_event_id: "c1", user_id: "u1", event_timestamp: "2024-01-01 10:05:00", booking_value: 150.0, commission: 15.0, product_type: "hotel", provider: "booking"}
+          - {event_id: "cv1", click_event_id: "c1"}
+          - {event_id: "cv2", click_event_id: "c2"}
+          - {event_id: "cv3", click_event_id: "c3"}
+          - {event_id: "cv4", click_event_id: "c4"}
+          - {event_id: "cv5", click_event_id: "c5"}
     expect:
       rows:
-        - {user_id: "u2"}
+        - {user_id: "u2", recommended_destination: "Rome", recommendation_score: 1.0}
+
+  - name: test_recommendation_ties_ranked_by_destination
+    description: "Higher scores rank first and equal scores rank by destination, so rebuilds give the same list"
+    model: mart_recommendations
+    given:
+      - input: ref('stg_click_events')
+        rows:
+          - {event_id: "c1", user_id: "u1", result_destination: "Paris"}
+          - {event_id: "c2", user_id: "u1", result_destination: "London"}
+          - {event_id: "c3", user_id: "u1", result_destination: "Rome"}
+          - {event_id: "c4", user_id: "u2", result_destination: "Paris"}
+          - {event_id: "c5", user_id: "u2", result_destination: "London"}
+          - {event_id: "c6", user_id: "u2", result_destination: "Rome"}
+          - {event_id: "c7", user_id: "u2", result_destination: "Oslo"}
+          - {event_id: "c8", user_id: "u2", result_destination: "Madrid"}
+          - {event_id: "c9", user_id: "u2", result_destination: "Lima"}
+          - {event_id: "c10", user_id: "u2", result_destination: "Berlin"}
+          - {event_id: "c11", user_id: "u2", result_destination: "Zurich"}
+      - input: ref('stg_conversion_events')
+        rows:
+          - {event_id: "cv1", click_event_id: "c1"}
+          - {event_id: "cv2", click_event_id: "c2"}
+          - {event_id: "cv3", click_event_id: "c3"}
+          - {event_id: "cv4", click_event_id: "c4"}
+          - {event_id: "cv5", click_event_id: "c5"}
+          - {event_id: "cv6", click_event_id: "c6"}
+          - {event_id: "cv7", click_event_id: "c11"}
+    expect:
+      rows:
+        - {user_id: "u1", recommended_destination: "Zurich", rank: 1, recommendation_score: 1.0}
+        - {user_id: "u1", recommended_destination: "Berlin", rank: 2, recommendation_score: 0.5}
+        - {user_id: "u1", recommended_destination: "Lima", rank: 3, recommendation_score: 0.5}
+        - {user_id: "u1", recommended_destination: "Madrid", rank: 4, recommendation_score: 0.5}
+        - {user_id: "u1", recommended_destination: "Oslo", rank: 5, recommendation_score: 0.5}

@@ -91,6 +91,7 @@ models:
 
       - name: avg_click_position
         data_type: DOUBLE
+        description: "Mean of session average click positions. NULL when no session had a click"
 
       - name: avg_queries_per_session
         data_type: DOUBLE

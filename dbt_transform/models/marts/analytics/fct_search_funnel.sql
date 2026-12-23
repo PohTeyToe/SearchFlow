@@ -31,30 +31,30 @@ SELECT
     
     -- Funnel metrics
     COUNT(DISTINCT session_id) AS total_sessions,
-    SUM(search_count) AS total_searches,
-    SUM(click_count) AS total_clicks,
-    SUM(conversion_count) AS total_conversions,
+    SUM(search_count)::BIGINT AS total_searches,
+    SUM(click_count)::BIGINT AS total_clicks,
+    SUM(conversion_count)::BIGINT AS total_conversions,
     
     -- Revenue metrics
-    SUM(total_booking_value) AS total_revenue,
-    SUM(total_commission) AS total_commission,
+    SUM(total_booking_value)::DOUBLE AS total_revenue,
+    SUM(total_commission)::DOUBLE AS total_commission,
     
     -- Funnel rates
     CASE 
         WHEN SUM(search_count) > 0 
-        THEN CAST(SUM(click_count) AS FLOAT) / SUM(search_count) 
+        THEN CAST(SUM(click_count) AS DOUBLE) / SUM(search_count)
         ELSE 0 
     END AS click_through_rate,
     
     CASE 
         WHEN SUM(click_count) > 0 
-        THEN CAST(SUM(conversion_count) AS FLOAT) / SUM(click_count) 
+        THEN CAST(SUM(conversion_count) AS DOUBLE) / SUM(click_count)
         ELSE 0 
     END AS conversion_rate,
     
     CASE 
         WHEN SUM(search_count) > 0 
-        THEN CAST(SUM(conversion_count) AS FLOAT) / SUM(search_count) 
+        THEN CAST(SUM(conversion_count) AS DOUBLE) / SUM(search_count)
         ELSE 0 
     END AS search_to_conversion_rate,
     
@@ -77,9 +77,9 @@ SELECT
     END AS revenue_per_session,
     
     -- Outcome distribution
-    SUM(CASE WHEN session_outcome = 'converted' THEN 1 ELSE 0 END) AS converted_sessions,
-    SUM(CASE WHEN session_outcome = 'engaged' THEN 1 ELSE 0 END) AS engaged_sessions,
-    SUM(CASE WHEN session_outcome = 'bounced' THEN 1 ELSE 0 END) AS bounced_sessions
+    SUM(CASE WHEN session_outcome = 'converted' THEN 1 ELSE 0 END)::BIGINT AS converted_sessions,
+    SUM(CASE WHEN session_outcome = 'engaged' THEN 1 ELSE 0 END)::BIGINT AS engaged_sessions,
+    SUM(CASE WHEN session_outcome = 'bounced' THEN 1 ELSE 0 END)::BIGINT AS bounced_sessions
 
 FROM sessions
 GROUP BY 1, 2, 3, 4, 5, 6

@@ -50,7 +50,7 @@ features as (
             WHEN 'Non Refund' THEN 1
             WHEN 'Refundable' THEN 2
             ELSE 0
-        END as deposit_type_encoded,
+        END::BIGINT as deposit_type_encoded,
 
         -- Market segment encoding (alphabetical ordinal, must match Python MARKET_SEGMENT_MAP)
         CASE market_segment
@@ -63,7 +63,7 @@ features as (
             WHEN 'Online TA' THEN 6
             WHEN 'Undefined' THEN 7
             ELSE 0
-        END as market_segment_encoded,
+        END::BIGINT as market_segment_encoded,
 
         -- Customer type encoding (alphabetical ordinal, must match Python CUSTOMER_TYPE_MAP)
         CASE customer_type
@@ -72,7 +72,7 @@ features as (
             WHEN 'Transient' THEN 2
             WHEN 'Transient-Party' THEN 3
             ELSE 0
-        END as customer_type_encoded,
+        END::BIGINT as customer_type_encoded,
 
         -- Weekend stay ratio (handle division by zero)
         CASE

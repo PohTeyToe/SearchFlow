@@ -29,13 +29,13 @@ user_metrics AS (
         
         -- Activity counts
         COUNT(DISTINCT session_id) AS total_sessions,
-        SUM(search_count) AS lifetime_searches,
-        SUM(click_count) AS lifetime_clicks,
-        SUM(conversion_count) AS lifetime_conversions,
+        SUM(search_count)::BIGINT AS lifetime_searches,
+        SUM(click_count)::BIGINT AS lifetime_clicks,
+        SUM(conversion_count)::BIGINT AS lifetime_conversions,
         
         -- Revenue
-        SUM(total_booking_value) AS lifetime_revenue,
-        SUM(total_commission) AS lifetime_commission,
+        SUM(total_booking_value)::DOUBLE AS lifetime_revenue,
+        SUM(total_commission)::DOUBLE AS lifetime_commission,
         
         -- Most common values (simplified mode calculation)
         -- In production, use a proper mode function
@@ -86,13 +86,13 @@ SELECT
     -- Calculated lifetime rates
     CASE 
         WHEN lifetime_searches > 0 
-        THEN CAST(lifetime_clicks AS FLOAT) / lifetime_searches 
+        THEN CAST(lifetime_clicks AS DOUBLE) / lifetime_searches
         ELSE 0 
     END AS lifetime_ctr,
     
     CASE 
         WHEN lifetime_clicks > 0 
-        THEN CAST(lifetime_conversions AS FLOAT) / lifetime_clicks 
+        THEN CAST(lifetime_conversions AS DOUBLE) / lifetime_clicks
         ELSE 0 
     END AS lifetime_conversion_rate,
     

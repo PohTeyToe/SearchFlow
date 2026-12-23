@@ -85,7 +85,8 @@ SELECT
     ss.search_count,
     ss.unique_queries,
     COALESCE(sc.click_count, 0) AS click_count,
-    COALESCE(sc.avg_click_position, 0) AS avg_click_position,
+    -- Positions start at 1, so a session without clicks has no position (NULL, not 0)
+    sc.avg_click_position,
     COALESCE(scv.conversion_count, 0) AS conversion_count,
     COALESCE(scv.total_booking_value, 0) AS total_booking_value,
     COALESCE(scv.total_commission, 0) AS total_commission,
