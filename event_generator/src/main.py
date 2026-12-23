@@ -2,11 +2,14 @@
 
 import signal
 import time
+from collections.abc import Iterator
 from datetime import datetime
+from itertools import islice
+from typing import Any
 
 import click
 
-from .config import config
+from .config import cfg
 from .generator import EventGenerator
 from .publishers import Publisher, create_publisher
 
@@ -71,16 +74,16 @@ def main(
 
     # Update config if rate specified
     if rate:
-        config.events_per_second = rate
+        cfg.events_per_second = rate
 
     # Create generator and publisher
-    generator = EventGenerator(config)
+    generator = EventGenerator(cfg)
     publisher = create_publisher(output)
 
     print("🚀 SearchFlow Event Generator")
     print(f"   Mode: {mode}")
     print(f"   Output: {output}")
-    print(f"   Rate: {config.events_per_second} events/sec")
+    print(f"   Rate: {cfg.events_per_second} events/sec")
     print()
 
     try:
@@ -95,27 +98,28 @@ def main(
         print("\n✅ Generator stopped.")
 
 
+def _event_stream(generator: EventGenerator) -> Iterator[dict[str, Any]]:
+    """Yield events from back-to-back sessions, starting a session only when its first event is needed."""
+    while True:
+        yield from generator.generate_session()
+
+
 def run_batch(generator: EventGenerator, publisher: Publisher, count: int):
     """Generate a fixed number of events at configured rate."""
     print(f"📊 Generating {count:,} events...")
 
+    events = _event_stream(generator)
     events_generated = 0
     start_time = time.time()
 
     while events_generated < count and not shutdown_requested:
         batch_start = time.time()
-        batch_size = min(config.events_per_second, count - events_generated)
+        batch_size = min(cfg.events_per_second, count - events_generated)
 
-        # Generate sessions until we hit batch size
-        batch_events = 0
-        while batch_events < batch_size:
-            for event in generator.generate_session():
-                publisher.publish(event)
-                batch_events += 1
-                events_generated += 1
-
-                if batch_events >= batch_size:
-                    break
+        # A session that outlasts this batch continues in the next one
+        for event in islice(events, batch_size):
+            publisher.publish(event)
+            events_generated += 1
 
         # Rate limiting
         elapsed = time.time() - batch_start
@@ -163,13 +167,14 @@ def run_continuous(
     duration: int | None
 ):
     """Generate events continuously at configured rate."""
-    print(f"♾️  Continuous mode: {config.events_per_second} events/sec")
+    print(f"♾️  Continuous mode: {cfg.events_per_second} events/sec")
     if duration:
         print(f"   Duration: {duration} seconds")
     else:
         print("   Duration: Until interrupted (Ctrl+C)")
     print()
 
+    events = _event_stream(generator)
     events_generated = 0
     start_time = time.time()
     last_report_time = start_time
@@ -181,16 +186,10 @@ def run_continuous(
 
         batch_start = time.time()
 
-        # Generate one second worth of events
-        batch_events = 0
-        while batch_events < config.events_per_second:
-            for event in generator.generate_session():
-                publisher.publish(event)
-                batch_events += 1
-                events_generated += 1
-
-                if batch_events >= config.events_per_second:
-                    break
+        # One second worth of events; an unfinished session continues in the next second
+        for event in islice(events, cfg.events_per_second):
+            publisher.publish(event)
+            events_generated += 1
 
         # Rate limiting
         elapsed = time.time() - batch_start

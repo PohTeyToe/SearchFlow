@@ -5,6 +5,7 @@ redis>=4.5.0
 faker>=18.0.0
 
 # Data handling
+pandas>=2.0.0
 pydantic>=2.0.0
 
 # Streaming

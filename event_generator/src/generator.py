@@ -90,12 +90,13 @@ class EventGenerator:
         # Generate 1-5 searches per session
         num_searches = random.randint(1, self.config.max_searches_per_session)
         # TODO: handle timezone-aware timestamps
-        base_time = datetime.utcnow()
+        search_time = datetime.utcnow()
+        events: list[SearchEvent | ClickEvent | ConversionEvent] = []
 
         for search_idx in range(num_searches):
             # Time between searches (30 sec to 5 min)
-            time_offset = timedelta(seconds=random.randint(30, 300) * search_idx)
-            search_time = base_time + time_offset
+            if search_idx > 0:
+                search_time += timedelta(seconds=random.randint(30, 300))
 
             # Generate search event
             search = self._generate_search(
@@ -109,7 +110,7 @@ class EventGenerator:
                 utm_source=utm_source,
                 utm_campaign=utm_campaign
             )
-            yield search.to_dict()
+            events.append(search)
 
             # Maybe generate clicks (CTR)
             if random.random() < self.config.click_through_rate:
@@ -125,7 +126,7 @@ class EventGenerator:
                         user_id=user_id,
                         timestamp=click_time
                     )
-                    yield click.to_dict()
+                    events.append(click)
 
                     # Maybe generate conversion (conversion rate of clicks)
                     if random.random() < self.config.conversion_rate:
@@ -137,7 +138,12 @@ class EventGenerator:
                             user_id=user_id,
                             timestamp=conversion_time
                         )
-                        yield conversion.to_dict()
+                        events.append(conversion)
+
+        # Clicks and conversions can land after the next search or click
+        events.sort(key=lambda event: event.timestamp)
+        for event in events:
+            yield event.to_dict()
 
     def _generate_search(
         self,

@@ -1,8 +1,13 @@
 """Tests for event data models and funnel simulation."""
 
 import json
+import random
 import sys
+from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -147,6 +152,48 @@ class TestFunnelSimulation:
         events = list(gen.generate_session())
         session_ids = {e["session_id"] for e in events}
         assert len(session_ids) == 1
+
+
+# ------------------------------------------------------------------
+# Session timeline tests
+# ------------------------------------------------------------------
+
+
+def _time(event: dict) -> datetime:
+    return datetime.fromisoformat(event["timestamp"].removesuffix("Z"))
+
+
+class TestSessionTimeline:
+    """Each session must be a sequence of events that could really happen."""
+
+    @pytest.fixture
+    def sessions(self) -> list[list[dict]]:
+        state = random.getstate()
+        random.seed(42)
+        gen = EventGenerator(Config(click_through_rate=0.9, conversion_rate=0.9))
+        sessions = [list(gen.generate_session()) for _ in range(200)]
+        random.setstate(state)
+        return sessions
+
+    def test_events_are_chronological(self, sessions: list[list[dict]]) -> None:
+        for events in sessions:
+            times = [_time(e) for e in events]
+            assert times == sorted(times)
+
+    def test_searches_are_30_seconds_to_5_minutes_apart(self, sessions: list[list[dict]]) -> None:
+        for events in sessions:
+            times = [_time(e) for e in events if e["event_type"] == "search"]
+            for earlier, later in pairwise(times):
+                assert 30 <= (later - earlier).total_seconds() <= 300
+
+    def test_parent_event_comes_first(self, sessions: list[list[dict]]) -> None:
+        for events in sessions:
+            seen: dict[str, dict] = {}
+            for e in events:
+                parent_id = e.get("search_event_id") or e.get("click_event_id")
+                if parent_id:
+                    assert _time(seen[parent_id]) < _time(e)
+                seen[e["event_id"]] = e
 
 
 # ------------------------------------------------------------------
