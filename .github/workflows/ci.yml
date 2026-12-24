@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install ruff sqlfluff dbt-duckdb>=1.8.0 sqlfluff-templater-dbt
+      - run: pip install ruff sqlfluff 'dbt-duckdb>=1.8.0' sqlfluff-templater-dbt
       - name: Ruff check
         run: ruff check .
       - name: SQLFluff lint
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install dbt-duckdb>=1.8.0
+      - run: pip install 'dbt-duckdb>=1.8.0'
       - name: dbt deps
         working-directory: ./dbt_transform
         run: dbt deps
@@ -51,9 +51,9 @@ jobs:
         run: |
           pip install pytest numpy pandas scikit-learn xgboost shap joblib
           pip install fastapi httpx uvicorn pydantic redis slowapi
-          pip install mlflow>=3.10.0 prometheus-fastapi-instrumentator
+          pip install 'mlflow>=3.10.0' prometheus-fastapi-instrumentator
           pip install structlog pyyaml
-          pip install evidently>=0.4.0
+          pip install 'evidently>=0.4.0'
 
       - name: Install event generator dependencies
         run: pip install click redis confluent-kafka faker pydantic
@@ -93,7 +93,7 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: |
-          pip install numpy pandas scikit-learn xgboost shap joblib mlflow>=3.10.0
+          pip install numpy pandas scikit-learn xgboost shap joblib 'mlflow>=3.10.0'
       - name: Cache hotel bookings dataset
         uses: actions/cache@v4
         with:
