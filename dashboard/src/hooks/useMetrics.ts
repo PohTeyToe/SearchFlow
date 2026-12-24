@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../services';
 import { useMetricsStore } from '../stores';
+import { useRefreshInterval } from './useRefreshInterval';
 
 export function useDataQualityMetrics() {
     const { setQualityMetrics } = useMetricsStore();
@@ -19,6 +20,8 @@ export function useDataQualityMetrics() {
 export function useRecordCounts() {
     const { setRecordCounts } = useMetricsStore();
 
+    const refetchInterval = useRefreshInterval(15000);
+
     return useQuery({
         queryKey: ['record-counts'],
         queryFn: async () => {
@@ -26,13 +29,15 @@ export function useRecordCounts() {
             setRecordCounts(counts);
             return counts;
         },
-        refetchInterval: 15000,
+        refetchInterval,
         staleTime: 10000,
     });
 }
 
 export function usePipelineMetrics() {
     const { setPipelineMetrics } = useMetricsStore();
+
+    const refetchInterval = useRefreshInterval(10000);
 
     return useQuery({
         queryKey: ['pipeline-metrics'],
@@ -41,7 +46,7 @@ export function usePipelineMetrics() {
             setPipelineMetrics(metrics);
             return metrics;
         },
-        refetchInterval: 10000,
+        refetchInterval,
         staleTime: 5000,
     });
 }

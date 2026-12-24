@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { cn } from '../../utils';
+import { churnRiskLevel, cn } from '../../utils';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface ChurnBadgeProps {
@@ -11,7 +11,7 @@ interface ChurnBadgeProps {
 export const ChurnBadge: React.FC<ChurnBadgeProps> = ({ probability, size = 'md' }) => {
     const reduced = useReducedMotion();
     const pct = Math.round(probability * 100);
-    const riskLevel = pct < 30 ? 'low' : pct < 70 ? 'medium' : 'high';
+    const riskLevel = churnRiskLevel(probability);
     const isHighRisk = riskLevel === 'high';
 
     const colors = {

@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, actions, breadc
                     </h1>
                 )}
                 {subtitle && (
-                    <p className="text-xs text-[var(--text-muted)]">{subtitle}</p>
+                    <p className="text-xs text-[var(--text-muted)] truncate">{subtitle}</p>
                 )}
             </div>
 

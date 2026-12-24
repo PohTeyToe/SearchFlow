@@ -2,17 +2,18 @@ import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { AnimatedNumber } from '../motion/AnimatedNumber';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { churnRiskLevel } from '../../utils';
 
 interface RiskGaugeProps {
   probability: number;
   size?: number;
 }
 
-function getRiskLevel(p: number) {
-  if (p < 0.3) return { label: 'Low Risk', color: 'var(--success)' };
-  if (p <= 0.7) return { label: 'Medium Risk', color: 'var(--warning)' };
-  return { label: 'High Risk', color: 'var(--danger)' };
-}
+const RISK_DISPLAY = {
+  low: { label: 'Low Risk', color: 'var(--success)' },
+  medium: { label: 'Medium Risk', color: 'var(--warning)' },
+  high: { label: 'High Risk', color: 'var(--danger)' },
+};
 
 function describeArc(cx: number, cy: number, r: number): string {
   // Semi-circle from 180° (left) to 0° (right)
@@ -28,7 +29,7 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
   const inView = useInView(ref, { once: true });
   const reducedMotion = useReducedMotion();
 
-  const { label, color } = getRiskLevel(probability);
+  const { label, color } = RISK_DISPLAY[churnRiskLevel(probability)];
 
   const cx = size / 2;
   const cy = size / 2;

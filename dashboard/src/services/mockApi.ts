@@ -1,19 +1,17 @@
 import type { DAG, DAGRun, DataQualityMetric, RecordCount, PipelineMetrics, SearchFunnelData, SearchQuery, UserSegment, User, UserProfile, ShapFactor, ActivityEvent } from '../types';
 import type { UserSegment2 } from '../types';
-import { sleep } from '../utils';
+import { churnRiskLevel, sleep } from '../utils';
+import { summarizeFunnel } from '../utils/funnel';
 
 // Simulated delay for API calls
 const API_DELAY = 300;
 
 // --- Time-based helpers for dynamic data ---
 
-/** Returns a multiplier (0.4 to 1.0) based on the current hour to simulate business-hour traffic */
-function timeOfDayMultiplier(): number {
-    const hour = new Date().getHours();
-    // Peak hours: 9-17, trough: 0-6
-    if (hour >= 9 && hour <= 17) return 0.85 + Math.sin((hour - 9) * Math.PI / 8) * 0.15;
-    if (hour >= 18 && hour <= 22) return 0.6 + (22 - hour) * 0.05;
-    return 0.4 + hour * 0.03; // late night / early morning
+/** Share of the current UTC day that has passed, so today's volume only grows until midnight UTC */
+function utcDayElapsed(): number {
+    const dayMs = 24 * 60 * 60 * 1000;
+    return (Date.now() % dayMs) / dayMs;
 }
 
 /** Deterministic micro-noise based on a seed and the current ~3-second window */
@@ -46,11 +44,9 @@ function generateDags(): DAG[] {
     // Ingestion shows as 'running' for ~15s every ~2 minutes
     const ingestionCycle = seconds % 120;
     const ingestionState: 'running' | 'success' = ingestionCycle < 15 ? 'running' : 'success';
-    const ingestionStart = ingestionState === 'running'
-        ? new Date(now - ingestionCycle * 1000).toISOString()
-        : new Date(now - Math.floor(seconds % 3600) * 1000).toISOString();
+    const ingestionStart = new Date(now - ingestionCycle * 1000).toISOString();
     const ingestionEnd = ingestionState === 'success'
-        ? new Date(now - Math.max(30000, (ingestionCycle - 15) * 1000)).toISOString()
+        ? new Date(now - (ingestionCycle - 15) * 1000).toISOString()
         : undefined;
 
     return [
@@ -66,7 +62,7 @@ function generateDags(): DAG[] {
                 state: ingestionState,
                 startDate: ingestionStart,
                 endDate: ingestionEnd,
-                duration: ingestionState === 'running' ? ingestionCycle : 30,
+                duration: ingestionState === 'running' ? ingestionCycle : 15,
             },
         },
         {
@@ -108,15 +104,20 @@ function generateMockRuns(): DAGRun[] {
     const states: ('success' | 'failed')[] = ['success', 'success', 'success', 'success', 'failed'];
     const dags = generateDags();
 
-    dags.forEach(dag => {
+    const currentHour = Math.floor(Date.now() / 3600000);
+
+    dags.forEach((dag, dagIndex) => {
         for (let i = 0; i < 24; i++) {
-            const startDate = new Date(Date.now() - (i + 1) * 3600000);
-            const state = states[Math.floor(Math.random() * states.length)];
-            const duration = Math.floor(Math.random() * 60) + 20;
+            // Seeded by hour so a past run keeps its result and duration on every refresh
+            const hour = currentHour - i;
+            const rng = seededRandom((hour * 10 + dagIndex + 1) * 7919);
+            const startDate = new Date(hour * 3600000);
+            const state = states[Math.floor(rng() * states.length)];
+            const duration = Math.floor(rng() * 60) + 20;
 
             runs.push({
                 dagId: dag.dagId,
-                runId: `run_${dag.dagId}_${i}`,
+                runId: `run_${dag.dagId}_${hour}`,
                 state,
                 startDate: startDate.toISOString(),
                 endDate: new Date(startDate.getTime() + duration * 1000).toISOString(),
@@ -132,16 +133,16 @@ function generateMockRuns(): DAGRun[] {
 const mockQualityMetrics: DataQualityMetric[] = [
     { testName: 'not_null_stg_search_events_session_id', model: 'stg_search_events', status: 'pass', executionTime: 0.12 },
     { testName: 'unique_stg_search_events_event_id', model: 'stg_search_events', status: 'pass', executionTime: 0.08 },
-    { testName: 'not_null_stg_click_events_click_id', model: 'stg_click_events', status: 'pass', executionTime: 0.11 },
-    { testName: 'relationships_stg_clicks_to_searches', model: 'stg_click_events', status: 'pass', executionTime: 0.15 },
-    { testName: 'not_null_stg_conversions_conversion_id', model: 'stg_conversions', status: 'pass', executionTime: 0.09 },
-    { testName: 'accepted_values_conversion_type', model: 'stg_conversions', status: 'pass', executionTime: 0.07 },
+    { testName: 'not_null_stg_click_events_event_id', model: 'stg_click_events', status: 'pass', executionTime: 0.11 },
+    { testName: 'not_null_stg_click_events_search_event_id', model: 'stg_click_events', status: 'pass', executionTime: 0.15 },
+    { testName: 'not_null_stg_conversion_events_event_id', model: 'stg_conversion_events', status: 'pass', executionTime: 0.09 },
+    { testName: 'accepted_values_stg_conversion_events_conversion_type', model: 'stg_conversion_events', status: 'pass', executionTime: 0.07 },
     { testName: 'unique_dim_users_user_id', model: 'dim_users', status: 'pass', executionTime: 0.14 },
-    { testName: 'not_null_dim_users_first_seen', model: 'dim_users', status: 'pass', executionTime: 0.06 },
-    { testName: 'unique_fct_search_funnel_session_id', model: 'fct_search_funnel', status: 'pass', executionTime: 0.18 },
-    { testName: 'assert_positive_click_through_rate', model: 'fct_search_funnel', status: 'pass', executionTime: 0.21 },
-    { testName: 'not_null_mart_user_segments_segment_id', model: 'mart_user_segments', status: 'pass', executionTime: 0.13 },
-    { testName: 'unique_mart_recommendations_user_id_product_id', model: 'mart_recommendations', status: 'fail', executionTime: 0.25, message: '2 duplicate rows found' },
+    { testName: 'not_null_dim_users_first_seen_at', model: 'dim_users', status: 'pass', executionTime: 0.06 },
+    { testName: 'not_null_fct_search_funnel_funnel_date', model: 'fct_search_funnel', status: 'pass', executionTime: 0.18 },
+    { testName: 'accepted_range_fct_search_funnel_click_through_rate', model: 'fct_search_funnel', status: 'pass', executionTime: 0.21 },
+    { testName: 'not_null_mart_user_segments_segment', model: 'mart_user_segments', status: 'pass', executionTime: 0.13 },
+    { testName: 'unique_combination_mart_recommendations_user_id_recommended_destination', model: 'mart_recommendations', status: 'fail', executionTime: 0.25, message: '2 duplicate rows found' },
     // Add more to reach 78 tests (97.5% pass rate like in README)
     ...Array.from({ length: 66 }, (_, i) => ({
         testName: `test_${i + 13}`,
@@ -156,6 +157,9 @@ function generateRecordCounts(): RecordCount[] {
     const now = new Date();
     const minutesSinceMidnight = now.getHours() * 60 + now.getMinutes();
 
+    // dim_users and mart_user_segments hold one row per user
+    const userRows = currentUsers().length;
+
     // Each table has a base count + growth rate (records per minute)
     const tables: { table: string; base: number; prevBase: number; rate: number }[] = [
         { table: 'raw_search_events', base: 6547, prevBase: 6102, rate: 0.45 },
@@ -163,21 +167,21 @@ function generateRecordCounts(): RecordCount[] {
         { table: 'raw_conversions', base: 1358, prevBase: 1287, rate: 0.08 },
         { table: 'stg_search_events', base: 6547, prevBase: 6102, rate: 0.45 },
         { table: 'stg_click_events', base: 2891, prevBase: 2654, rate: 0.20 },
-        { table: 'stg_conversions', base: 1358, prevBase: 1287, rate: 0.08 },
-        { table: 'dim_users', base: 1607, prevBase: 1523, rate: 0.05 },
+        { table: 'stg_conversion_events', base: 1358, prevBase: 1287, rate: 0.08 },
+        { table: 'dim_users', base: userRows, prevBase: userRows, rate: 0 },
         { table: 'fct_search_funnel', base: 170, prevBase: 158, rate: 0.02 },
-        { table: 'mart_user_segments', base: 1607, prevBase: 1523, rate: 0.05 },
+        { table: 'mart_user_segments', base: userRows, prevBase: userRows, rate: 0 },
         { table: 'mart_recommendations', base: 67, prevBase: 62, rate: 0.01 },
     ];
 
     return tables.map(({ table, base, prevBase, rate }, idx) => {
         const growth = Math.floor(minutesSinceMidnight * rate);
-        const count = base + growth;
+        const count = driftValue(base + growth, idx + 500, 0.005);
         const delta = count - prevBase;
         const deltaPercent = Math.round((delta / prevBase) * 1000) / 10;
         return {
             table,
-            count: driftValue(count, idx + 500, 0.005),
+            count,
             previousCount: prevBase,
             delta,
             deltaPercent,
@@ -195,19 +199,18 @@ const mockPipelineMetrics: PipelineMetrics = {
     lastRunTime: new Date(Date.now() - 60000).toISOString(),
 };
 
-// Generate search funnel data for last 7 days with time-of-day patterns and micro-drift
+// Generate search funnel data for the last 7 UTC days, the grouping used by fct_search_funnel
 function generateFunnelData(): SearchFunnelData[] {
     const data: SearchFunnelData[] = [];
-    const todMultiplier = timeOfDayMultiplier();
 
     for (let i = 6; i >= 0; i--) {
         const date = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
-        const daySeed = date.getDate() * 1000 + date.getMonth();
+        const daySeed = date.getUTCDate() * 1000 + date.getUTCMonth();
 
-        // Base values seeded by day for consistency, but today gets time-of-day modulation
+        // Values are seeded by day; today is that day's volume scaled by how much of it has passed
         const rng = seededRandom(daySeed);
         const baseSearches = Math.floor(rng() * 500) + 800;
-        const dayMultiplier = i === 0 ? todMultiplier : (0.7 + rng() * 0.3);
+        const dayMultiplier = (0.7 + rng() * 0.3) * (i === 0 ? utcDayElapsed() : 1);
         const searches = driftValue(Math.floor(baseSearches * dayMultiplier), daySeed + 1);
 
         const clickRatio = 0.25 + (rng() * 0.15);
@@ -220,32 +223,44 @@ function generateFunnelData(): SearchFunnelData[] {
             searches,
             clicks,
             conversions,
-            clickThroughRate: Math.round((clicks / searches) * 10000) / 100,
-            conversionRate: Math.round((conversions / searches) * 10000) / 100,
+            clickThroughRate: searches > 0 ? Math.round((clicks / searches) * 10000) / 100 : 0,
+            conversionRate: searches > 0 ? Math.round((conversions / searches) * 10000) / 100 : 0,
         });
     }
     return data;
 }
 
-// Mock top search queries
+// Mock top search queries. Counts stay below the destination totals the assistant quotes.
 const mockTopQueries: SearchQuery[] = [
-    { query: 'password manager', count: 1247, avgPosition: 1.2, clickRate: 0.45 },
-    { query: 'secure login', count: 892, avgPosition: 1.5, clickRate: 0.38 },
-    { query: 'team sharing', count: 654, avgPosition: 2.1, clickRate: 0.31 },
-    { query: 'browser extension', count: 521, avgPosition: 1.8, clickRate: 0.42 },
-    { query: 'two factor auth', count: 487, avgPosition: 2.4, clickRate: 0.28 },
-    { query: 'vault access', count: 423, avgPosition: 1.9, clickRate: 0.35 },
-    { query: 'password generator', count: 398, avgPosition: 1.3, clickRate: 0.52 },
-    { query: 'import passwords', count: 312, avgPosition: 2.7, clickRate: 0.24 },
+    { query: 'flights to cancun', count: 312, avgPosition: 1.2, clickRate: 0.36 },
+    { query: 'tokyo hotels march', count: 254, avgPosition: 1.5, clickRate: 0.34 },
+    { query: 'cheap flights europe', count: 226, avgPosition: 2.1, clickRate: 0.31 },
+    { query: 'last minute flights', count: 203, avgPosition: 1.8, clickRate: 0.33 },
+    { query: 'bali resorts all inclusive', count: 181, avgPosition: 2.4, clickRate: 0.29 },
+    { query: 'beach vacation under 1000', count: 164, avgPosition: 1.9, clickRate: 0.30 },
+    { query: 'business class deals asia', count: 148, avgPosition: 2.3, clickRate: 0.28 },
+    { query: 'family resort mexico', count: 121, avgPosition: 2.7, clickRate: 0.27 },
 ];
 
-// Mock user segments
-const mockUserSegments: UserSegment[] = [
-    { segmentId: 'seg_power', name: 'Power Users', userCount: 234, avgSearches: 45.2, conversionRate: 12.5 },
-    { segmentId: 'seg_casual', name: 'Casual Users', userCount: 892, avgSearches: 8.3, conversionRate: 4.2 },
-    { segmentId: 'seg_new', name: 'New Users', userCount: 312, avgSearches: 3.1, conversionRate: 2.1 },
-    { segmentId: 'seg_dormant', name: 'Dormant Users', userCount: 169, avgSearches: 0.5, conversionRate: 0.3 },
-];
+// Per-segment averages, keyed by the segments mart_user_segments can return
+const SEGMENT_STATS: Record<UserSegment2, { name: string; avgSearches: number; conversionRate: number }> = {
+    high_value: { name: 'High Value', avgSearches: 45.2, conversionRate: 12.5 },
+    regular: { name: 'Regular', avgSearches: 8.3, conversionRate: 4.2 },
+    new_user: { name: 'New User', avgSearches: 3.1, conversionRate: 2.1 },
+    at_risk: { name: 'At Risk', avgSearches: 4.0, conversionRate: 1.8 },
+    abandoned_search: { name: 'Abandoned', avgSearches: 5.7, conversionRate: 1.1 },
+};
+const SEGMENTS = Object.keys(SEGMENT_STATS) as UserSegment2[];
+
+// Counted from the same users the Users page lists
+function generateUserSegments(): UserSegment[] {
+    const users = currentUsers();
+    return SEGMENTS.map((segment) => ({
+        segmentId: segment,
+        ...SEGMENT_STATS[segment],
+        userCount: users.filter(u => u.segment === segment).length,
+    }));
+}
 
 // Feature definitions for SHAP values
 const FEATURE_LABELS: Record<string, string> = {
@@ -292,45 +307,46 @@ function generateShapValues(probability: number, seed: number, segment?: string)
 
     // Generate raw values with segment-specific biases for variety
     const rawValues = FEATURES.map((_, i) => {
-        const base = (rng() - 0.5) * 0.4;
+        const base = (rng() - 0.5) * 0.1;
         // Apply bias and per-user variation
         return base * biases[i] * (0.5 + rng());
     });
-    const rawSum = rawValues.reduce((a, b) => a + b, 0);
-    const scaled = rawSum === 0
-        ? rawValues.map(() => diff / FEATURES.length)
-        : rawValues.map(v => (v / rawSum) * diff);
+    // Spread the remainder evenly so contributions add up to probability - baseValue.
+    // Rescaling by diff / sum instead blows up whenever the raw sum is near zero.
+    const remainder = (diff - rawValues.reduce((a, b) => a + b, 0)) / FEATURES.length;
+    const contributions = rawValues.map(v => v + remainder);
 
     return FEATURES.map((feature, i) => ({
         feature,
         featureLabel: FEATURE_LABELS[feature],
-        value: Math.round(scaled[i] * 1000) / 1000,
-        direction: (scaled[i] >= 0 ? 'increases' : 'decreases') as 'increases' | 'decreases',
+        value: Math.round(contributions[i] * 1000) / 1000,
+        direction: (contributions[i] >= 0 ? 'increases' : 'decreases') as 'increases' | 'decreases',
     })).sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
 }
 
 function generateMockUsers(): User[] {
-    const segments: { segment: UserSegment2; churnRange: [number, number]; count: number }[] = [
-        { segment: 'high_value', churnRange: [0.08, 0.30], count: 6 },
-        { segment: 'at_risk', churnRange: [0.65, 0.93], count: 7 },
-        { segment: 'new_user', churnRange: [0.28, 0.55], count: 5 },
-        { segment: 'regular', churnRange: [0.12, 0.38], count: 6 },
-        { segment: 'abandoned_search', churnRange: [0.70, 0.96], count: 6 },
+    // idleDays follows mart_user_segments: at_risk is 30+ days idle, new_user started within
+    // 7 days and abandoned_search searched within 48 hours
+    const segments: { segment: UserSegment2; churnRange: [number, number]; idleDays: [number, number]; count: number }[] = [
+        { segment: 'high_value', churnRange: [0.08, 0.30], idleDays: [0.1, 25], count: 6 },
+        { segment: 'at_risk', churnRange: [0.65, 0.93], idleDays: [31, 60], count: 7 },
+        { segment: 'new_user', churnRange: [0.28, 0.55], idleDays: [0.1, 2.5], count: 5 },
+        { segment: 'regular', churnRange: [0.12, 0.38], idleDays: [3, 25], count: 6 },
+        { segment: 'abandoned_search', churnRange: [0.70, 0.96], idleDays: [0.1, 1.9], count: 6 },
     ];
 
     const users: User[] = [];
     let id = 1001;
 
-    for (const { segment, churnRange, count } of segments) {
+    for (const { segment, churnRange, idleDays, count } of segments) {
         for (let i = 0; i < count; i++) {
             const rng = seededRandom(id * 37);
             const baseProbability = Math.round((churnRange[0] + rng() * (churnRange[1] - churnRange[0])) * 100) / 100;
             // Add micro-fluctuation: ±0.01, deterministic within a ~5-second window
             const noise = microNoise(id, 0.01);
             const probability = Math.round(Math.max(0, Math.min(1, baseProbability + noise)) * 100) / 100;
-            const riskLevel = probability < 0.3 ? 'low' : probability < 0.7 ? 'medium' : 'high';
             const shapValues = generateShapValues(probability, id, segment);
-            const daysAgo = Math.floor(rng() * 30) + 1;
+            const daysAgo = idleDays[0] + rng() * (idleDays[1] - idleDays[0]);
 
             users.push({
                 userId: `user_${id}`,
@@ -338,7 +354,7 @@ function generateMockUsers(): User[] {
                 lastActive: new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString(),
                 churnPrediction: {
                     probability,
-                    riskLevel: riskLevel as 'low' | 'medium' | 'high',
+                    riskLevel: churnRiskLevel(probability),
                     topFactors: shapValues.slice(0, 3),
                     baseValue: 0.35,
                 },
@@ -350,14 +366,16 @@ function generateMockUsers(): User[] {
     return users;
 }
 
-// Users are regenerated on each call to getUsers() for live churn fluctuation
-// Keep a cached version for chat lookups (stable within a session)
+// Users are regenerated on each call to getUsers() for live churn fluctuation.
+// Profiles, segments and chat read the same list so every page agrees about a user.
 let cachedUsers: User[] | null = null;
 function getMockUsers(): User[] {
     cachedUsers = generateMockUsers();
     return cachedUsers;
 }
-const mockUsers = generateMockUsers(); // initial for chat responses
+function currentUsers(): User[] {
+    return cachedUsers ?? getMockUsers();
+}
 
 const TRAVEL_QUERIES = [
     'flights to cancun', 'tokyo hotels march', 'cheap flights europe',
@@ -413,7 +431,8 @@ const ACTIVITY_TEMPLATES: Record<ActivityEvent['type'], string[]> = {
     ],
 };
 
-function generateActivityEvents(seed: number): ActivityEvent[] {
+/** Events run backwards from `lastActive`: a user cannot do anything after they were last seen */
+function generateActivityEvents(seed: number, lastActive: number, segment: UserSegment2): ActivityEvent[] {
     const rng = seededRandom(seed * 41);
     const types: ActivityEvent['type'][] = ['search', 'click', 'abandonment', 'booking'];
     const weights = [0.4, 0.3, 0.2, 0.1]; // search-heavy distribution
@@ -429,21 +448,25 @@ function generateActivityEvents(seed: number): ActivityEvent[] {
                 break;
             }
         }
+        // By definition an abandoned_search user has not booked recently
+        if (segment === 'abandoned_search' && type === 'booking') type = 'abandonment';
         const templates = ACTIVITY_TEMPLATES[type];
         const description = templates[Math.floor(rng() * templates.length)];
-        const hoursAgo = (i + 1) * 2 + Math.floor(rng() * 6);
+        const hoursEarlier = i === 0 ? 0 : i * 2 + Math.floor(rng() * 6);
 
         return {
             type,
             description,
-            timestamp: new Date(Date.now() - hoursAgo * 3600000).toISOString(),
+            timestamp: new Date(lastActive - hoursEarlier * 3600000).toISOString(),
         };
     });
 }
 
 function generateUserProfile(userId: string): UserProfile | null {
-    const user = mockUsers.find(u => u.userId === userId);
+    const user = currentUsers().find(u => u.userId === userId);
     if (!user) return null;
+
+    const lastActive = Date.parse(user.lastActive);
 
     const idNum = parseInt(userId.split('_')[1]);
     const rng = seededRandom(idNum * 13);
@@ -453,7 +476,7 @@ function generateUserProfile(userId: string): UserProfile | null {
         const qi = Math.floor(rng() * TRAVEL_QUERIES.length);
         return {
             query: TRAVEL_QUERIES[qi],
-            timestamp: new Date(Date.now() - (i + 1) * 3600000 * (2 + rng() * 10)).toISOString(),
+            timestamp: new Date(lastActive - (i + 1) * 3600000 * (2 + rng() * 10)).toISOString(),
             resultsCount: Math.floor(rng() * 150) + 5,
             clicked: rng() > 0.4,
             destination: rng() > 0.5 ? DESTINATIONS[Math.floor(rng() * DESTINATIONS.length)].destination : undefined,
@@ -461,7 +484,8 @@ function generateUserProfile(userId: string): UserProfile | null {
     });
 
     const numRecs = 3 + Math.floor(rng() * 3);
-    const recommendations = DESTINATIONS
+    // Copy first: sorting the shared list in place gave the same user different data on every refetch
+    const recommendations = [...DESTINATIONS]
         .sort(() => rng() - 0.5)
         .slice(0, numRecs)
         .map(d => ({
@@ -469,7 +493,7 @@ function generateUserProfile(userId: string): UserProfile | null {
             score: Math.round((0.6 + rng() * 0.35) * 100) / 100,
         }));
 
-    const activityEvents = generateActivityEvents(idNum);
+    const activityEvents = generateActivityEvents(idNum, lastActive, user.segment);
 
     return {
         ...user,
@@ -481,10 +505,6 @@ function generateUserProfile(userId: string): UserProfile | null {
 }
 
 // --- Live realtime events ---
-const REALTIME_USER_IDS = [
-    'user_1001', 'user_1004', 'user_1008', 'user_1012', 'user_1017',
-    'user_1021', 'user_1025', 'user_1003', 'user_1015', 'user_1029',
-];
 const REALTIME_QUERIES = [
     'flights to cancun', 'tokyo hotels march', 'cheap flights europe',
     'bali resorts all inclusive', 'paris weekend deals', 'caribbean cruise 2024',
@@ -505,8 +525,6 @@ function generateRealtimeEvents(): { type: string; message: string; timestamp: s
     const events: { type: string; message: string; timestamp: string }[] = [];
     for (let i = 0; i < eventCount; i++) {
         const seed = secondSlot * 7 + i * 13;
-        const userIdx = ((seed * 16807) % 2147483647) % REALTIME_USER_IDS.length;
-        const userId = REALTIME_USER_IDS[userIdx];
         const eventType = seed % 3; // 0=search, 1=click, 2=abandon
         const secsAgo = (i + 1) * 3 + (seed % 8);
 
@@ -515,24 +533,32 @@ function generateRealtimeEvents(): { type: string; message: string; timestamp: s
         if (eventType === 0) {
             const qIdx = ((seed * 31) % 2147483647) % REALTIME_QUERIES.length;
             type = 'search';
-            message = `${userId} searched for "${REALTIME_QUERIES[qIdx]}"`;
+            message = `A traveler searched for "${REALTIME_QUERIES[qIdx]}"`;
         } else if (eventType === 1) {
             const dIdx = ((seed * 31) % 2147483647) % REALTIME_DESTINATIONS.length;
             type = 'click';
-            message = `${userId} clicked ${REALTIME_DESTINATIONS[dIdx]}`;
+            message = `A traveler clicked ${REALTIME_DESTINATIONS[dIdx]}`;
         } else {
             type = 'abandonment';
-            message = `${userId} abandoned search`;
+            message = `A traveler abandoned search`;
         }
 
         events.push({
             type,
             message,
-            timestamp: new Date(now - secsAgo * 1000).toISOString(),
+            // Anchored to the slot, so polling the same slot twice returns identical events
+            timestamp: new Date(secondSlot * 5000 - secsAgo * 1000).toISOString(),
         });
     }
 
     return events;
+}
+
+/** The distinct tool names in a reply. Anything that is not a name is dropped. */
+function toolNames(value: unknown): string[] {
+    if (!Array.isArray(value)) return [];
+    const names = value.filter((name): name is string => typeof name === 'string').map((name) => name.trim());
+    return [...new Set(names.filter(Boolean))];
 }
 
 // Mock chat responses
@@ -542,27 +568,37 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
     if (q.includes('churn') || q.includes('risk') || q.includes('user_')) {
         const userMatch = q.match(/user_(\d+)/);
         if (userMatch) {
-            const user = mockUsers.find(u => u.userId === `user_${userMatch[1]}`);
-            if (user) {
-                const factors = user.churnPrediction.topFactors
-                    .map(f => `• **${f.featureLabel}**: ${f.value > 0 ? '+' : ''}${f.value.toFixed(3)} (${f.direction} risk)`)
-                    .join('\n');
-                return {
-                    answer: `**${user.userId}** has a churn probability of **${(user.churnPrediction.probability * 100).toFixed(0)}%** (${user.churnPrediction.riskLevel} risk).\n\nSegment: ${user.segment.replace('_', ' ')}\n\nTop contributing factors:\n${factors}\n\nRecommendation: ${user.churnPrediction.riskLevel === 'high' ? 'Trigger a personalized re-engagement campaign with destination deals matching their search history.' : 'Continue monitoring — no immediate action needed.'}`,
-                    toolsUsed: ['churn_prediction', 'shap_explainer'],
-                };
+            const user = currentUsers().find(u => u.userId === `user_${userMatch[1]}`);
+            if (!user) {
+                return { answer: `I couldn't find **user_${userMatch[1]}**. Check the ID on the Users page.`, toolsUsed: ['sql_query'] };
             }
+            const factors = user.churnPrediction.topFactors
+                .map(f => `• **${f.featureLabel}**: ${f.value > 0 ? '+' : ''}${f.value.toFixed(3)} (${f.direction} risk)`)
+                .join('\n');
+            return {
+                answer: `**${user.userId}** has a churn probability of **${(user.churnPrediction.probability * 100).toFixed(0)}%** (${user.churnPrediction.riskLevel} risk).\n\nSegment: ${user.segment.replace('_', ' ')}\n\nTop contributing factors:\n${factors}\n\nRecommendation: ${user.churnPrediction.riskLevel === 'high' ? 'Trigger a personalized re-engagement campaign with destination deals matching their search history.' : 'Continue monitoring — no immediate action needed.'}`,
+                toolsUsed: ['churn_prediction', 'shap_explainer'],
+            };
         }
-        const atRiskCount = mockUsers.filter(u => u.churnPrediction.riskLevel === 'high').length;
+        const highRisk = currentUsers().filter(u => u.churnPrediction.riskLevel === 'high');
+        const leadingFactors = highRisk.flatMap(u => u.churnPrediction.topFactors.find(f => f.direction === 'increases')?.featureLabel ?? []);
+        const count = (label: string) => leadingFactors.filter(l => l === label).length;
+        const [topFactor] = [...new Set(leadingFactors)].sort((a, b) => count(b) - count(a));
         return {
-            answer: `Currently **${atRiskCount} users** are classified as high churn risk (>70% probability). The most common risk factors are high days since last activity and low search-to-click ratios. Check the Users page for the full breakdown.`,
+            answer: `Currently **${highRisk.length} users** are classified as high churn risk (70% probability or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
             toolsUsed: ['churn_prediction', 'sql_query'],
         };
     }
 
     if (q.includes('conversion') || q.includes('funnel') || q.includes('rate')) {
+        const { searches, clicks, conversions, revenueAtRisk } = summarizeFunnel(generateFunnelData());
+        const lostBeforeClick = 1 - clicks / searches;
+        const lostBeforeBooking = 1 - conversions / clicks;
+        const biggest = lostBeforeBooking > lostBeforeClick
+            ? `between click and booking: ${(lostBeforeBooking * 100).toFixed(0)}% of clicks don't end in a booking`
+            : `between search and click: ${(lostBeforeClick * 100).toFixed(0)}% of searches don't lead to a click`;
         return {
-            answer: `Over the last 7 days:\n• **Total searches:** ~7,200\n• **Click-through rate:** ~31%\n• **Booking conversion:** ~4.8%\n• **Revenue at risk:** ~$38,000 from funnel drop-offs\n\nThe biggest drop-off is between search and click — users aren't finding relevant results on the first page. Consider improving search ranking for long-tail destination queries.`,
+            answer: `Over the last 7 days:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Revenue at risk:** $${revenueAtRisk.toLocaleString()} against the booking target\n\nThe biggest drop-off is ${biggest}.`,
             toolsUsed: ['sql_query', 'funnel_analysis'],
         };
     }
@@ -575,8 +611,15 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
     }
 
     if (q.includes('segment') || q.includes('user')) {
+        const users = currentUsers();
+        const lines = SEGMENTS.map((segment) => {
+            const members = users.filter(u => u.segment === segment);
+            const avgChurn = members.reduce((sum, u) => sum + u.churnPrediction.probability, 0) / members.length;
+            return `• **${SEGMENT_STATS[segment].name}:** ${members.length} users (avg churn ${(avgChurn * 100).toFixed(0)}%)`;
+        });
+        const urgent = users.filter(u => u.segment === 'at_risk' || u.segment === 'abandoned_search').length;
         return {
-            answer: `User segment breakdown:\n• **High Value:** 6 users (avg churn 19%)\n• **Regular:** 6 users (avg churn 25%)\n• **New Users:** 5 users (avg churn 42%)\n• **At Risk:** 7 users (avg churn 79%)\n• **Abandoned Search:** 6 users (avg churn 83%)\n\nThe at_risk and abandoned_search segments need immediate attention — they represent 43% of users but generate the lowest booking rates.`,
+            answer: `User segment breakdown:\n${lines.join('\n')}\n\nThe At Risk and Abandoned segments need attention first. They make up ${(urgent / users.length * 100).toFixed(0)}% of users and have the highest churn.`,
             toolsUsed: ['sql_query', 'churn_prediction'],
         };
     }
@@ -627,7 +670,7 @@ export const mockApi = {
 
     async getUserSegments(): Promise<UserSegment[]> {
         await sleep(API_DELAY);
-        return mockUserSegments;
+        return generateUserSegments();
     },
 
     async search(query: string): Promise<SearchQuery[]> {
@@ -648,24 +691,31 @@ export const mockApi = {
         return generateUserProfile(userId);
     },
 
-    async askAssistant(question: string): Promise<{ answer: string; toolsUsed: string[] }> {
+    async askAssistant(question: string): Promise<{ answer: string; toolsUsed: string[]; isDemo?: boolean }> {
         // Try real API first, fall back to mock
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 2000);
         try {
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 2000);
             const res = await fetch('http://localhost:8001/ask', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ question }),
                 signal: controller.signal,
             });
-            clearTimeout(timeout);
-            if (res.ok) return await res.json();
+            if (res.ok) {
+                // search_assistant sends tools_used. The older spelling counts only when that is absent.
+                const { answer, toolsUsed, tools_used: tools = toolsUsed } = await res.json();
+                if (typeof answer === 'string' && answer.trim()) {
+                    return { answer, toolsUsed: toolNames(tools) };
+                }
+            }
         } catch {
             // Fall back to mock
+        } finally {
+            clearTimeout(timeout);
         }
         await sleep(800);
-        return getMockChatResponse(question);
+        return { ...getMockChatResponse(question), isDemo: true };
     },
 
     async getRealtimeEvents(): Promise<{ type: string; message: string; timestamp: string }[]> {

@@ -33,12 +33,12 @@ export const UserHeader: React.FC<UserHeaderProps> = ({ user }) => {
         <div
             className="relative rounded-xl border border-[var(--border-subtle)] p-6 noise-overlay"
             style={{
-                background: 'rgba(var(--bg-card-rgb, 30, 30, 46), 0.6)',
+                background: 'var(--glass-bg)',
                 backdropFilter: 'blur(16px)',
                 WebkitBackdropFilter: 'blur(16px)',
             }}
         >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-4">
                 {/* Left side */}
                 <div className="flex items-center gap-4">
                     <button
@@ -48,7 +48,7 @@ export const UserHeader: React.FC<UserHeaderProps> = ({ user }) => {
                         <ArrowLeft className="w-5 h-5" />
                     </button>
                     <div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <h2 className="text-2xl font-bold text-[var(--text-primary)] font-mono tracking-tight">
                                 {user.userId}
                             </h2>

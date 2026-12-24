@@ -1,3 +1,5 @@
+import type { ShapFactor } from '../types';
+
 /**
  * Debounce function - delays execution until after wait milliseconds
  */
@@ -51,10 +53,55 @@ export function formatDuration(seconds: number): string {
 }
 
 /**
+ * Format `part` as a percentage of `total` without rounding a partial result up
+ * to 100% or down to 0%. Returns a dash when there is nothing to divide by.
+ */
+export function formatShare(part: number, total: number, decimals = 1): string {
+    if (!(total > 0)) return '—';
+    const pct = (part / total) * 100;
+    const step = 10 ** -decimals;
+    if (pct > 0 && pct < step / 2) return `<${formatPercent(step, decimals)}`;
+    if (pct < 100 && pct >= 100 - step / 2) return `>${formatPercent(100 - step, decimals)}`;
+    return formatPercent(pct, decimals);
+}
+
+export type RiskLevel = 'low' | 'medium' | 'high';
+
+/**
+ * Churn risk bands. Always pass the unrounded probability so every badge,
+ * gauge and count puts the same user in the same band.
+ */
+export function churnRiskLevel(probability: number): RiskLevel {
+    if (probability < 0.3) return 'low';
+    if (probability < 0.7) return 'medium';
+    return 'high';
+}
+
+/** A factor can also lower the risk, so its name alone does not explain why a user is at risk */
+export function describeFactor(factor: ShapFactor | undefined): string {
+    return factor ? `${factor.featureLabel}: ${factor.direction} risk` : '—';
+}
+
+const NAIVE_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/**
+ * Parse a timestamp. The dbt marts store UTC in columns without a timezone, and
+ * `new Date()` would read those strings as the viewer's local time.
+ */
+export function parseTimestamp(value: string): Date {
+    return new Date(NAIVE_TIMESTAMP.test(value) ? `${value.replace(' ', 'T')}Z` : value);
+}
+
+/** Omit the year only when it is the current one */
+function yearIfNotCurrent(date: Date): 'numeric' | undefined {
+    return date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+}
+
+/**
  * Format ISO date string to relative time
  */
 export function formatRelativeTime(dateString: string): string {
-    const date = new Date(dateString);
+    const date = parseTimestamp(dateString);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffSeconds = Math.floor(diffMs / 1000);
@@ -67,16 +114,18 @@ export function formatRelativeTime(dateString: string): string {
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
 
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: yearIfNotCurrent(date) });
 }
 
 /**
  * Format ISO date string to readable format
  */
 export function formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    const date = parseTimestamp(dateString);
+    return date.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
+        year: yearIfNotCurrent(date),
         hour: '2-digit',
         minute: '2-digit',
     });

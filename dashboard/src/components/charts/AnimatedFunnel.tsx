@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { AnimatedNumber } from '../motion/AnimatedNumber';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { formatShare } from '../../utils';
 
 interface FunnelStep {
   label: string;
@@ -19,31 +20,31 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
   const inView = useInView(ref, { once: true, margin: '-60px' });
   const reducedMotion = useReducedMotion();
 
-  const maxValue = Math.max(...steps.map((s) => s.value));
+  const maxValue = Math.max(0, ...steps.map((s) => s.value));
 
   return (
     <div ref={ref} className={className} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {steps.map((step, i) => {
-        const pct = (step.value / maxValue) * 100;
-        const dropOff =
-          i > 0
-            ? ((steps[i - 1].value - step.value) / steps[i - 1].value) * 100
-            : null;
+        const pct = maxValue > 0 ? (step.value / maxValue) * 100 : 0;
+        const previous = steps[i - 1];
+        const isIncrease = previous !== undefined && step.value > previous.value;
 
         return (
           <div key={step.label}>
-            {/* Drop-off annotation */}
-            {dropOff !== null && (
+            {/* Change from the previous step. One search can have several clicks, so a step can grow. */}
+            {previous !== undefined && previous.value > 0 && (
               <div
                 style={{
                   textAlign: 'right',
-                  paddingLeft: '24ch',
+                  paddingLeft: '12ch',
                   fontSize: 11,
-                  color: 'var(--danger)',
+                  color: isIncrease ? 'var(--text-muted)' : 'var(--danger)',
                   marginBottom: 2,
                 }}
               >
-                {Math.round(dropOff)}% drop-off
+                {isIncrease
+                  ? `${formatShare(step.value - previous.value, previous.value, 0)} more than ${previous.label.toLowerCase()}`
+                  : `${formatShare(previous.value - step.value, previous.value, 0)} drop-off`}
               </div>
             )}
 
@@ -52,7 +53,7 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
               {/* Label */}
               <span
                 style={{
-                  width: '24ch',
+                  width: '12ch',
                   textAlign: 'right',
                   flexShrink: 0,
                   fontSize: 13,

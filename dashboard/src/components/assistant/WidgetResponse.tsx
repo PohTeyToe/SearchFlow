@@ -1,4 +1,5 @@
 import React from 'react';
+import { churnRiskLevel, type RiskLevel } from '../../utils';
 
 interface WidgetResponseProps {
     text: string;
@@ -22,33 +23,36 @@ export const WidgetResponse: React.FC<WidgetResponseProps> = ({ text }) => {
     );
 };
 
+const RISK_DISPLAY: Record<RiskLevel, { label: string; className: string }> = {
+    low: { label: 'Low risk', className: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border-emerald-500/30' },
+    medium: { label: 'Medium risk', className: 'bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30' },
+    high: { label: 'High risk', className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30' },
+};
+
 function LineRenderer({ line }: { line: string }) {
     if (!line.trim()) return <div className="h-1" />;
 
     // Check for user mention with churn probability pattern
     const userChurnMatch = line.match(
-        /\*?\*?(user_\d+)\*?\*?\s+has a churn probability of\s+\*?\*?(\d+)%\*?\*?/i
+        /\*?\*?(user_\d+)\*?\*?\s+has a churn probability of\s+\*?\*?(\d+)%\*?\*?(?:\s+\((low|medium|high) risk\))?/i
     );
 
     if (userChurnMatch) {
-        const [, userId, churnPct] = userChurnMatch;
-        const pct = parseInt(churnPct, 10);
-        const riskColor =
-            pct >= 70
-                ? 'bg-red-500/15 text-red-400 border-red-500/30'
-                : pct >= 40
-                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
+        const [, userId, churnPct, statedRisk] = userChurnMatch;
+        // The percentage is already rounded, so prefer the level the answer states
+        const risk = RISK_DISPLAY[
+            (statedRisk?.toLowerCase() as RiskLevel | undefined) ?? churnRiskLevel(parseInt(churnPct, 10) / 100)
+        ];
 
         return (
             <div className="flex items-center gap-2 flex-wrap">
-                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-medium ${riskColor}`}>
+                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-medium ${risk.className}`}>
                     <span className="font-mono">{userId}</span>
                     <span className="opacity-70">|</span>
                     <span>{churnPct}% churn</span>
                 </span>
-                <span className="text-[var(--color-text-muted)] text-xs">
-                    {pct >= 70 ? 'High risk' : pct >= 40 ? 'Medium risk' : 'Low risk'}
+                <span className="text-[var(--color-text-secondary)] text-xs">
+                    {risk.label}
                 </span>
             </div>
         );

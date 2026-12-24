@@ -63,20 +63,21 @@ export const useThemeStore = create<ThemeState>()(
         {
             name: 'searchflow-theme',
             partialize: (state) => ({ theme: state.theme, sidebarCollapsed: state.sidebarCollapsed }),
+            // resolvedTheme is not stored, so derive it from the restored choice
+            merge: (persisted, current) => {
+                const restored = { ...current, ...(persisted as Partial<ThemeState> | undefined) };
+                return { ...restored, resolvedTheme: resolveTheme(restored.theme) };
+            },
         }
     )
 );
 
-// Initialize theme on load
-if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('searchflow-theme');
-    if (stored) {
-        try {
-            const { state } = JSON.parse(stored);
-            const resolvedTheme = resolveTheme(state.theme || 'system');
-            document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
-        } catch {
-            // Ignore parse errors
-        }
-    }
+// Apply the restored theme before the first render
+if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('dark', useThemeStore.getState().resolvedTheme === 'dark');
+
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+        const { theme, setTheme } = useThemeStore.getState();
+        if (theme === 'system') setTheme(theme);
+    });
 }

@@ -6,7 +6,10 @@ import { StaggerContainer, staggerItem } from '../components/motion/StaggerConta
 import { Badge } from '../components/ui';
 import { useDataQualityMetrics, useRecordCounts } from '../hooks';
 import { CheckCircle, XCircle, AlertTriangle, Database, ArrowUp, ArrowDown, Minus } from 'lucide-react';
+import { formatShare } from '../utils';
 import type { DataQualityMetric } from '../types';
+
+const STATUS_ORDER: Record<DataQualityMetric['status'], number> = { fail: 0, warn: 1, pass: 2 };
 
 export const MetricsPage: React.FC = () => {
     const { data: qualityMetrics, isLoading: qualityLoading } = useDataQualityMetrics();
@@ -14,8 +17,12 @@ export const MetricsPage: React.FC = () => {
 
     const totalTests = qualityMetrics?.length || 0;
     const passCount = qualityMetrics?.filter((m) => m.status === 'pass').length || 0;
-    const passRate = totalTests > 0 ? (passCount / totalTests) * 100 : 0;
-    const totalRecords = recordCounts?.reduce((sum, r) => sum + r.count, 0) || 0;
+    const failCount = qualityMetrics?.filter((m) => m.status === 'fail').length || 0;
+    const warnCount = qualityMetrics?.filter((m) => m.status === 'warn').length || 0;
+    const allPassing = totalTests > 0 && passCount === totalTests;
+    const testsByUrgency = [...(qualityMetrics || [])].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
+    const noTestsText = qualityMetrics ? 'No test results' : qualityLoading ? 'Loading…' : 'Test results unavailable';
+    const totalRecords = recordCounts?.reduce((sum, r) => sum + r.count, 0);
 
     const statusVariant = (status: DataQualityMetric['status']): 'success' | 'error' | 'warning' => {
         if (status === 'pass') return 'success';
@@ -61,10 +68,12 @@ export const MetricsPage: React.FC = () => {
                             </span>
                         </div>
                         <span className="text-3xl font-bold tabular-nums" style={{ color: 'var(--text-primary)' }}>
-                            {totalTests}
+                            {qualityMetrics ? totalTests : '—'}
                         </span>
                         <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                            {passCount} passing
+                            {totalTests > 0
+                                ? [`${passCount} passing`, failCount && `${failCount} failing`, warnCount && `${warnCount} with warnings`].filter(Boolean).join(', ')
+                                : noTestsText}
                         </p>
                     </div>
 
@@ -79,23 +88,20 @@ export const MetricsPage: React.FC = () => {
                         <div className="flex items-center gap-2 mb-3">
                             <div
                                 className="w-7 h-7 rounded-lg flex items-center justify-center"
-                                style={{ backgroundColor: passRate >= 90 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)' }}
+                                style={{ backgroundColor: allPassing ? 'rgba(16, 185, 129, 0.1)' : failCount > 0 ? 'rgba(239, 68, 68, 0.1)' : 'var(--accent-subtle)' }}
                             >
-                                {passRate >= 90
+                                {allPassing
                                     ? <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success)' }} />
-                                    : <AlertTriangle className="w-3.5 h-3.5" style={{ color: 'var(--danger)' }} />
+                                    : <AlertTriangle className="w-3.5 h-3.5" style={{ color: failCount > 0 ? 'var(--danger)' : 'var(--text-muted)' }} />
                                 }
                             </div>
                             <span className="text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                 Pass Rate
                             </span>
                         </div>
-                        <AnimatedNumber
-                            value={passRate}
-                            format={(n) => `${n.toFixed(1)}%`}
-                            className="text-3xl font-bold tabular-nums block"
-                            duration={1.2}
-                        />
+                        <span className="text-3xl font-bold tabular-nums block" style={{ color: 'var(--text-primary)' }}>
+                            {formatShare(passCount, totalTests)}
+                        </span>
                     </div>
 
                     {/* Record Count */}
@@ -123,7 +129,9 @@ export const MetricsPage: React.FC = () => {
                             duration={1.2}
                         />
                         <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                            across {recordCounts?.length || 0} tables
+                            {recordCounts
+                                ? `across ${recordCounts.length} tables`
+                                : countsLoading ? 'Loading…' : 'Record counts unavailable'}
                         </p>
                     </div>
                 </div>
@@ -145,8 +153,10 @@ export const MetricsPage: React.FC = () => {
                                 dbt test results from latest run
                             </p>
                         </div>
-                        <Badge variant={passRate >= 95 ? 'success' : passRate >= 80 ? 'warning' : 'error'}>
-                            {passRate.toFixed(0)}% pass rate
+                        <Badge variant={allPassing ? 'success' : failCount > 0 ? 'error' : warnCount > 0 ? 'warning' : 'default'}>
+                            {totalTests === 0
+                                ? noTestsText
+                                : allPassing ? 'All passing' : failCount > 0 ? `${failCount} failing` : `${warnCount} with warnings`}
                         </Badge>
                     </div>
 
@@ -165,10 +175,10 @@ export const MetricsPage: React.FC = () => {
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                         Test
                                     </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                    <th className="hidden sm:table-cell px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                         Model
                                     </th>
-                                    <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                    <th className="hidden sm:table-cell px-6 py-3 text-right text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                         Time
                                     </th>
                                     <th className="px-6 py-3 text-center text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
@@ -177,7 +187,7 @@ export const MetricsPage: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {(qualityMetrics || []).map((metric, i) => (
+                                {testsByUrgency.map((metric, i) => (
                                     <motion.tr
                                         key={metric.testName}
                                         className="transition-colors"
@@ -192,18 +202,21 @@ export const MetricsPage: React.FC = () => {
                                         whileHover={{ backgroundColor: 'var(--bg-card-hover)' }}
                                     >
                                         <td className="px-6 py-3">
-                                            <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                                                {metric.testName.length > 30
-                                                    ? `${metric.testName.substring(0, 30)}...`
-                                                    : metric.testName}
+                                            <span className="text-sm font-medium break-all" style={{ color: 'var(--text-primary)' }}>
+                                                {metric.testName}
                                             </span>
+                                            {metric.message && (
+                                                <p className="text-xs mt-0.5" style={{ color: metric.status === 'fail' ? 'var(--danger)' : 'var(--text-muted)' }}>
+                                                    {metric.message}
+                                                </p>
+                                            )}
                                         </td>
-                                        <td className="px-6 py-3">
+                                        <td className="hidden sm:table-cell px-6 py-3">
                                             <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                                                 {metric.model}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-3 text-right">
+                                        <td className="hidden sm:table-cell px-6 py-3 text-right">
                                             <span className="text-sm tabular-nums" style={{ color: 'var(--text-muted)' }}>
                                                 {metric.executionTime.toFixed(2)}s
                                             </span>

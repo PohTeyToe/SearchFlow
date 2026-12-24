@@ -158,6 +158,8 @@ export interface ChatMessage {
     content: string;
     timestamp: string;
     toolsUsed?: string[];
+    /** The assistant service gave no usable answer, so this one was made from sample data */
+    isDemo?: boolean;
 }
 
 // Chart Types

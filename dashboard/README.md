@@ -57,7 +57,7 @@ src/
 - **Real-time Search**: 300ms debounced queries for optimal UX
 - **Dark/Light Mode**: System preference detection + manual toggle
 - **Responsive Design**: Works on desktop, tablet, and mobile
-- **Data Polling**: Configurable refresh intervals (5s, 10s, 15s, 30s)
+- **Data Polling**: Pipelines, record counts, the search funnel and live events refresh every 5 to 30 seconds; Settings can change that or turn it off, except for live events
 - **Interactive Charts**: Funnels, area charts, line charts, bar charts
 
 ## 📊 Pages
@@ -68,7 +68,7 @@ src/
 | **Pipelines** | DAG cards with status, recent runs timeline |
 | **Metrics** | Data quality tests, record counts, trend charts |
 | **Search Analytics** | Funnel visualization, top queries, user segments |
-| **Settings** | Theme selection, refresh intervals, notifications |
+| **Settings** | Theme selection, refresh interval |
 | **Monitoring** | Drift status, model performance chart, feature drift table |
 
 ## 🔧 Development

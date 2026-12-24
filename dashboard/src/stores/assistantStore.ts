@@ -6,10 +6,12 @@ interface AssistantState {
     messages: ChatMessage[];
     isCommandOpen: boolean;
     isLoading: boolean;
+    /** Changes whenever the conversation is cleared, so late answers can be dropped */
+    conversationId: number;
 
     toggleCommand: () => void;
     setCommandOpen: (open: boolean) => void;
-    addMessage: (role: 'user' | 'assistant', content: string, toolsUsed?: string[]) => void;
+    addMessage: (role: 'user' | 'assistant', content: string, toolsUsed?: string[], isDemo?: boolean) => void;
     setLoading: (loading: boolean) => void;
     clearMessages: () => void;
 }
@@ -18,10 +20,11 @@ export const useAssistantStore = create<AssistantState>((set) => ({
     messages: [],
     isCommandOpen: false,
     isLoading: false,
+    conversationId: 0,
 
     toggleCommand: () => set((state) => ({ isCommandOpen: !state.isCommandOpen })),
     setCommandOpen: (open) => set({ isCommandOpen: open }),
-    addMessage: (role, content, toolsUsed) =>
+    addMessage: (role, content, toolsUsed, isDemo) =>
         set((state) => ({
             messages: [
                 ...state.messages,
@@ -31,9 +34,11 @@ export const useAssistantStore = create<AssistantState>((set) => ({
                     content,
                     timestamp: new Date().toISOString(),
                     toolsUsed,
+                    isDemo,
                 },
             ],
         })),
     setLoading: (loading) => set({ isLoading: loading }),
-    clearMessages: () => set({ messages: [] }),
+    clearMessages: () =>
+        set((state) => ({ messages: [], isLoading: false, conversationId: state.conversationId + 1 })),
 }));

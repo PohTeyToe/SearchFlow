@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
+import { DataStatusBanner } from './DataStatusBanner';
 import { useThemeStore } from '../../stores';
 import { CommandPalette } from '../assistant/CommandPalette';
 
@@ -53,6 +54,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     actions={headerActions}
                     breadcrumbs={breadcrumbs}
                 />
+                <DataStatusBanner />
                 <motion.main
                     className={fullWidth ? '' : 'p-6'}
                     initial={{ opacity: 0, y: 8 }}

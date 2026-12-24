@@ -1,0 +1,171 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { UsersPage } from '../pages/UsersPage';
+import { UserProfilePage } from '../pages/UserProfilePage';
+import { ChurnBadge } from '../components/users/ChurnBadge';
+import { RiskGauge } from '../components/charts/RiskGauge';
+import { mockApi } from '../services';
+import { churnRiskLevel } from '../utils';
+import type { User, UserProfile, UserSegment2 } from '../types';
+
+vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
+vi.mock('../services', () => ({ mockApi: { getUsers: vi.fn(), getUserProfile: vi.fn() } }));
+const getUsers = vi.mocked(mockApi.getUsers);
+const getProfile = vi.mocked(mockApi.getUserProfile);
+
+const HOUR = 3600000;
+const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
+
+const user = (userId: string, segment: UserSegment2, probability: number, hoursIdle: number): User => ({
+    userId,
+    segment,
+    lastActive: ago(hoursIdle),
+    churnPrediction: { probability, riskLevel: churnRiskLevel(probability), topFactors: [], baseValue: 0.35 },
+});
+
+const USERS = [
+    user('user_1', 'high_value', 0.1, 30),
+    user('user_2', 'at_risk', 0.8, 24 * 40),
+    user('user_3', 'at_risk', 0.7, 24 * 35),
+];
+
+const PROFILE: UserProfile = {
+    ...user('user_2', 'at_risk', 0.8, 24 * 40 + 1),
+    shapValues: [{ feature: 'lead_time', featureLabel: 'Lead time (days)', value: 0.45, direction: 'increases' }],
+    searchHistory: [
+        { query: 'older search', timestamp: ago(24 * 41), resultsCount: 9, clicked: false },
+        { query: 'newer search', timestamp: ago(24 * 40 + 1), resultsCount: 9, clicked: true },
+        { query: 'oldest search', timestamp: ago(24 * 42), resultsCount: 9, clicked: false },
+    ],
+    recommendations: [],
+    activityEvents: [
+        { type: 'search', description: 'older event', timestamp: ago(24 * 41) },
+        { type: 'booking', description: 'newer event', timestamp: ago(24 * 40 + 1) },
+    ],
+};
+
+function renderAt(path: string) {
+    render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <MemoryRouter initialEntries={[path]}>
+                <Routes>
+                    <Route path="/users" element={<UsersPage />} />
+                    <Route path="/users/:userId" element={<UserProfilePage />} />
+                </Routes>
+            </MemoryRouter>
+        </QueryClientProvider>
+    );
+}
+
+const stat = (label: string) => screen.getByText(label).parentElement!.parentElement!;
+
+beforeEach(() => {
+    getUsers.mockReset().mockResolvedValue(USERS);
+    getProfile.mockReset().mockResolvedValue(PROFILE);
+});
+
+describe('Users page', () => {
+    it('counts and labels the filtered rows', async () => {
+        renderAt('/users');
+        expect(await screen.findByText('Showing 3 of 3 users')).toBeInTheDocument();
+        expect(screen.getByText('67% of total')).toBeInTheDocument(); // user_2 and user_3 at 0.7
+
+        fireEvent.click(screen.getByRole('button', { name: 'At Risk' }));
+        expect(screen.getByText('Showing 2 of 3 users')).toBeInTheDocument();
+
+        fireEvent.change(screen.getByPlaceholderText('Search users...'), { target: { value: ' user_1 ' } });
+        expect(screen.getByText('Showing 0 of 3 users')).toBeInTheDocument();
+        expect(screen.getByText('No At Risk users match "user_1". Other segments have 1.')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+        expect(screen.getByText('Showing 3 of 3 users')).toBeInTheDocument();
+    });
+
+    it('shows the sort direction and sorts from the keyboard-reachable header', async () => {
+        renderAt('/users');
+        await screen.findByText('Showing 3 of 3 users');
+        const header = () => screen.getByRole('columnheader', { name: 'Churn Risk' });
+        const firstRow = () => screen.getAllByRole('row')[1];
+        expect(header()).toHaveAttribute('aria-sort', 'descending');
+        expect(within(firstRow()).getByRole('link')).toHaveTextContent('user_2');
+
+        const button = within(header()).getByRole('button');
+        button.focus();
+        fireEvent.click(button);
+        expect(header()).toHaveAttribute('aria-sort', 'ascending');
+        expect(button).toHaveFocus();
+        expect(within(firstRow()).getByRole('link')).toHaveTextContent('user_1');
+    });
+
+    it('reports a failed load instead of zero users', async () => {
+        getUsers.mockRejectedValue(new Error('down'));
+        renderAt('/users');
+        expect(await screen.findByText('Users could not be loaded')).toBeInTheDocument();
+        expect(screen.getAllByText('—')).toHaveLength(3);
+        expect(screen.queryByText(/No users/)).not.toBeInTheDocument();
+    });
+
+    it('distinguishes an empty list from a filter with no matches', async () => {
+        getUsers.mockResolvedValue([]);
+        renderAt('/users');
+        expect(await screen.findByText('No users yet')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    });
+});
+
+describe('User profile', () => {
+    it('labels idle time as idle time and recent counts as recent', async () => {
+        renderAt('/users/user_2');
+        await screen.findByText('Days Since Active');
+        expect(stat('Days Since Active')).toHaveTextContent('40');
+        expect(stat('Recent Searches')).toHaveTextContent('3');
+        expect(stat('Click Rate')).toHaveTextContent('33%');
+        expect(stat('Recent Bookings')).toHaveTextContent('1');
+        expect(screen.queryByText('Days Active')).not.toBeInTheDocument();
+        expect(screen.queryByText('Avg Session')).not.toBeInTheDocument();
+    });
+
+    it('lists history and activity newest first', async () => {
+        renderAt('/users/user_2');
+        await screen.findByText('newer search');
+        const text = document.body.textContent!;
+        const order = (...items: string[]) => items.map((item) => text.indexOf(item));
+        for (const positions of [order('newer search', 'older search', 'oldest search'), order('newer event', 'older event')]) {
+            expect(positions).toEqual([...positions].sort((a, b) => a - b));
+            expect(positions).not.toContain(-1);
+        }
+    });
+
+    it('shows SHAP values with reduced motion and explains them in points', async () => {
+        renderAt('/users/user_2');
+        await screen.findByText('+0.450');
+        await waitFor(() => expect(screen.getByText('+0.450')).not.toHaveStyle({ opacity: '0' }));
+        fireEvent.click(screen.getByRole('button', { name: /What does this mean/ }));
+        expect(await screen.findByText(/churn risk by 45\.0 percentage points/)).toBeInTheDocument();
+    });
+
+    it('separates a failed request from a user that does not exist', async () => {
+        getProfile.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(null);
+        renderAt('/users/user_9');
+        expect(await screen.findByText('user_9 could not be loaded')).toBeInTheDocument();
+        expect(screen.queryByText(/not found/i)).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(await screen.findByText('User user_9 not found')).toBeInTheDocument();
+    });
+});
+
+describe('risk bands', () => {
+    it.each([
+        [0.299, 'Low Risk', 'emerald'],
+        [0.3, 'Medium Risk', 'amber'],
+        [0.699, 'Medium Risk', 'amber'],
+        [0.7, 'High Risk', 'red'],
+    ])('gauge and badge agree at %s', (probability, label, color) => {
+        const { container } = render(<ChurnBadge probability={probability} />);
+        expect(container.firstElementChild!.className).toContain(color);
+        render(<RiskGauge probability={probability} />);
+        expect(screen.getByText(label)).toBeInTheDocument();
+    });
+});

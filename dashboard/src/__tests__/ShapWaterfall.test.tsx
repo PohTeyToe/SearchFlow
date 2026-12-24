@@ -19,7 +19,7 @@ describe('ShapWaterfall', () => {
                 finalPrediction={0.42}
             />
         );
-        expect(screen.getByText('Why is this user at risk?')).toBeInTheDocument();
+        expect(screen.getByText('What drives this churn score?')).toBeInTheDocument();
     });
 
     it('shows base value and final prediction', () => {

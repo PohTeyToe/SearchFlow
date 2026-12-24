@@ -3,13 +3,13 @@ import { motion } from 'framer-motion';
 import { MainLayout } from '../components/layout';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Checkbox } from '../components/ui/Checkbox';
 import { Select } from '../components/ui/Select';
-import { useThemeStore } from '../stores';
+import { usePreferencesStore, useThemeStore } from '../stores';
 import { Moon, Sun, Monitor } from 'lucide-react';
 
 export const SettingsPage: React.FC = () => {
     const { theme, setTheme, resolvedTheme } = useThemeStore();
+    const { refreshInterval, setRefreshInterval } = usePreferencesStore();
 
     return (
         <MainLayout
@@ -31,7 +31,7 @@ export const SettingsPage: React.FC = () => {
                             <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
                                 Theme
                             </label>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 <Button
                                     variant={theme === 'light' ? 'primary' : 'secondary'}
                                     size="sm"
@@ -68,48 +68,20 @@ export const SettingsPage: React.FC = () => {
                 <Card>
                     <h3 className="font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>Data Refresh</h3>
 
-                    <div className="space-y-4">
-                        <Select
-                            label="Auto-refresh interval"
-                            options={[
-                                { value: '5000', label: '5 seconds' },
-                                { value: '10000', label: '10 seconds' },
-                                { value: '30000', label: '30 seconds' },
-                                { value: '60000', label: '1 minute' },
-                                { value: '0', label: 'Disabled' },
-                            ]}
-                            helperText="How often to refresh pipeline and metrics data"
-                        />
-
-                        <Checkbox
-                            label="Show loading indicators"
-                            description="Display spinners when data is being refreshed"
-                            checked={true}
-                        />
-                    </div>
-                </Card>
-
-                {/* Notifications */}
-                <Card>
-                    <h3 className="font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>Notifications</h3>
-
-                    <div className="space-y-3">
-                        <Checkbox
-                            label="Pipeline failures"
-                            description="Get notified when a pipeline fails"
-                            checked={true}
-                        />
-                        <Checkbox
-                            label="Data quality issues"
-                            description="Get notified when data quality tests fail"
-                            checked={true}
-                        />
-                        <Checkbox
-                            label="Low conversion rates"
-                            description="Get notified when conversion drops below threshold"
-                            checked={false}
-                        />
-                    </div>
+                    <Select
+                        label="Auto-refresh interval"
+                        value={refreshInterval === null ? 'default' : String(refreshInterval)}
+                        onChange={(value) => setRefreshInterval(value === 'default' ? null : Number(value))}
+                        options={[
+                            { value: 'default', label: 'Default (5 to 30 seconds by panel)' },
+                            { value: '5000', label: '5 seconds' },
+                            { value: '10000', label: '10 seconds' },
+                            { value: '30000', label: '30 seconds' },
+                            { value: '60000', label: '1 minute' },
+                            { value: '0', label: 'Disabled' },
+                        ]}
+                        helperText="Applies to pipelines, record counts and the search funnel. Live Events always updates."
+                    />
                 </Card>
 
                 {/* About */}

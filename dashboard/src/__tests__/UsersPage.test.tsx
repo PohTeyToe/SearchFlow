@@ -88,7 +88,8 @@ describe('UsersPage', () => {
     it('shows the top SHAP factor for each user', async () => {
         renderWithProviders(<UsersPage />);
         await screen.findByText('user_1001');
-        expect(screen.getByText('Lead time (days)')).toBeInTheDocument();
-        expect(screen.getByText('Deposit type')).toBeInTheDocument();
+        expect(screen.getByText('Lifetime value ($): decreases risk')).toBeInTheDocument();
+        expect(screen.getByText('Lead time (days): increases risk')).toBeInTheDocument();
+        expect(screen.getByText('Deposit type: increases risk')).toBeInTheDocument();
     });
 });

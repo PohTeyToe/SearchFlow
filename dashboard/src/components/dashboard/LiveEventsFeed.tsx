@@ -1,8 +1,10 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../../services';
+import { useTick } from '../../hooks';
 import { Activity } from 'lucide-react';
+import { formatRelativeTime, parseTimestamp } from '../../utils';
 
 interface RealtimeEvent {
     type: string;
@@ -11,11 +13,14 @@ interface RealtimeEvent {
 }
 
 function timeAgo(timestamp: string): string {
-    const diff = Math.floor((Date.now() - new Date(timestamp).getTime()) / 1000);
+    const diff = Math.floor((Date.now() - parseTimestamp(timestamp).getTime()) / 1000);
     if (diff < 5) return 'just now';
     if (diff < 60) return `${diff}s ago`;
-    return `${Math.floor(diff / 60)}m ago`;
+    return formatRelativeTime(timestamp);
 }
+
+/** Consecutive polls can return the same event */
+const eventId = (e: RealtimeEvent) => `${e.timestamp}|${e.type}|${e.message}`;
 
 const dotColor: Record<string, string> = {
     search: 'var(--accent)',
@@ -24,26 +29,28 @@ const dotColor: Record<string, string> = {
 };
 
 export const LiveEventsFeed: React.FC = () => {
-    const [displayedEvents, setDisplayedEvents] = useState<(RealtimeEvent & { _key: string })[]>([]);
-    const counterRef = useRef(0);
+    const [displayedEvents, setDisplayedEvents] = useState<RealtimeEvent[]>([]);
 
-    const { data } = useQuery({
+    useTick(5000);
+
+    const { data, isError, isPaused, errorUpdateCount } = useQuery({
         queryKey: ['realtimeEvents'],
         queryFn: () => mockApi.getRealtimeEvents(),
         refetchInterval: 5000,
     });
 
-    // Accumulate events, keeping the 5 most recent
+    // Before the first success, each retry goes back to 'pending', which must not look live
+    const isStalled = isError || isPaused || (!data && errorUpdateCount > 0);
+
+    // Accumulate distinct events, keeping the 5 most recent, newest first
     useEffect(() => {
         if (!data || data.length === 0) return;
 
         setDisplayedEvents((prev) => {
-            const keyed = data.map((e) => ({
-                ...e,
-                _key: `evt-${++counterRef.current}`,
-            }));
-            // newest first: new events + existing, capped at 5
-            return [...keyed, ...prev].slice(0, 5);
+            const byId = new Map([...data, ...prev].map((e) => [eventId(e), e]));
+            return [...byId.values()]
+                .sort((a, b) => parseTimestamp(b.timestamp).getTime() - parseTimestamp(a.timestamp).getTime())
+                .slice(0, 5);
         });
     }, [data]);
 
@@ -65,17 +72,22 @@ export const LiveEventsFeed: React.FC = () => {
                 >
                     Live Events
                 </span>
-                {/* Pulsing indicator */}
-                <span className="relative flex h-2 w-2 ml-auto">
-                    <span
-                        className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                        style={{ backgroundColor: 'var(--success)' }}
-                    />
-                    <span
-                        className="relative inline-flex rounded-full h-2 w-2"
-                        style={{ backgroundColor: 'var(--success)' }}
-                    />
-                </span>
+                {isStalled ? (
+                    <span role="status" className="ml-auto text-xs" style={{ color: 'var(--warning)' }}>
+                        {data ? 'Updates paused, events may be out of date' : 'Events could not be loaded'}
+                    </span>
+                ) : (
+                    <span className="relative flex h-2 w-2 ml-auto">
+                        <span
+                            className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                            style={{ backgroundColor: 'var(--success)' }}
+                        />
+                        <span
+                            className="relative inline-flex rounded-full h-2 w-2"
+                            style={{ backgroundColor: 'var(--success)' }}
+                        />
+                    </span>
+                )}
             </div>
 
             {/* Event list */}
@@ -83,7 +95,7 @@ export const LiveEventsFeed: React.FC = () => {
                 <AnimatePresence initial={false}>
                     {displayedEvents.map((event) => (
                         <motion.div
-                            key={event._key}
+                            key={eventId(event)}
                             initial={{ opacity: 0, y: -12 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, height: 0, marginBottom: 0 }}

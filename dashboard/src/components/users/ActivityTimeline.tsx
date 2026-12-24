@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardHeader, CardContent } from '../ui/Card';
-import { formatRelativeTime } from '../../utils';
+import { formatRelativeTime, parseTimestamp } from '../../utils';
 import type { ActivityEvent } from '../../types';
 
 interface ActivityTimelineProps {
@@ -23,6 +23,10 @@ const TYPE_LABELS: Record<ActivityEvent['type'], string> = {
 };
 
 export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ events }) => {
+    const newestFirst = [...events].sort(
+        (a, b) => parseTimestamp(b.timestamp).getTime() - parseTimestamp(a.timestamp).getTime()
+    );
+
     return (
         <Card>
             <CardHeader>
@@ -39,7 +43,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ events }) =>
                     />
 
                     <div className="space-y-4">
-                        {events.map((event, i) => (
+                        {newestFirst.map((event, i) => (
                             <motion.div
                                 key={i}
                                 initial={{ opacity: 0, x: -12 }}

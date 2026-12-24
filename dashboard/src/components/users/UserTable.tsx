@@ -1,10 +1,10 @@
 import React, { useState, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChurnBadge } from './ChurnBadge';
 import { Badge } from '../ui/Badge';
-import { ArrowUpDown, Search } from 'lucide-react';
-import { formatRelativeTime } from '../../utils';
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
+import { describeFactor, churnRiskLevel, formatRelativeTime, parseTimestamp } from '../../utils';
 import type { User, UserSegment2 } from '../../types';
 
 interface UserTableProps {
@@ -39,17 +39,46 @@ const SEGMENT_FILTERS: { value: string; label: string }[] = [
     { value: 'abandoned_search', label: 'Abandoned' },
 ];
 
-function getRiskColor(probability: number): string {
-    if (probability < 0.3) return 'var(--success)';
-    if (probability < 0.7) return 'var(--warning)';
-    return 'var(--danger)';
+const RISK_COLORS = {
+    low: { fg: 'var(--success)', bg: 'rgba(16, 185, 129, 0.1)' },
+    medium: { fg: 'var(--warning)', bg: 'rgba(245, 158, 11, 0.1)' },
+    high: { fg: 'var(--danger)', bg: 'rgba(239, 68, 68, 0.1)' },
+};
+const getRiskColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].fg;
+const getRiskBgColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].bg;
+
+interface SortHeaderProps {
+    field: SortField;
+    sortField: SortField;
+    sortDir: SortDirection;
+    onSort: (field: SortField) => void;
+    children: React.ReactNode;
 }
 
-function getRiskBgColor(probability: number): string {
-    if (probability < 0.3) return 'rgba(16, 185, 129, 0.1)';
-    if (probability < 0.7) return 'rgba(245, 158, 11, 0.1)';
-    return 'rgba(239, 68, 68, 0.1)';
-}
+const SortHeader: React.FC<SortHeaderProps> = ({ field, sortField, sortDir, onSort, children }) => {
+    const active = sortField === field;
+    const Icon = !active ? ArrowUpDown : sortDir === 'asc' ? ArrowUp : ArrowDown;
+
+    return (
+        <th
+            className="px-4 py-3 text-left"
+            aria-sort={!active ? 'none' : sortDir === 'asc' ? 'ascending' : 'descending'}
+        >
+            <button
+                type="button"
+                className="inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider transition-colors"
+                style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
+                onClick={() => onSort(field)}
+            >
+                {children}
+                <Icon
+                    className="w-3 h-3"
+                    style={{ color: active ? 'var(--accent)' : undefined, opacity: active ? 1 : 0.4 }}
+                />
+            </button>
+        </th>
+    );
+};
 
 const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }) => {
     const prob = user.churnPrediction.probability;
@@ -208,16 +237,17 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
         }
     };
 
+    const query = search.trim();
+    const matchingSearch = useMemo(
+        () => users.filter(u => u.userId.toLowerCase().includes(query.toLowerCase())),
+        [users, query],
+    );
+
     const filtered = useMemo(() => {
-        let result = users;
-        if (search) {
-            const q = search.toLowerCase();
-            result = result.filter(u => u.userId.toLowerCase().includes(q));
-        }
-        if (segmentFilter !== 'all') {
-            result = result.filter(u => u.segment === segmentFilter);
-        }
-        result = [...result].sort((a, b) => {
+        const inSegment = segmentFilter === 'all'
+            ? matchingSearch
+            : matchingSearch.filter(u => u.segment === segmentFilter);
+        return [...inSegment].sort((a, b) => {
             let cmp = 0;
             switch (sortField) {
                 case 'userId':
@@ -227,7 +257,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                     cmp = a.churnPrediction.probability - b.churnPrediction.probability;
                     break;
                 case 'lastActive':
-                    cmp = new Date(a.lastActive).getTime() - new Date(b.lastActive).getTime();
+                    cmp = parseTimestamp(a.lastActive).getTime() - parseTimestamp(b.lastActive).getTime();
                     break;
                 case 'segment':
                     cmp = a.segment.localeCompare(b.segment);
@@ -235,31 +265,20 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
             }
             return sortDir === 'asc' ? cmp : -cmp;
         });
-        return result;
-    }, [users, search, segmentFilter, sortField, sortDir]);
+    }, [matchingSearch, segmentFilter, sortField, sortDir]);
+
+    const segmentLabel = SEGMENT_FILTERS.find(seg => seg.value === segmentFilter)?.label;
+    const emptyMessage = users.length === 0
+        ? 'No users yet'
+        : matchingSearch.length === 0
+            ? `No users match "${query}"`
+            : query
+                ? `No ${segmentLabel} users match "${query}". Other segments have ${matchingSearch.length}.`
+                : `No users in the ${segmentLabel} segment`;
 
     const hoveredUser = useMemo(
         () => (hoveredUserId ? filtered.find(u => u.userId === hoveredUserId) ?? null : null),
         [hoveredUserId, filtered],
-    );
-
-    const SortHeader: React.FC<{ field: SortField; children: React.ReactNode }> = ({ field, children }) => (
-        <th
-            className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider cursor-pointer select-none transition-colors"
-            style={{ color: sortField === field ? 'var(--text-primary)' : 'var(--text-muted)' }}
-            onClick={() => handleSort(field)}
-        >
-            <span className="inline-flex items-center gap-1">
-                {children}
-                <ArrowUpDown
-                    className="w-3 h-3"
-                    style={{
-                        color: sortField === field ? 'var(--accent)' : undefined,
-                        opacity: sortField === field ? 1 : 0.4,
-                    }}
-                />
-            </span>
-        </th>
     );
 
     return (
@@ -295,7 +314,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
 
                 {/* Animated segment filter tabs */}
                 <div
-                    className="flex items-center gap-1 p-1 rounded-lg"
+                    className="flex items-center gap-1 p-1 rounded-lg overflow-x-auto"
                     style={{ backgroundColor: 'var(--bg-card)' }}
                 >
                     {SEGMENT_FILTERS.map((seg) => (
@@ -321,6 +340,10 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                 </div>
             </div>
 
+            <p role="status" className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
+                Showing {filtered.length} of {users.length} users
+            </p>
+
             {/* Table container */}
             <div
                 ref={tableContainerRef}
@@ -339,16 +362,16 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                     borderBottom: '1px solid var(--border-subtle)',
                                 }}
                             >
-                                <SortHeader field="userId">User ID</SortHeader>
-                                <SortHeader field="churnProbability">Churn Risk</SortHeader>
+                                <SortHeader field="userId" sortField={sortField} sortDir={sortDir} onSort={handleSort}>User ID</SortHeader>
+                                <SortHeader field="churnProbability" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Churn Risk</SortHeader>
                                 <th
                                     className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider"
                                     style={{ color: 'var(--text-muted)' }}
                                 >
                                     Top Factor
                                 </th>
-                                <SortHeader field="lastActive">Last Active</SortHeader>
-                                <SortHeader field="segment">Segment</SortHeader>
+                                <SortHeader field="lastActive" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Last Active</SortHeader>
+                                <SortHeader field="segment" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Segment</SortHeader>
                             </tr>
                         </thead>
                         <tbody>
@@ -388,7 +411,10 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                             className="px-4 py-3 text-sm font-mono"
                                             style={{ color: 'var(--text-primary)' }}
                                         >
-                                            {user.userId}
+                                            {/* The row click is mouse only; the link serves keyboard users */}
+                                            <Link to={`/users/${user.userId}`} onClick={(e) => e.stopPropagation()}>
+                                                {user.userId}
+                                            </Link>
                                         </td>
                                         <td className="px-4 py-3">
                                             <div className="flex items-center gap-3">
@@ -409,10 +435,10 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                             </div>
                                         </td>
                                         <td
-                                            className="px-4 py-3 text-sm"
+                                            className="px-4 py-3 text-sm max-sm:whitespace-nowrap"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            {user.churnPrediction.topFactors[0]?.featureLabel || '\u2014'}
+                                            {describeFactor(user.churnPrediction.topFactors[0])}
                                         </td>
                                         <td
                                             className="px-4 py-3 text-sm"
@@ -447,7 +473,17 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         className="py-12 text-center text-sm"
                         style={{ color: 'var(--text-muted)' }}
                     >
-                        No users match your filters
+                        <p>{emptyMessage}</p>
+                        {users.length > 0 && (
+                            <button
+                                type="button"
+                                className="mt-2 font-medium"
+                                style={{ color: 'var(--accent)' }}
+                                onClick={() => { setSearch(''); setSegmentFilter('all'); }}
+                            >
+                                Clear filters
+                            </button>
+                        )}
                     </div>
                 )}
             </div>

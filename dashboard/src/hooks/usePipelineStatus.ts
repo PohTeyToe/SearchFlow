@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../services';
 import { usePipelineStore } from '../stores';
+import { useRefreshInterval } from './useRefreshInterval';
 
 export function usePipelineStatus() {
     const { setDags } = usePipelineStore();
+
+    const refetchInterval = useRefreshInterval(5000);
 
     return useQuery({
         queryKey: ['pipelines'],
@@ -12,13 +15,15 @@ export function usePipelineStatus() {
             setDags(dags);
             return dags;
         },
-        refetchInterval: 5000, // Poll every 5 seconds for real-time updates
+        refetchInterval,
         staleTime: 3000,
     });
 }
 
 export function usePipelineRuns(dagId?: string) {
     const { setRuns } = usePipelineStore();
+
+    const refetchInterval = useRefreshInterval(10000);
 
     return useQuery({
         queryKey: ['pipeline-runs', dagId],
@@ -27,7 +32,7 @@ export function usePipelineRuns(dagId?: string) {
             setRuns(runs);
             return runs;
         },
-        refetchInterval: 10000,
+        refetchInterval,
         staleTime: 5000,
     });
 }

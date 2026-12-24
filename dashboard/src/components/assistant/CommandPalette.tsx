@@ -14,6 +14,9 @@ const suggestions = [
     { label: 'Break down user segments', icon: Users },
 ] as const;
 
+/** Safari has already cleared `isComposing` on the Enter that confirms composed text, but still sends keyCode 229 */
+const isComposing = (e: React.KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
+
 export const CommandPalette: React.FC = () => {
     const { isCommandOpen, setCommandOpen, messages, isLoading, clearMessages } =
         useAssistantStore();
@@ -26,24 +29,37 @@ export const CommandPalette: React.FC = () => {
     const lastUser = [...messages].reverse().find((m) => m.role === 'user');
     const hasResponse = !!lastAssistant;
 
-    // Keyboard shortcut: Cmd+K / Ctrl+K
+    // Keyboard shortcuts: Cmd+K / Ctrl+K toggles (also with Caps Lock on), Escape closes
     useEffect(() => {
         function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+            if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
                 e.preventDefault();
                 setCommandOpen(!isCommandOpen);
+            } else if (e.key === 'Escape' && isCommandOpen && !e.isComposing) {
+                setCommandOpen(false);
             }
         }
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [isCommandOpen, setCommandOpen]);
 
-    // Focus input when dialog opens
+    // Focus the input when the dialog opens and again when an answer arrives
     useEffect(() => {
-        if (isCommandOpen) {
-            setTimeout(() => inputRef.current?.focus(), 50);
-        }
-    }, [isCommandOpen]);
+        if (!isCommandOpen || isLoading) return;
+        const timer = setTimeout(() => inputRef.current?.focus(), 50);
+        return () => clearTimeout(timer);
+    }, [isCommandOpen, isLoading]);
+
+    // However it was closed, drop the conversation once the exit animation is done.
+    // This also discards an answer that is still on its way.
+    useEffect(() => {
+        if (isCommandOpen) return;
+        const timer = setTimeout(() => {
+            clearMessages();
+            setInputValue('');
+        }, 200);
+        return () => clearTimeout(timer);
+    }, [isCommandOpen, clearMessages]);
 
     function handleSubmit(question: string) {
         if (!question.trim() || isLoading) return;
@@ -55,15 +71,6 @@ export const CommandPalette: React.FC = () => {
         clearMessages();
         setInputValue('');
         setTimeout(() => inputRef.current?.focus(), 50);
-    }
-
-    function handleClose() {
-        setCommandOpen(false);
-        // Reset state after close animation
-        setTimeout(() => {
-            clearMessages();
-            setInputValue('');
-        }, 200);
     }
 
     return (
@@ -78,12 +85,14 @@ export const CommandPalette: React.FC = () => {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         transition={{ duration: 0.15 }}
-                        onClick={handleClose}
                     />
 
-                    {/* Dialog */}
+                    {/* Dialog. This wrapper covers the backdrop, so it has to handle outside presses.
+                        Mouse down, so selecting text and releasing outside does not close it. */}
                     <motion.div
+                        data-testid="palette-overlay"
                         className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]"
+                        onMouseDown={(e) => { if (e.target === e.currentTarget) setCommandOpen(false); }}
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
@@ -99,13 +108,13 @@ export const CommandPalette: React.FC = () => {
                                 borderRadius: 16,
                                 boxShadow: '0 25px 60px -12px rgba(0, 0, 0, 0.5)',
                             }}
-                            onClick={(e) => e.stopPropagation()}
                         >
                             {hasResponse && !isLoading ? (
                                 <ResponseView
                                     question={lastUser?.content || ''}
                                     answer={lastAssistant!.content}
                                     toolsUsed={lastAssistant!.toolsUsed || []}
+                                    isDemo={!!lastAssistant!.isDemo}
                                     onNewQuestion={handleNewQuestion}
                                     inputValue={inputValue}
                                     setInputValue={setInputValue}
@@ -147,37 +156,38 @@ function IdleView({ inputValue, setInputValue, onSubmit, isLoading, inputRef }: 
             shouldFilter={false}
         >
             {/* Input */}
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-white/[0.06]">
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border-subtle)]">
                 {isLoading ? (
                     <Loader2 className="w-4 h-4 text-purple-400 animate-spin shrink-0" />
                 ) : (
-                    <span className="text-[13px] text-white/30 shrink-0 font-medium">AI</span>
+                    <span className="text-[13px] text-[var(--text-secondary)] shrink-0 font-medium">AI</span>
                 )}
                 <Command.Input
                     ref={inputRef as React.Ref<HTMLInputElement>}
                     value={inputValue}
                     onValueChange={setInputValue}
                     placeholder={isLoading ? 'Thinking...' : 'Ask anything about your analytics...'}
-                    className="flex-1 bg-transparent border-0 outline-none text-sm text-white placeholder:text-white/25 caret-purple-400"
+                    className="flex-1 bg-transparent border-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] caret-purple-400"
                     onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
+                        // With nothing typed, leave Enter to cmdk so it picks the highlighted suggestion
+                        if (e.key === 'Enter' && !e.shiftKey && !isComposing(e) && inputValue.trim()) {
                             e.preventDefault();
                             onSubmit(inputValue);
                         }
                     }}
                     disabled={isLoading}
                 />
-                <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/[0.06] text-[11px] text-white/30 font-mono">
+                <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] font-mono">
                     <CornerDownLeft className="w-3 h-3" />
                 </kbd>
             </div>
 
-            {/* Suggestions */}
-            {!isLoading && (
+            {/* Suggestions, hidden while typing because Enter then sends the typed question */}
+            {!isLoading && !inputValue.trim() && (
                 <Command.List className="p-2 max-h-[300px] overflow-y-auto">
                     <Command.Group
                         heading={
-                            <span className="text-[11px] font-medium text-white/25 uppercase tracking-wider px-2">
+                            <span className="text-[11px] font-medium text-[var(--text-secondary)] uppercase tracking-wider px-2">
                                 Suggestions
                             </span>
                         }
@@ -187,9 +197,9 @@ function IdleView({ inputValue, setInputValue, onSubmit, isLoading, inputRef }: 
                                 key={s.label}
                                 value={s.label}
                                 onSelect={() => onSubmit(s.label)}
-                                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-white/70 cursor-pointer transition-colors data-[selected=true]:bg-white/[0.06] data-[selected=true]:text-white hover:bg-white/[0.04]"
+                                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] cursor-pointer transition-colors data-[selected=true]:bg-[var(--border-subtle)] data-[selected=true]:text-[var(--text-primary)] hover:bg-[var(--border-subtle)]"
                             >
-                                <s.icon className="w-4 h-4 text-white/30 shrink-0" />
+                                <s.icon className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
                                 {s.label}
                             </Command.Item>
                         ))}
@@ -206,6 +216,7 @@ interface ResponseViewProps {
     question: string;
     answer: string;
     toolsUsed: string[];
+    isDemo: boolean;
     onNewQuestion: () => void;
     inputValue: string;
     setInputValue: (v: string) => void;
@@ -217,27 +228,39 @@ function ResponseView({
     question,
     answer,
     toolsUsed,
+    isDemo,
     onNewQuestion,
     inputValue,
     setInputValue,
     onSubmit,
     inputRef,
 }: ResponseViewProps) {
-    const toolLabels: Record<string, string> = {
-        churn_prediction: 'Churn Model',
-        shap_explainer: 'SHAP Explainer',
-        sql_query: 'SQL Query',
-        funnel_analysis: 'Funnel Analysis',
-        recommendation_engine: 'Recommendations',
-    };
+    // A Map, because names come from the service: on a plain object, "constructor" would find a built-in
+    const toolLabels = new Map([
+        ['query_churn_model', 'Churn Model'],
+        ['churn_prediction', 'Churn Model'],
+        ['shap_explainer', 'SHAP Explainer'],
+        ['sql_query', 'SQL Query'],
+        ['funnel_analysis', 'Funnel Analysis'],
+        ['recommendation_engine', 'Recommendations'],
+    ]);
 
     return (
         <div className="flex flex-col max-h-[60vh]">
             {/* Question */}
             <div className="px-4 pt-4 pb-2">
-                <p className="text-xs text-white/30 mb-1">You asked</p>
-                <p className="text-sm text-white/60">{question}</p>
+                <p className="text-xs text-[var(--text-secondary)] mb-1">You asked</p>
+                <p className="text-sm text-[var(--text-secondary)]">{question}</p>
             </div>
+
+            {isDemo && (
+                <p
+                    id="demo-answer-note"
+                    className="mx-4 mt-1 px-3 py-2 rounded-lg text-xs border border-[var(--warning)] bg-amber-500/10 text-[var(--text-primary)]"
+                >
+                    <strong>Demo answer.</strong> The live assistant could not answer, so this uses sample data.
+                </p>
+            )}
 
             {/* Response */}
             <div className="flex-1 overflow-y-auto px-4 py-3">
@@ -246,26 +269,26 @@ function ResponseView({
                 </BlurFade>
             </div>
 
-            {/* Tool badges */}
-            {toolsUsed.length > 0 && (
+            {/* Tool badges. A demo answer ran no tools. */}
+            {!isDemo && toolsUsed.length > 0 && (
                 <div className="px-4 pb-2 flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] text-white/20 mr-1">Tools used</span>
+                    <span className="text-[10px] text-[var(--text-secondary)] mr-1">Tools used</span>
                     {toolsUsed.map((tool) => (
                         <span
                             key={tool}
-                            className="inline-flex px-2 py-0.5 rounded-full bg-purple-500/10 text-[10px] font-medium text-purple-300/70 border border-purple-500/15"
+                            className="inline-flex px-2 py-0.5 rounded-full bg-purple-500/10 text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-500/15"
                         >
-                            {toolLabels[tool] || tool}
+                            {toolLabels.get(tool) ?? tool}
                         </span>
                     ))}
                 </div>
             )}
 
             {/* Follow-up input */}
-            <div className="border-t border-white/[0.06] px-4 py-3 flex items-center gap-3">
+            <div className="border-t border-[var(--border-subtle)] px-4 py-3 flex items-center gap-3">
                 <button
                     onClick={onNewQuestion}
-                    className="text-[11px] text-white/30 hover:text-white/50 transition-colors shrink-0"
+                    className="text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors shrink-0"
                 >
                     Clear
                 </button>
@@ -274,15 +297,17 @@ function ResponseView({
                     value={inputValue}
                     onChange={(e) => setInputValue(e.target.value)}
                     placeholder="Ask another question..."
-                    className="flex-1 bg-transparent border-0 outline-none text-sm text-white placeholder:text-white/25 caret-purple-400"
+                    // Focus moves here when an answer arrives, so screen readers read the note then
+                    aria-describedby={isDemo ? 'demo-answer-note' : undefined}
+                    className="flex-1 bg-transparent border-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] caret-purple-400"
                     onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
+                        if (e.key === 'Enter' && !e.shiftKey && !isComposing(e)) {
                             e.preventDefault();
                             onSubmit(inputValue);
                         }
                     }}
                 />
-                <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/[0.06] text-[11px] text-white/30 font-mono">
+                <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] font-mono">
                     <CornerDownLeft className="w-3 h-3" />
                 </kbd>
             </div>

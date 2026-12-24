@@ -2,6 +2,7 @@ import React, { Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
+import { PageErrorBoundary } from './components/layout/PageErrorBoundary';
 import { useThemeStore } from './stores';
 import './index.css';
 
@@ -64,17 +65,19 @@ function AnimatedRoutes() {
         exit={{ opacity: 0, y: -6 }}
         transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
       >
-        <Suspense fallback={<LoadingFallback />}>
-          <Routes location={location}>
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/pipelines" element={<PipelinesPage />} />
-            <Route path="/metrics" element={<MetricsPage />} />
-            <Route path="/search" element={<SearchAnalyticsPage />} />
-            <Route path="/users" element={<UsersPage />} />
-            <Route path="/users/:userId" element={<UserProfilePage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-          </Routes>
-        </Suspense>
+        <PageErrorBoundary>
+          <Suspense fallback={<LoadingFallback />}>
+            <Routes location={location}>
+              <Route path="/" element={<DashboardPage />} />
+              <Route path="/pipelines" element={<PipelinesPage />} />
+              <Route path="/metrics" element={<MetricsPage />} />
+              <Route path="/search" element={<SearchAnalyticsPage />} />
+              <Route path="/users" element={<UsersPage />} />
+              <Route path="/users/:userId" element={<UserProfilePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+            </Routes>
+          </Suspense>
+        </PageErrorBoundary>
       </motion.div>
     </AnimatePresence>
   );

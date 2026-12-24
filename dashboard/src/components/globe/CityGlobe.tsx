@@ -32,7 +32,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let animationId: number;
+    let animationId = 0;
 
     const globe = createGlobe(canvas, {
       devicePixelRatio: 2,
@@ -58,9 +58,16 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       animationId = requestAnimationFrame(animate);
     }
 
-    animationId = requestAnimationFrame(animate);
+    // Without a graphics card every frame costs a lot of CPU, enough to stall leaving the page,
+    // so draw only while the globe is in view
+    const observer = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(animationId);
+      if (entries.at(-1)?.isIntersecting) animationId = requestAnimationFrame(animate);
+    });
+    observer.observe(canvas);
 
     return () => {
+      observer.disconnect();
       cancelAnimationFrame(animationId);
       globe.destroy();
     };

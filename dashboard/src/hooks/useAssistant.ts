@@ -8,16 +8,19 @@ export function useAssistant() {
     const sendMessage = useCallback(async (question: string) => {
         if (!question.trim() || isLoading) return;
 
+        const { conversationId } = useAssistantStore.getState();
+        const isCurrent = () => useAssistantStore.getState().conversationId === conversationId;
+
         addMessage('user', question);
         setLoading(true);
 
         try {
             const response = await mockApi.askAssistant(question);
-            addMessage('assistant', response.answer, response.toolsUsed);
+            if (isCurrent()) addMessage('assistant', response.answer, response.toolsUsed, response.isDemo);
         } catch {
-            addMessage('assistant', 'Sorry, something went wrong. Please try again.');
+            if (isCurrent()) addMessage('assistant', 'Sorry, something went wrong. Please try again.');
         } finally {
-            setLoading(false);
+            if (isCurrent()) setLoading(false);
         }
     }, [addMessage, setLoading, isLoading]);
 

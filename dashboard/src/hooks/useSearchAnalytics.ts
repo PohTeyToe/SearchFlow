@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../services';
 import { useSearchStore } from '../stores';
+import { useRefreshInterval } from './useRefreshInterval';
 
 export function useSearchFunnel() {
     const { setFunnelData } = useSearchStore();
+
+    const refetchInterval = useRefreshInterval(30000);
 
     return useQuery({
         queryKey: ['search-funnel'],
@@ -12,7 +15,7 @@ export function useSearchFunnel() {
             setFunnelData(data);
             return data;
         },
-        refetchInterval: 30000,
+        refetchInterval,
         staleTime: 20000,
     });
 }

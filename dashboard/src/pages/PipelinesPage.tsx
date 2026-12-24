@@ -5,17 +5,20 @@ import { AnimatedNumber } from '../components/motion/AnimatedNumber';
 import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { AnimatedSparkline } from '../components/charts/AnimatedSparkline';
 import { Badge } from '../components/ui';
-import { usePipelineStatus, usePipelineRuns, usePipelineMetrics } from '../hooks';
+import { usePipelineStatus, usePipelineRuns, usePipelineMetrics, useTick } from '../hooks';
+import { formatShare, parseTimestamp } from '../utils';
 import { Activity, Clock, CheckCircle, XCircle } from 'lucide-react';
 
 export const PipelinesPage: React.FC = () => {
     const { data: dags } = usePipelineStatus();
     const { data: runs } = usePipelineRuns();
     const { data: metrics } = usePipelineMetrics();
+    useTick(30000);
 
-    const successRate = metrics
-        ? Math.round((metrics.successfulRuns / metrics.totalRuns) * 100)
-        : 0;
+    // A rate needs at least one run; 0 runs is "no data", not 0% success
+    const successRate = metrics && metrics.totalRuns > 0
+        ? (metrics.successfulRuns / metrics.totalRuns) * 100
+        : undefined;
     const runningCount = (dags || []).filter(d => d.lastRun?.state === 'running').length;
     const successCount = (dags || []).filter(d => d.lastRun?.state === 'success').length;
     const failedCount = (dags || []).filter(d => d.lastRun?.state === 'failed').length;
@@ -24,12 +27,11 @@ export const PipelinesPage: React.FC = () => {
     const dagSparklines: Record<string, number[]> = {};
     if (runs) {
         for (const dag of dags || []) {
-            const dagRuns = runs
+            dagSparklines[dag.dagId] = runs
                 .filter(r => r.dagId === dag.dagId)
-                .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
+                .sort((a, b) => parseTimestamp(a.startDate).getTime() - parseTimestamp(b.startDate).getTime())
                 .slice(-8)
                 .map(r => r.duration || 0);
-            dagSparklines[dag.dagId] = dagRuns.length >= 2 ? dagRuns : [30, 35, 28, 40, 32, 38, 34, 36];
         }
     }
 
@@ -55,7 +57,7 @@ export const PipelinesPage: React.FC = () => {
 
     const formatRelativeTime = (isoDate: string | undefined) => {
         if (!isoDate) return 'Never';
-        const diff = Date.now() - new Date(isoDate).getTime();
+        const diff = Date.now() - parseTimestamp(isoDate).getTime();
         const mins = Math.floor(diff / 60000);
         if (mins < 1) return 'Just now';
         if (mins < 60) return `${mins}m ago`;
@@ -97,42 +99,47 @@ export const PipelinesPage: React.FC = () => {
                         <div className="text-center">
                             <AnimatedNumber
                                 value={successRate}
-                                format={(n) => `${Math.round(n)}%`}
+                                format={(n) => formatShare(n, 100, 0)}
                                 className="text-5xl font-bold tabular-nums block"
                                 duration={1.6}
                             />
                             <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>
-                                success rate
+                                {metrics?.totalRuns === 0 ? 'no runs recorded' : 'success rate'}
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4 mt-6 pt-4" style={{ borderTop: '1px solid var(--border-subtle)' }}>
+                    <p className="text-xs mt-6 pt-4 mb-2" style={{ color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)' }}>
+                        Latest run of each pipeline
+                    </p>
+                    <div className="flex items-center gap-4">
                         <div className="flex items-center gap-1.5">
                             <span className="relative flex h-2.5 w-2.5">
-                                <span
-                                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                                    style={{ backgroundColor: 'var(--accent)' }}
-                                />
+                                {runningCount > 0 && (
+                                    <span
+                                        className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                                        style={{ backgroundColor: 'var(--accent)' }}
+                                    />
+                                )}
                                 <span
                                     className="relative inline-flex rounded-full h-2.5 w-2.5"
                                     style={{ backgroundColor: 'var(--accent)' }}
                                 />
                             </span>
                             <span className="text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                                {runningCount} running
+                                {dags ? runningCount : '—'} running
                             </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                             <span className="inline-flex rounded-full h-2.5 w-2.5" style={{ backgroundColor: 'var(--success)' }} />
                             <span className="text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                                {successCount} success
+                                {dags ? successCount : '—'} success
                             </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                             <span className="inline-flex rounded-full h-2.5 w-2.5" style={{ backgroundColor: 'var(--danger)' }} />
                             <span className="text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                                {failedCount} failed
+                                {dags ? failedCount : '—'} failed
                             </span>
                         </div>
                     </div>
@@ -142,7 +149,7 @@ export const PipelinesPage: React.FC = () => {
                 {(dags || []).map((dag) => {
                     const state = dag.lastRun?.state || 'pending';
                     const isRunning = state === 'running';
-                    const sparkData = dagSparklines[dag.dagId] || [30, 35, 28, 40, 32, 38, 34, 36];
+                    const sparkData = dagSparklines[dag.dagId] ?? [];
 
                     return (
                         <motion.div
@@ -200,12 +207,18 @@ export const PipelinesPage: React.FC = () => {
                                     <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                         Run durations
                                     </span>
-                                    <AnimatedSparkline
-                                        data={sparkData}
-                                        color={dotColor(state)}
-                                        width={100}
-                                        height={20}
-                                    />
+                                    {sparkData.length >= 2 ? (
+                                        <AnimatedSparkline
+                                            data={sparkData}
+                                            color={dotColor(state)}
+                                            width={100}
+                                            height={20}
+                                        />
+                                    ) : (
+                                        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                            {runs ? 'Not enough runs' : '—'}
+                                        </span>
+                                    )}
                                 </div>
                             </div>
 
@@ -235,7 +248,7 @@ export const PipelinesPage: React.FC = () => {
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Total Runs</span>
                     </div>
                     <AnimatedNumber
-                        value={metrics?.totalRuns || 0}
+                        value={metrics?.totalRuns}
                         className="text-2xl font-bold tabular-nums block"
                         duration={1.2}
                     />
@@ -254,7 +267,7 @@ export const PipelinesPage: React.FC = () => {
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Avg Duration</span>
                     </div>
                     <AnimatedNumber
-                        value={metrics?.averageDuration || 0}
+                        value={metrics && metrics.totalRuns > 0 ? metrics.averageDuration : undefined}
                         format={(n) => `${Math.round(n)}s`}
                         className="text-2xl font-bold tabular-nums block"
                         duration={1.2}
@@ -274,7 +287,7 @@ export const PipelinesPage: React.FC = () => {
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Successful</span>
                     </div>
                     <AnimatedNumber
-                        value={metrics?.successfulRuns || 0}
+                        value={metrics?.successfulRuns}
                         className="text-2xl font-bold tabular-nums block"
                         duration={1.2}
                     />
@@ -293,7 +306,7 @@ export const PipelinesPage: React.FC = () => {
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Failed</span>
                     </div>
                     <AnimatedNumber
-                        value={metrics?.failedRuns || 0}
+                        value={metrics?.failedRuns}
                         className="text-2xl font-bold tabular-nums block"
                         duration={1.2}
                     />

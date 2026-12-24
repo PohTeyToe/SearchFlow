@@ -2,19 +2,19 @@ import { useRef, useEffect } from 'react';
 import { useSpring, useTransform, motion, useInView } from 'framer-motion';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 
-interface AnimatedNumberProps {
+interface CountingNumberProps {
   value: number;
   format?: (n: number) => string;
   className?: string;
   duration?: number;
 }
 
-export function AnimatedNumber({
+function CountingNumber({
   value,
   format = (n) => Math.round(n).toLocaleString(),
   className,
   duration = 1.2,
-}: AnimatedNumberProps) {
+}: CountingNumberProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const reducedMotion = useReducedMotion();
   const inView = useInView(ref, { once: true });
@@ -37,4 +37,14 @@ export function AnimatedNumber({
   }
 
   return <motion.span ref={ref} className={className}>{display}</motion.span>;
+}
+
+interface AnimatedNumberProps extends Omit<CountingNumberProps, 'value'> {
+  /** undefined means there is no figure to show, which is not the same as 0 */
+  value: number | undefined;
+}
+
+export function AnimatedNumber({ value, ...props }: AnimatedNumberProps) {
+  if (value === undefined) return <span className={props.className}>—</span>;
+  return <CountingNumber value={value} {...props} />;
 }

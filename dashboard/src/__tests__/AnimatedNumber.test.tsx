@@ -19,6 +19,11 @@ describe('AnimatedNumber', () => {
     expect(el).toHaveClass('metric-value');
   });
 
+  it('shows a dash, not zero, when there is no value', () => {
+    render(<AnimatedNumber value={undefined} format={(n) => `$${n}`} />);
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
   it('uses a custom format function', () => {
     render(
       <AnimatedNumber value={75} format={(n) => `${Math.round(n)}%`} />,

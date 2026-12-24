@@ -2,14 +2,18 @@ import React from 'react';
 import { MainLayout } from '../components/layout';
 import { UserTable } from '../components/users/UserTable';
 import { useQuery } from '@tanstack/react-query';
+import { useTick } from '../hooks';
 import { mockApi } from '../services';
-import { SkeletonTable } from '../components/ui';
+import { Button, SkeletonTable } from '../components/ui';
+import { formatShare } from '../utils';
 import { Users, AlertTriangle, TrendingDown } from 'lucide-react';
 import { GradientBorder } from '../components/effects/GradientBorder';
 import { AnimatedNumber } from '../components/motion/AnimatedNumber';
 
 export const UsersPage: React.FC = () => {
-    const { data: users, isLoading } = useQuery({
+    useTick(60000);
+
+    const { data: users, isError, isPaused, refetch } = useQuery({
         queryKey: ['users'],
         queryFn: () => mockApi.getUsers(),
     });
@@ -42,7 +46,7 @@ export const UsersPage: React.FC = () => {
                                 </p>
                                 <div className="mt-1">
                                     <AnimatedNumber
-                                        value={totalUsers}
+                                        value={users?.length}
                                         className="text-3xl font-bold"
                                         duration={1}
                                     />
@@ -73,7 +77,7 @@ export const UsersPage: React.FC = () => {
                                 </p>
                                 <div className="mt-1">
                                     <AnimatedNumber
-                                        value={highRiskCount}
+                                        value={users && highRiskCount}
                                         className="text-3xl font-bold"
                                         duration={1}
                                     />
@@ -82,7 +86,7 @@ export const UsersPage: React.FC = () => {
                                     className="text-xs mt-1"
                                     style={{ color: 'var(--text-muted)' }}
                                 >
-                                    {totalUsers > 0 ? Math.round((highRiskCount / totalUsers) * 100) : 0}% of total
+                                    {formatShare(highRiskCount, totalUsers, 0)} of total
                                 </p>
                             </div>
                             <div
@@ -109,17 +113,21 @@ export const UsersPage: React.FC = () => {
                                     Avg Churn %
                                 </p>
                                 <div className="mt-1 flex items-baseline gap-0.5">
-                                    <AnimatedNumber
-                                        value={Math.round(avgChurn * 100)}
-                                        className="text-3xl font-bold"
-                                        duration={1}
-                                    />
-                                    <span
-                                        className="text-xl font-bold"
-                                        style={{ color: 'var(--text-muted)' }}
-                                    >
-                                        %
-                                    </span>
+                                    {totalUsers > 0 ? (
+                                        <>
+                                            <AnimatedNumber
+                                                value={Math.round(avgChurn * 100)}
+                                                className="text-3xl font-bold"
+                                                duration={1}
+                                            />
+                                            <span
+                                                className="text-xl font-bold"
+                                                style={{ color: 'var(--text-muted)' }}
+                                            >
+                                                %
+                                            </span>
+                                        </>
+                                    ) : <span className="text-3xl font-bold">—</span>}
                                 </div>
                             </div>
                             <div
@@ -134,10 +142,15 @@ export const UsersPage: React.FC = () => {
             </div>
 
             {/* User table */}
-            {isLoading ? (
-                <SkeletonTable />
+            {users ? (
+                <UserTable users={users} />
+            ) : isError || isPaused ? (
+                <div role="alert" className="py-12 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+                    <p className="mb-3">Users could not be loaded</p>
+                    <Button size="sm" variant="secondary" onClick={() => refetch()}>Try again</Button>
+                </div>
             ) : (
-                <UserTable users={users || []} />
+                <SkeletonTable />
             )}
         </MainLayout>
     );

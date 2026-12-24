@@ -19,6 +19,8 @@ import { Badge } from '../components/ui';
 import { ChurnBadge } from '../components/users/ChurnBadge';
 import { usePipelineStatus, useSearchFunnel } from '../hooks';
 import { mockApi } from '../services';
+import { describeFactor, formatShare } from '../utils';
+import { AVERAGE_BOOKING_VALUE, TARGET_BOOKING_PERCENT, summarizeFunnel } from '../utils/funnel';
 import {
     Search,
     TrendingUp,
@@ -30,31 +32,39 @@ import {
 
 export const DashboardPage: React.FC = () => {
     const { data: dags } = usePipelineStatus();
-    const { data: funnelData } = useSearchFunnel();
-    const { data: users } = useQuery({
+    const { data: funnelData, isError: funnelFailed, isPaused: funnelPaused } = useSearchFunnel();
+    const { data: users, isError: usersFailed, isPaused: usersPaused } = useQuery({
         queryKey: ['users'],
         queryFn: () => mockApi.getUsers(),
     });
 
-    // Stats
-    const totalSearches = funnelData?.reduce((sum, d) => sum + d.searches, 0) || 0;
-    const totalClicks = funnelData?.reduce((sum, d) => sum + d.clicks, 0) || 0;
-    const totalConversions = funnelData?.reduce((sum, d) => sum + d.conversions, 0) || 0;
-    const bookingRate = totalSearches > 0 ? (totalConversions / totalSearches) : 0;
-    const potentialBookings = Math.round(totalSearches * 0.08);
-    const lostBookings = Math.max(0, potentialBookings - totalConversions);
-    const revenueAtRisk = lostBookings * 450;
+    // Stats. `funnel` stays undefined until data arrives so "not loaded" never reads as zero.
+    const funnel = funnelData && summarizeFunnel(funnelData);
+
+    let heroDetail: string;
+    if (!funnel) {
+        heroDetail = funnelFailed || funnelPaused ? 'Search data could not be loaded' : 'Loading search data…';
+    } else if (funnel.searches === 0) {
+        heroDetail = 'No searches recorded in the last 7 days';
+    } else if (funnel.bookingShortfall === 0) {
+        heroDetail = `Bookings met the ${TARGET_BOOKING_PERCENT}% target over the last 7 days`;
+    } else {
+        heroDetail = `${funnel.bookingShortfall.toLocaleString()} booking${funnel.bookingShortfall === 1 ? '' : 's'} short of an ${TARGET_BOOKING_PERCENT}% search-to-booking target over the last 7 days, at $${AVERAGE_BOOKING_VALUE} each`;
+    }
 
     const atRiskUsers = (users || [])
         .filter(u => u.churnPrediction.riskLevel === 'high')
         .sort((a, b) => b.churnPrediction.probability - a.churnPrediction.probability)
         .slice(0, 5);
 
-    const atRiskCount = users?.filter(u => u.churnPrediction.riskLevel === 'high').length || 0;
+    const atRiskCount = users?.filter(u => u.churnPrediction.riskLevel === 'high').length;
 
-    // Sparkline mock data (7-day trends)
-    const searchTrend = funnelData?.map(d => d.searches) || [800, 900, 850, 1000, 950, 1100, 1050];
-    const conversionTrend = funnelData?.map(d => d.conversionRate) || [3.2, 3.5, 3.1, 3.8, 3.6, 4.1, 3.9];
+    // 7-day trends. Same definition as the headline rate: bookings per search.
+    const searchTrend = funnelData?.map(d => d.searches) ?? [];
+    // A day without searches has no rate, so leave it out instead of drawing 0%.
+    const conversionTrend = (funnelData ?? [])
+        .filter(d => d.searches > 0)
+        .map(d => (d.conversions / d.searches) * 100);
 
     // Segment labels
     const segmentLabels: Record<string, string> = {
@@ -112,7 +122,7 @@ export const DashboardPage: React.FC = () => {
                     >
                         <TextShimmer className="text-5xl md:text-6xl font-bold tracking-tight" as="h1">
                             <AnimatedNumber
-                                value={revenueAtRisk}
+                                value={funnel && funnel.searches > 0 ? funnel.revenueAtRisk : undefined}
                                 format={(n) => `$${Math.round(n).toLocaleString()}`}
                                 duration={1.8}
                             />
@@ -130,7 +140,7 @@ export const DashboardPage: React.FC = () => {
                         animate={{ opacity: 1 }}
                         transition={{ delay: 1.2, duration: 0.6 }}
                     >
-                        from {lostBookings.toLocaleString()} abandoned searches this week — travelers who searched but never booked
+                        {heroDetail}
                     </motion.p>
                 </div>
 
@@ -151,7 +161,7 @@ export const DashboardPage: React.FC = () => {
                                     <AnimatedSparkline data={searchTrend} color="var(--accent)" />
                                 </div>
                                 <AnimatedNumber
-                                    value={totalSearches}
+                                    value={funnel?.searches}
                                     className="text-2xl font-bold tabular-nums block"
                                     duration={1.4}
                                 />
@@ -173,13 +183,13 @@ export const DashboardPage: React.FC = () => {
                                     <AnimatedSparkline data={conversionTrend} color="var(--success)" />
                                 </div>
                                 <AnimatedNumber
-                                    value={bookingRate * 100}
-                                    format={(n) => `${n.toFixed(1)}%`}
+                                    value={funnel?.bookingRate}
+                                    format={(n) => formatShare(n, 100)}
                                     className="text-2xl font-bold tabular-nums block"
                                     duration={1.4}
                                 />
                                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                    booking conversion rate
+                                    search-to-booking rate
                                 </p>
                             </div>
                         </BorderBeam>
@@ -196,8 +206,8 @@ export const DashboardPage: React.FC = () => {
                                         </div>
                                         {/* Pulsing red dot */}
                                         <span className="relative flex h-3 w-3">
-                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: 'var(--danger)' }} />
-                                            <span className="relative inline-flex rounded-full h-3 w-3" style={{ backgroundColor: 'var(--danger)' }} />
+                                            {!!atRiskCount && <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: 'var(--danger)' }} />}
+                                            <span className="relative inline-flex rounded-full h-3 w-3" style={{ backgroundColor: atRiskCount ? 'var(--danger)' : 'var(--text-muted)' }} />
                                         </span>
                                     </div>
                                     <AnimatedNumber
@@ -241,16 +251,20 @@ export const DashboardPage: React.FC = () => {
                                 </h2>
                             </div>
                             <p className="text-xs mb-8" style={{ color: 'var(--text-muted)' }}>
-                                Search → View → Book — last 7 days
+                                Search → Click → Book — last 7 days (UTC), including today so far
                             </p>
                         </BlurFade>
-                        <AnimatedFunnel
-                            steps={[
-                                { label: 'Searches', value: totalSearches, color: 'var(--accent)' },
-                                { label: 'Detail Views', value: totalClicks, color: 'var(--chart-4)' },
-                                { label: 'Bookings', value: totalConversions, color: 'var(--success)' },
-                            ]}
-                        />
+                        {funnel && funnel.searches > 0 ? (
+                            <AnimatedFunnel
+                                steps={[
+                                    { label: 'Searches', value: funnel.searches, color: 'var(--accent)' },
+                                    { label: 'Clicks', value: funnel.clicks, color: 'var(--chart-4)' },
+                                    { label: 'Bookings', value: funnel.conversions, color: 'var(--success)' },
+                                ]}
+                            />
+                        ) : (
+                            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{heroDetail}</p>
+                        )}
                     </div>
                 </ScrollReveal>
             </section>
@@ -282,16 +296,16 @@ export const DashboardPage: React.FC = () => {
                                     Where travelers are searching from
                                 </h2>
                                 <p className="text-sm leading-relaxed max-w-md" style={{ color: 'var(--text-secondary)' }}>
-                                    Real-time search events from 10 major cities. Arcs show the most popular origin-destination pairs across your travel inventory.
+                                    Example routes between major cities. These are illustrations, not live search data.
                                 </p>
                             </BlurFade>
 
-                            {/* Top routes mini-table */}
+                            {/* Example routes. No data source yet, so no counts. */}
                             <div className="mt-6 space-y-2">
                                 {[
-                                    { from: 'New York', to: 'Cancun', count: 340 },
-                                    { from: 'London', to: 'Tokyo', count: 285 },
-                                    { from: 'Toronto', to: 'Reykjavik', count: 198 },
+                                    { from: 'New York', to: 'Cancun' },
+                                    { from: 'London', to: 'Tokyo' },
+                                    { from: 'Toronto', to: 'Reykjavik' },
                                 ].map((route, i) => (
                                     <div
                                         key={i}
@@ -301,9 +315,6 @@ export const DashboardPage: React.FC = () => {
                                         <span style={{ color: 'var(--text-secondary)' }}>{route.from}</span>
                                         <ArrowRight className="w-3 h-3" style={{ color: 'var(--text-muted)' }} />
                                         <span style={{ color: 'var(--text-primary)' }}>{route.to}</span>
-                                        <span className="ml-auto tabular-nums text-xs" style={{ color: 'var(--text-muted)' }}>
-                                            {route.count} searches
-                                        </span>
                                     </div>
                                 ))}
                             </div>
@@ -352,6 +363,13 @@ export const DashboardPage: React.FC = () => {
                     </div>
                 </ScrollReveal>
 
+                {atRiskUsers.length === 0 && (
+                    <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                        {users
+                            ? 'No users are at high churn risk'
+                            : usersFailed || usersPaused ? 'User data could not be loaded' : 'Loading users…'}
+                    </p>
+                )}
                 <StaggerContainer className="space-y-3" staggerDelay={0.06} initialDelay={0.2}>
                     {atRiskUsers.map((user) => (
                         <motion.div key={user.userId} variants={staggerItem}>
@@ -380,7 +398,7 @@ export const DashboardPage: React.FC = () => {
 
                                     {/* Top SHAP factor */}
                                     <span className="text-xs flex-1 hidden md:block" style={{ color: 'var(--text-secondary)' }}>
-                                        {user.churnPrediction.topFactors[0]?.featureLabel}
+                                        {describeFactor(user.churnPrediction.topFactors[0])}
                                     </span>
 
                                     {/* Segment */}

@@ -9,8 +9,8 @@ interface ShapExplainerProps {
 }
 
 function formatFactorValue(factor: ShapFactor): string {
-    const pct = Math.abs(Math.round(factor.value * 100));
-    return `${pct}%`;
+    // SHAP values add to the base probability, so they are points, not a relative percentage
+    return `${Math.abs(factor.value * 100).toFixed(1)} percentage points`;
 }
 
 function generateExplanation(shapValues: ShapFactor[], riskLevel: string): string {
