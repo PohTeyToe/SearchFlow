@@ -27,19 +27,58 @@ default_args = {
 }
 
 
+def _sync_error(step, error):
+    """Build a task failure that is safe to log.
+
+    Driver messages can quote hosts, logins and row values such as user IDs, so
+    keep only the error class and, for Postgres, the SQLSTATE code. Callers first
+    clear ``args``, which holds the message. A cancellation that waited for a
+    blocked driver call can be raised as soon as this function is entered, and its
+    traceback would otherwise print the driver error.
+    """
+    detail = type(error).__name__
+    sqlstate = getattr(error, 'pgcode', None)
+    if sqlstate:
+        detail = f"{detail}, SQLSTATE {sqlstate}"
+    return RuntimeError(f"{step} failed: {detail}")
+
+
+def _close(name, close, driver_error):
+    """Close a client without replacing the sync's own result or error.
+
+    Only ordinary cleanup errors are ignored. Airflow can cancel a task by raising
+    an ordinary Exception at any point, so everything else must propagate: a task
+    cancelled here must not carry on and write.
+    """
+    try:
+        close()
+    except (driver_error, OSError) as e:
+        print(f"Warning: Could not close {name}: {type(e).__name__}")
+
+
+def _read_warehouse(query):
+    """Return all rows. A failed read raises, so it never looks like no rows."""
+    import duckdb
+
+    duckdb_path = os.getenv('DUCKDB_PATH', '/data/searchflow.duckdb')
+    warehouse = None
+    try:
+        warehouse = duckdb.connect(duckdb_path, read_only=True)
+        return warehouse.execute(query).fetchall()
+    except duckdb.Error as e:
+        e.args = ()
+        raise _sync_error('Warehouse read', e) from None
+    finally:
+        if warehouse is not None:
+            _close('warehouse', warehouse.close, duckdb.Error)
+
+
 def sync_user_segments(**context):
     """Sync user segments to CRM table."""
-    import duckdb
     import psycopg2
     from psycopg2.extras import execute_values
 
-    duckdb_path = os.getenv('DUCKDB_PATH', '/data/searchflow.duckdb')
-
-    # Extract from warehouse
-    warehouse = duckdb.connect(duckdb_path, read_only=True)
-
-    try:
-        segments = warehouse.execute("""
+    segments = _read_warehouse("""
             SELECT
                 user_id,
                 segment,
@@ -52,13 +91,7 @@ def sync_user_segments(**context):
                 last_seen_at
             FROM main_marketing.mart_user_segments
             WHERE user_id IS NOT NULL
-            LIMIT 10000
-        """).fetchall()
-    except Exception as e:
-        print(f"Warning: Could not read from warehouse: {e}")
-        segments = []
-    finally:
-        warehouse.close()
+        """)
 
     print(f"Extracted {len(segments)} segments from warehouse")
 
@@ -72,8 +105,18 @@ def sync_user_segments(**context):
         'dbname': os.getenv('POSTGRES_DB', 'searchflow'),
         'user': os.getenv('POSTGRES_USER', 'airflow'),
         'password': os.getenv('POSTGRES_PASSWORD', 'airflow'),
+        # Limit common stalls (connect, dead peer, lock, slow statement) so they
+        # fail and retry instead of holding the only active run. Not covered: a
+        # live peer that never answers, and the task's total time.
+        'connect_timeout': 10,  # seconds, per resolved address
+        'keepalives_idle': 30,  # seconds; a dead peer is noticed in about 60
+        'keepalives_interval': 10,
+        'keepalives_count': 3,
+        'tcp_user_timeout': 60_000,  # milliseconds sent data may go unacknowledged
+        'options': '-c lock_timeout=30s -c statement_timeout=60s',  # server side
     }
 
+    conn = None
     try:
         conn = psycopg2.connect(**postgres_config)
         cursor = conn.cursor()
@@ -108,6 +151,10 @@ def sync_user_segments(**context):
                 engagement_score = EXCLUDED.engagement_score,
                 lifetime_revenue = EXCLUDED.lifetime_revenue,
                 lifetime_conversions = EXCLUDED.lifetime_conversions,
+                primary_platform = EXCLUDED.primary_platform,
+                primary_country = EXCLUDED.primary_country,
+                first_seen_at = EXCLUDED.first_seen_at,
+                last_seen_at = EXCLUDED.last_seen_at,
                 synced_at = CURRENT_TIMESTAMP
             """,
             [(
@@ -117,31 +164,29 @@ def sync_user_segments(**context):
         )
 
         conn.commit()
-        cursor.close()
-        conn.close()
+    except psycopg2.Error as e:
+        e.args = ()
+        raise _sync_error('Postgres sync', e) from None
+    finally:
+        # Closing also drops the cursor and rolls back anything uncommitted
+        if conn is not None:
+            _close('Postgres', conn.close, psycopg2.Error)
 
-        print(f"Synced {len(segments)} segments to CRM")
-
-    except Exception as e:
-        print(f"Warning: Could not sync to Postgres: {e}")
+    print(f"Synced {len(segments)} segments to CRM")
 
     return {'segments_synced': len(segments)}
 
 
 def sync_recommendations_to_redis(**context):
     """Sync recommendation scores to Redis for real-time lookup."""
-    import duckdb
     import redis
+    from redis.backoff import NoBackoff
+    from redis.retry import Retry
 
-    duckdb_path = os.getenv('DUCKDB_PATH', '/data/searchflow.duckdb')
     redis_host = os.getenv('REDIS_HOST', 'redis')
     redis_port = int(os.getenv('REDIS_PORT', '6379'))
 
-    # Extract recommendations from warehouse
-    warehouse = duckdb.connect(duckdb_path, read_only=True)
-
-    try:
-        recommendations = warehouse.execute("""
+    recommendations = _read_warehouse("""
             SELECT
                 user_id,
                 recommended_destination,
@@ -151,20 +196,25 @@ def sync_recommendations_to_redis(**context):
             WHERE recommendation_score > 0.5
               AND rank <= 10
             ORDER BY user_id, rank
-        """).fetchall()
-    except Exception as e:
-        print(f"Warning: Could not read from warehouse: {e}")
-        recommendations = []
-    finally:
-        warehouse.close()
+        """)
 
     print(f"Extracted {len(recommendations)} recommendation records")
 
     if not recommendations:
         return {'users_updated': 0}
 
+    redis_client = redis.Redis(
+        host=redis_host,
+        port=redis_port,
+        decode_responses=True,
+        socket_connect_timeout=10,  # seconds, per resolved address
+        socket_timeout=60,  # seconds, per socket read or write
+        # Newer redis-py versions resend a command after a timeout or lost
+        # connection (8.2.0: up to 10 times). Send it once; Airflow retries the task.
+        retry=Retry(NoBackoff(), 0),
+    )
+
     try:
-        redis_client = redis.Redis(host=redis_host, port=redis_port, decode_responses=True)
         redis_client.ping()
 
         # Group recommendations by user
@@ -192,13 +242,15 @@ def sync_recommendations_to_redis(**context):
             'searchflow:reco:last_sync',
             datetime.utcnow().isoformat()
         )
+    except redis.RedisError as e:
+        e.args = ()
+        raise _sync_error('Redis sync', e) from None
+    finally:
+        _close('Redis', redis_client.connection_pool.disconnect, redis.RedisError)
 
-        print(f"Synced recommendations for {len(users_data)} users")
-        return {'users_updated': len(users_data)}
+    print(f"Synced recommendations for {len(users_data)} users")
 
-    except Exception as e:
-        print(f"Warning: Could not connect to Redis: {e}")
-        return {'users_updated': 0, 'error': str(e)}
+    return {'users_updated': len(users_data)}
 
 
 def log_reverse_etl_metrics(**context):
