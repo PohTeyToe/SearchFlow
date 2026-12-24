@@ -5,7 +5,11 @@ Usage: python scripts/seed_metrics.py [--duration 300] [--port 9999]
 
 import argparse
 import json
+import os
 import random
+import shutil
+import signal
+import stat
 import time
 from pathlib import Path
 
@@ -19,16 +23,71 @@ from prometheus_client import (
 
 # Write seed targets file for Prometheus file_sd_configs
 SEED_TARGETS_PATH = Path(__file__).parent.parent / "monitoring" / "prometheus" / "seed_targets.json"
+# Exists only while a run owns the targets file. Same folder, so renames are atomic.
+# Only runs of this script respect it: a change any other program makes to the targets
+# file in the instant between our check and our rename or delete can still be lost.
+HOLD_PATH = SEED_TARGETS_PATH.with_name("seed_targets.json.hold")
+# The tracked file, as Git checks it out with LF or CRLF line endings
+PLACEHOLDERS = (b"[]\n", b"[]\r\n")
+
+
+def file_identity(path: Path):
+    """Tell our file from a replacement, even one with the same contents."""
+    info = os.lstat(path)
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def has_placeholder() -> bool:
+    """Return False if there is no targets file. Refuse anything but the placeholder."""
+    try:
+        mode = os.lstat(SEED_TARGETS_PATH).st_mode
+    except FileNotFoundError:
+        return False
+    if stat.S_ISREG(mode) and SEED_TARGETS_PATH.read_bytes() in PLACEHOLDERS:
+        return True
+    raise SystemExit(f"Refusing to replace {SEED_TARGETS_PATH}: it is not the [] placeholder")
 
 
 def write_seed_targets(port: int):
-    targets = [{"targets": [f"host.docker.internal:{port}"]}]
-    SEED_TARGETS_PATH.write_text(json.dumps(targets))
+    """Swap in our targets. Return what restore_seed_targets needs to undo it."""
+    try:
+        HOLD_PATH.mkdir()
+    except FileExistsError:
+        raise SystemExit(
+            f"Refusing to start: {HOLD_PATH} exists, so another run is active or was killed.\n"
+            f"If none is active, check {SEED_TARGETS_PATH}, put it back if it holds seed targets "
+            "(git restore, or delete it if untracked), then delete the hold."
+        ) from None
+    try:
+        had_placeholder = has_placeholder()
+        if had_placeholder:
+            shutil.copy2(SEED_TARGETS_PATH, HOLD_PATH / "placeholder")
+        staged = HOLD_PATH / "targets"
+        staged.write_text(json.dumps([{"targets": [f"host.docker.internal:{port}"]}]))
+        ours = file_identity(staged)
+        os.replace(staged, SEED_TARGETS_PATH)
+    except BaseException:
+        shutil.rmtree(HOLD_PATH)
+        raise
+    return ours, had_placeholder
 
 
-def remove_seed_targets():
-    if SEED_TARGETS_PATH.exists():
+def restore_seed_targets(ours, had_placeholder: bool) -> str:
+    """Undo write_seed_targets, unless the file is no longer the one we wrote."""
+    try:
+        current = file_identity(SEED_TARGETS_PATH)
+    except FileNotFoundError:
+        current = None
+    if current != ours:
+        outcome = "changed or removed by something else, left alone"
+    elif had_placeholder:
+        os.replace(HOLD_PATH / "placeholder", SEED_TARGETS_PATH)
+        outcome = "restored to the placeholder"
+    else:
         SEED_TARGETS_PATH.unlink()
+        outcome = "removed"
+    shutil.rmtree(HOLD_PATH)
+    return outcome
 
 
 def main():
@@ -63,17 +122,24 @@ def main():
     kafka_brokers = Gauge("kafka_brokers", "Active brokers")
     kafka_partitions = Gauge("kafka_topic_partitions", "Topic partitions", ["topic"])
 
+    # Record stop signals instead of raising, so setup and cleanup always finish
+    stops = []
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        sig = getattr(signal, name, None)  # Windows has no SIGHUP
+        if sig and signal.getsignal(sig) != signal.SIG_IGN:  # keep nohup working
+            signal.signal(sig, lambda *_: stops.append(True))
+
     # Start server
     start_http_server(args.port)
-    write_seed_targets(args.port)
-    print(f"Metrics server running on :{args.port}, Prometheus targets written")
+    ours, had_placeholder = write_seed_targets(args.port)
 
     endpoints = ["/health", "/churn/{user_id}", "/recommend/{user_id}", "/sentiment", "/model-metrics"]
     dag_ids = ["searchflow_ingestion", "searchflow_transformation", "searchflow_reverse_etl", "searchflow_training"]
 
     try:
+        print(f"Metrics server running on :{args.port}, targets written to {SEED_TARGETS_PATH.name}")
         start = time.time()
-        while time.time() - start < args.duration:
+        while not stops and time.time() - start < args.duration:
             # Simulate HTTP traffic
             for ep in endpoints:
                 n = random.randint(1, 20)
@@ -102,12 +168,13 @@ def main():
             kafka_brokers.set(1)
             kafka_partitions.labels(topic="search_events").set(3)
 
-            time.sleep(15)  # Match Prometheus scrape interval
-    except KeyboardInterrupt:
-        pass
+            for _ in range(15):  # Match Prometheus scrape interval
+                if stops:
+                    break
+                time.sleep(1)
     finally:
-        remove_seed_targets()
-        print("Seed targets removed, shutting down")
+        outcome = restore_seed_targets(ours, had_placeholder)
+        print(f"{SEED_TARGETS_PATH.name} {outcome}, shutting down")
 
 
 if __name__ == "__main__":

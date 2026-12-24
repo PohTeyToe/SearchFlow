@@ -60,17 +60,7 @@ generate-burst: ## Generate 100,000 events (load test)
 # ============================================
 
 run-pipeline: ## Run full pipeline (ingest → transform → reverse-etl)
-	@echo "⚙️ Running full pipeline..."
-	@echo "  Step 1/3: Ingestion..."
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
-	@sleep 30
-	@echo "  Step 2/3: Transformation..."
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_transformation
-	@sleep 60
-	@echo "  Step 3/3: Reverse-ETL..."
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_reverse_etl
-	@sleep 30
-	@echo "✅ Pipeline complete!"
+	@bash scripts/run_pipeline.sh
 
 run-ingest: ## Run ingestion DAG only
 	docker-compose exec airflow-scheduler airflow dags trigger searchflow_ingestion

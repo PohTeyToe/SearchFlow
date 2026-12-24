@@ -49,25 +49,9 @@ docker-compose exec -T event-generator python -m src.main --mode once --count 10
 echo -e "${GREEN}✓ Generated 10,000 events${NC}"
 echo ""
 
-echo "⚙️  Step 3/5: Running ingestion pipeline..."
-docker-compose exec -T airflow-scheduler airflow dags trigger searchflow_ingestion
-echo "   Waiting for ingestion to complete..."
-sleep 45
-echo -e "${GREEN}✓ Ingestion complete${NC}"
-echo ""
-
-echo "🔄 Step 4/5: Running dbt transformations..."
-docker-compose exec -T airflow-scheduler airflow dags trigger searchflow_transformation
-echo "   Waiting for transformations to complete..."
-sleep 90
-echo -e "${GREEN}✓ Transformations complete${NC}"
-echo ""
-
-echo "📤 Step 5/5: Running Reverse-ETL syncs..."
-docker-compose exec -T airflow-scheduler airflow dags trigger searchflow_reverse_etl
-echo "   Waiting for syncs to complete..."
-sleep 30
-echo -e "${GREEN}✓ Reverse-ETL complete${NC}"
+echo "⚙️  Steps 3-5: Running the pipeline..."
+# Sourced, so that stopping this script also stops the pipeline from triggering more
+source "$(dirname "$0")/run_pipeline.sh"
 echo ""
 
 echo "============================================"

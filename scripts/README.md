@@ -7,6 +7,7 @@ Helper scripts for setup, data management, and verification.
 | Script | Purpose |
 |-|-|
 | `download_datasets.sh` | Download Hotel Booking Demand dataset from Kaggle |
+| `run_pipeline.sh` | Run the three pipeline DAGs in order (used by `make run-pipeline` and `run_demo.sh`) |
 | `evaluate_model.py` | CI model evaluation gate (AUC-ROC >= 0.83) |
 | `seed_metrics.py` | Populate Grafana dashboards with sample Prometheus data |
 | `seed_data.py` | Generate initial seed data for DuckDB |
@@ -44,7 +45,9 @@ Steps:
 2. Triggers ingestion DAG
 3. Triggers transformation DAG
 4. Triggers reverse-ETL DAG
-5. Prints summary statistics
+5. Prints example queries
+
+Steps 2 to 4 are `run_pipeline.sh`. It triggers each DAG once and waits for Airflow to report success for that run before the next step. It stops with an error if a trigger or a run fails, or if a run is unfinished after `PIPELINE_TIMEOUT` seconds (default 1800, per run). The limit is checked between status requests, so a Docker command that hangs delays it. A run that is still going is left alone. Success means that Airflow finished the runs. It does not check how many rows were loaded or synced.
 
 ### seed_data.py
 
@@ -77,6 +80,8 @@ raw.click_events: 1,962 rows
 raw.conversion_events: 196 rows
 ```
 
+It opens `data/searchflow.duckdb` under the current folder read-only. An empty table shows 0 rows. If the database or a table cannot be read, the command exits with status 1. For a table, it prints only the DuckDB error type, because the full message can quote stored values. `CatalogException` usually means that the table is missing. Counting does not read every stored value, so a bad value can go unnoticed. `dbt run` and `dbt test` check more.
+
 ### verify_marts.py
 
 Check transformed mart data:
@@ -92,6 +97,8 @@ main_analytics.dim_users: 1,607 rows
 main_marketing.mart_user_segments: 1,607 rows
 main_marketing.mart_recommendations: 67 rows
 ```
+
+Before these lines it prints the counts of the raw tables and of the staging and intermediate views, and after them one line of totals over the whole funnel table. It handles errors like `verify_data.py`, and exits with status 1 if any of these tables or views cannot be read. It does not check `main_ml.mart_ml_features`, which needs the hotel dataset.
 
 ### init_databases.sql
 

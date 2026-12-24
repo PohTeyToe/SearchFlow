@@ -1,72 +1,54 @@
+"""Print the row count of every event table and view that dbt reads or builds, then funnel totals.
+
+Reads data/searchflow.duckdb under the current folder. Exits with status 1 if the database, a table
+or a view cannot be read. An empty one is not an error.
+"""
+
+import sys
+
 import duckdb
 
-conn = duckdb.connect("data/searchflow.duckdb")
+from verify_data import RAW_TABLES, open_database, print_counts
 
-print("=== Raw Table Counts ===")
-raw_tables = ["raw.search_events", "raw.click_events", "raw.conversion_events"]
-for table in raw_tables:
-    count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-    print(f"  {table}: {count:,} rows")
-
-print("\n=== Staging Views ===")
-staging_tables = [
+# main_ml.mart_ml_features is left out: it needs the hotel dataset, which the event pipeline does not load
+DBT_MODELS = (
     "main_staging.stg_search_events",
     "main_staging.stg_click_events",
-    "main_staging.stg_conversion_events"
-]
-for table in staging_tables:
-    try:
-        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-        print(f"  {table}: {count:,} rows")
-    except Exception as e:
-        print(f"  {table}: Error - {e}")
-
-print("\n=== Intermediate Views ===")
-int_tables = [
+    "main_staging.stg_conversion_events",
     "main_intermediate.int_search_sessions",
-    "main_intermediate.int_user_journeys"
-]
-for table in int_tables:
-    try:
-        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-        print(f"  {table}: {count:,} rows")
-    except Exception as e:
-        print(f"  {table}: Error - {e}")
-
-print("\n=== Analytics Mart Tables ===")
-analytics_tables = [
+    "main_intermediate.int_user_journeys",
     "main_analytics.fct_search_funnel",
-    "main_analytics.dim_users"
-]
-for table in analytics_tables:
-    try:
-        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-        print(f"  {table}: {count:,} rows")
-    except Exception as e:
-        print(f"  {table}: Error - {e}")
-
-print("\n=== Marketing Mart Tables ===")
-marketing_tables = [
+    "main_analytics.dim_users",
     "main_marketing.mart_user_segments",
-    "main_marketing.mart_recommendations"
-]
-for table in marketing_tables:
+    "main_marketing.mart_recommendations",
+)
+
+
+def print_funnel_totals(conn):
+    """Print totals over the whole funnel table. Returns False if it could not be read."""
     try:
-        count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-        print(f"  {table}: {count:,} rows")
-    except Exception as e:
-        print(f"  {table}: Error - {e}")
+        latest, sessions, searches, clicks, conversions = conn.execute("""
+            SELECT MAX(funnel_date),
+                   COALESCE(SUM(total_sessions), 0), COALESCE(SUM(total_searches), 0),
+                   COALESCE(SUM(total_clicks), 0), COALESCE(SUM(total_conversions), 0)
+            FROM main_analytics.fct_search_funnel
+        """).fetchone()
+    except duckdb.Error as e:
+        print(f"Funnel totals: {type(e).__name__}")
+        return False
 
-print("\n=== Sample Data from fct_search_funnel ===")
-result = conn.execute("""
-    SELECT funnel_date, total_sessions, total_searches, total_clicks,
-           total_conversions, click_through_rate, conversion_rate
-    FROM main_analytics.fct_search_funnel
-    ORDER BY funnel_date DESC
-    LIMIT 5
-""").fetchall()
-for row in result:
-    print(f"  {row[0]}: {row[1]} sessions, {row[2]} searches, {row[3]} clicks, {row[4]} conversions (CTR: {row[5]:.2%}, CVR: {row[6]:.2%})")
+    # Same definitions as the rates in fct_search_funnel
+    ctr = clicks / searches if searches else 0
+    cvr = conversions / clicks if clicks else 0
+    print(
+        f"Funnel totals up to {latest or 'no date'}: {sessions:,} sessions, {searches:,} searches, {clicks:,} clicks, "
+        f"{conversions:,} conversions (CTR: {ctr:.2%}, CVR: {cvr:.2%})"
+    )
+    return True
 
-conn.close()
-print("\n=== Verification Complete ===")
+
+if __name__ == "__main__":
+    with open_database() as conn:
+        counts_ok = print_counts(conn, RAW_TABLES + DBT_MODELS)
+        totals_ok = print_funnel_totals(conn)
+    sys.exit(0 if counts_ok and totals_ok else 1)
