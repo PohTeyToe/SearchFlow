@@ -37,6 +37,8 @@ docker-compose ps
 | Kafka | localhost:9092 / localhost:29092 | -- |
 | Prometheus | http://localhost:9090 | -- |
 
+Airflow, PostgreSQL and Grafana have default logins, so their ports only accept connections from the machine that runs Docker. From elsewhere, use an SSH tunnel, for example `ssh -L 8080:localhost:8080 <host>`. Change the logins before publishing them more widely. The other ports are still open to the network, including Redis, Kafka, MLflow and Spark, which have no login, and Metabase, whose first visitor creates the admin account.
+
 ---
 
 ## Docker Architecture

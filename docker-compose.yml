@@ -52,7 +52,7 @@ services:
       - ./warehouse/init.sql:/docker-entrypoint-initdb.d/01-init.sql
       - ./scripts/init-mlflow-db.sql:/docker-entrypoint-initdb.d/02-mlflow.sql
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "airflow"]
       interval: 5s
@@ -99,7 +99,7 @@ services:
     container_name: searchflow-airflow-webserver
     command: bash -c "pip install duckdb redis 'dbt-duckdb>=1.8.0' && airflow webserver"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
       interval: 10s
@@ -398,7 +398,7 @@ services:
     image: grafana/grafana:11.3.0
     container_name: searchflow-grafana
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
