@@ -79,6 +79,7 @@ start → sync_user_segments → sync_recommendations → end
 train_churn → train_sentiment → train_recommender → serve_new_models
 ```
 
+- **Starts paused on a new installation**, because it replaces the models in `ml_engine/models`, including models trained by hand. Switch it on in the Airflow UI or with `airflow dags unpause searchflow_training`. The first run starts right away
 - Runs models via `docker exec` into ml-engine container
 - MLflow tracking for all training runs
 - Restarts ml-engine at the end, because the API only loads models at startup
@@ -89,12 +90,12 @@ train_churn → train_sentiment → train_recommender → serve_new_models
 **File**: `dags/monitoring_dag.py`
 
 ```
-check_drift → evaluate_drift → [trigger_retrain | skip_retrain]
+check_drift → evaluate_drift → [trigger_retrain | retrain_paused | skip_retrain]
 ```
 
 - Evidently AI drift detection on hotel booking features, also run in the ml-engine container
 - Results go to `/data/reports/drift`, where `/monitor/drift` reads them
-- Conditional retraining when drift_score > 0.3
+- Conditional retraining when drift_score > 0.3. While the training DAG is paused, nothing is requested or queued: the run goes to `retrain_paused`, whose log says how to switch training on
 - SLA: 20 minutes
 
 ## Environment Variables

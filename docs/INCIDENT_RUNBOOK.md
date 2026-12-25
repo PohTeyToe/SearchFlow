@@ -106,7 +106,11 @@ Escalate if lag does not decrease within 15 minutes of remediation, if Kafka bro
    ```
    Look for null spikes, cardinality shifts, or schema changes in staging models.
 
-5. **Trigger retraining.** If drift is confirmed and data quality is acceptable, manually trigger the training DAG:
+5. **Trigger retraining.** If drift is confirmed and data quality is acceptable, switch the training DAG on. It starts paused on a new installation, and a paused DAG only queues what it is asked to run:
+   ```bash
+   docker exec searchflow-airflow-scheduler airflow dags unpause searchflow_training
+   ```
+   This starts a run right away if the latest weekly run was missed. If none appears, trigger one:
    ```bash
    docker exec searchflow-airflow-scheduler airflow dags trigger searchflow_training
    ```

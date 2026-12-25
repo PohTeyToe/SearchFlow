@@ -98,7 +98,11 @@ def load_dag(monkeypatch, fake_docker):
         "python": ["PythonOperator", "BranchPythonOperator"],
         "trigger_dagrun": ["TriggerDagRunOperator"],
     }
-    fakes = {"airflow": {"DAG": MagicMock()}, "docker": {"DockerClient": client}}
+    fakes = {
+        "airflow": {"DAG": MagicMock()},
+        "airflow.models": {"DagModel": MagicMock()},
+        "docker": {"DockerClient": client},
+    }
     for name, classes in operators.items():
         fakes[f"airflow.operators.{name}"] = dict.fromkeys(classes, FakeOperator)
     for name, attributes in fakes.items():
@@ -233,3 +237,34 @@ def test_failed_drift_check_does_not_pass_on_an_old_result(
         load_dag("monitoring_dag")._check_drift(ti=ti)
 
     ti.xcom_push.assert_not_called()
+
+
+def test_only_training_starts_paused(load_dag):
+    """Training replaces models, so somebody has to switch it on. The drift check stays on."""
+    for name, paused in (("training_dag", True), ("monitoring_dag", None)):
+        options = load_dag(name).DAG.call_args.kwargs
+        assert options.get("is_paused_upon_creation") is paused, name
+
+
+@pytest.mark.parametrize(
+    ("score", "paused", "task"),
+    [
+        (0.5, False, "trigger_retrain"),
+        (0.5, True, "retrain_paused"),  # not a request that waits unseen
+        (0.1, True, "skip_retrain"),
+    ],
+)
+def test_drift_does_not_request_a_paused_training(load_dag, score, paused, task):
+    dag = load_dag("monitoring_dag")
+    dag.DagModel.get_dagmodel.return_value.is_paused = paused
+    ti = MagicMock()
+    ti.xcom_pull.return_value = {"drift_detected": True, "drift_score": score}
+
+    assert dag._evaluate_drift(ti=ti) == task
+    assert getattr(dag, task).upstream == "evaluate_drift"
+
+
+def test_paused_training_is_explained_in_the_log(load_dag, caplog):
+    load_dag("monitoring_dag").retrain_paused.run()
+
+    assert "searchflow_training is paused" in caplog.text

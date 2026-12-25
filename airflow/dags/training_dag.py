@@ -5,7 +5,9 @@ Orchestrates weekly retraining of all ML models (churn, sentiment,
 recommendation) with MLflow experiment tracking. Training runs in the
 ml-engine container, which then restarts to serve the new models.
 
-Schedule: Weekly on Sundays at midnight (0 0 * * 0)
+Schedule: Weekly on Sundays at midnight (0 0 * * 0), once switched on. The DAG
+starts paused on a new installation because it replaces the current models,
+including models trained by hand.
 """
 
 from datetime import datetime, timedelta
@@ -29,10 +31,11 @@ default_args = {
 with DAG(
     dag_id="searchflow_training",
     default_args=default_args,
-    description="Weekly ML model retraining with MLflow tracking",
+    description="Weekly ML model retraining. Starts paused: it replaces the current models",
     schedule_interval="0 0 * * 0",
     start_date=datetime(2024, 1, 1),
     catchup=False,
+    is_paused_upon_creation=True,
     max_active_runs=1,
     tags=["training", "mlflow", "searchflow"],
 ) as dag:

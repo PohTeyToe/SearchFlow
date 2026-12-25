@@ -106,7 +106,7 @@ Segment and recommendation syncs run in parallel since they write to different d
 ### 4. Training DAG (`searchflow_training`)
 
 **File**: `airflow/dags/training_dag.py`
-**Schedule**: Weekly on Sundays (`0 0 * * 0`)
+**Schedule**: Weekly on Sundays (`0 0 * * 0`), paused on a new installation until somebody switches it on
 **Max Active Runs**: 1
 
 Orchestrates retraining of all 3 ML models via `docker exec` into the ml-engine container. Each model logs to MLflow.
@@ -123,11 +123,11 @@ train_churn → train_sentiment → train_recommender → serve_new_models
 **File**: `airflow/dags/monitoring_dag.py`
 **Schedule**: Daily at 6 AM (`0 6 * * *`)
 
-Runs Evidently drift detection against hotel booking reference data. If drift exceeds threshold (score > 0.3), triggers the training DAG for automatic retraining.
+Runs Evidently drift detection against hotel booking reference data. If drift exceeds threshold (score > 0.3), triggers the training DAG for automatic retraining. While that DAG is paused, no run is requested and the `retrain_paused` task says so.
 
 **Task flow**:
 ```
-check_drift → evaluate_drift → [trigger_retrain | skip_retrain]
+check_drift → evaluate_drift → [trigger_retrain | retrain_paused | skip_retrain]
 ```
 
 **SLA**: 20 minutes.
