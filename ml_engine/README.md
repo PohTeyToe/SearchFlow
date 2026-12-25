@@ -17,7 +17,7 @@ AI-powered recommendation, sentiment analysis, and churn prediction for SearchFl
 pip install -r requirements.txt
 
 # Train models
-python -m src.training.train_recommender   # needs the warehouse; --synthetic trains on made-up users
+python -m src.training.train_recommender --duckdb-path ../data/searchflow.duckdb   # needs the warehouse; --synthetic trains on made-up users
 python -m src.training.train_sentiment
 python -m src.training.train_churn
 

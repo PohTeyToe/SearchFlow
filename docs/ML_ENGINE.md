@@ -265,7 +265,7 @@ cd ml_engine
 pip install -r requirements.txt
 
 # Train recommendation model. Fails if the warehouse is locked, unreadable or empty
-python -m src.training.train_recommender
+python -m src.training.train_recommender --duckdb-path ../data/searchflow.duckdb
 
 # The same on made-up users, recorded as "synthetic" in MLflow and /model-metrics
 python -m src.training.train_recommender --synthetic
