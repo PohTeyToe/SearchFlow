@@ -368,7 +368,7 @@ async def get_recommendations(
     cache_key = f"reco:{user_id}:{body.top_n}"
     cached = get_cached(cache_key)
     if cached:
-        return RecommendationResponse(**cached, cached=True)
+        return RecommendationResponse(**{**cached, "cached": True})
 
     # Check model
     if models["recommender"] is None:
@@ -471,11 +471,12 @@ async def predict_churn(request: Request, user_id: str, body: ChurnRequest = Chu
     Uses XGBoost model with SHAP explanations.
     Returns top risk factors for intervention.
     """
-    # Check cache
-    cache_key = f"churn:{user_id}"
+    # Only requests without features use the cache. The "churn-v2:" prefix skips
+    # old "churn:" entries, which may hold scores from explicit features.
+    cache_key = f"churn-v2:{user_id}"
     cached = get_cached(cache_key)
     if cached and body.features is None:
-        return ChurnResponse(**cached, cached=True)
+        return ChurnResponse(**{**cached, "cached": True})
 
     if models["churn"] is None:
         # Mock response
@@ -506,8 +507,9 @@ async def predict_churn(request: Request, user_id: str, body: ChurnRequest = Chu
         cached=False
     )
 
-    # Cache result
-    set_cached(cache_key, response.model_dump())
+    # Cache result, unless the caller sent features ({} counts as sent)
+    if body.features is None:
+        set_cached(cache_key, response.model_dump())
 
     return response
 
