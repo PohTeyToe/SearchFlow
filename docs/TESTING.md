@@ -49,7 +49,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs 5 jobs on every push to `main`:
 
 1. **lint**: Ruff (Python) + SQLFluff (SQL)
 2. **dbt-build**: dbt deps, build, and test
-3. **python-tests**: All 4 component test suites (ml_engine, event_generator, kafka_consumer, search_assistant)
+3. **python-tests**: All 5 component test suites (ml_engine, event_generator, kafka_consumer, search_assistant, reverse_etl), then the Airflow and root tests. The DAG integrity tests are skipped because Airflow is not installed there
 4. **model-eval**: Trains churn model from scratch on hotel bookings data, fails if AUC-ROC < 0.83 (depends on python-tests)
 5. **dashboard-tests**: `npm ci && npm test`
 
