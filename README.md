@@ -134,7 +134,7 @@ git clone https://github.com/PohTeyToe/SearchFlow.git
 cd SearchFlow
 
 # Full stack (20 Docker services)
-cp env.example .env
+cp .env.example .env
 docker-compose up -d
 
 # Dashboard only (no backend needed)

@@ -35,11 +35,11 @@ echo "✓ Directories created"
 echo ""
 echo "Setting up environment..."
 if [ ! -f .env ]; then
-    if [ -f env.example ]; then
-        cp env.example .env
-        echo "✓ Created .env from env.example"
+    if [ -f .env.example ]; then
+        cp .env.example .env
+        echo "✓ Created .env from .env.example"
     else
-        echo "⚠ No env.example found, skipping .env creation"
+        echo "⚠ No .env.example found, skipping .env creation"
     fi
 else
     echo "✓ .env already exists"

@@ -150,7 +150,7 @@ docker-compose exec spark spark-submit /app/user_segmentation.py \
 |-|-|-|
 | PostgreSQL | `pg_isready -U airflow` | 5s |
 | Airflow Webserver | `curl --fail http://localhost:8080/health` | 10s |
-| ML Engine | `curl --fail http://localhost:8000/health` | 30s |
+| ML Engine | Python request to `http://localhost:8000/health` | 30s |
 
 ---
 

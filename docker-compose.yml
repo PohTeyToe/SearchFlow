@@ -202,7 +202,8 @@ services:
     networks:
       - searchflow-network
     healthcheck:
-      test: ["CMD", "curl", "--fail", "http://localhost:8000/health"]
+      # The image has no curl. A refused connection or an error status raises, which exits 1
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 30s
       timeout: 10s
       retries: 3

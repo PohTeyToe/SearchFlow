@@ -8,6 +8,7 @@ All notable changes to SearchFlow are documented in this file.
 - Weekly training and daily drift monitoring run in the ml-engine container. Before, both failed at import. To upgrade, run `docker-compose build ml-engine`, and on Linux set `DOCKER_GID` in `.env`. Both need `data/raw/hotel_bookings.csv` from `scripts/download_datasets.sh`. Training replaces the files in `ml_engine/models`, including models trained by hand, so it starts paused on a new installation. An existing installation keeps its switch: pause `searchflow_training` in Airflow before upgrading if you want to keep such models
 - MLflow starts with its Postgres store and accepts requests from the other containers
 - The recommender no longer trains on made-up users when the warehouse is locked, unreadable or empty. It fails, and the scheduled task is retried. Hand runs without a warehouse now need `--synthetic`
+- The ML engine health check works, so the search assistant starts. It needed curl, which the image does not have
 
 ### Changed
 - Airflow, PostgreSQL and Grafana, which have default logins, only accept connections from the machine that runs Docker. From elsewhere use an SSH tunnel, see `docs/DEPLOYMENT.md`
