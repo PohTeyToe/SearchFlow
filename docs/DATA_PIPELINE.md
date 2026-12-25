@@ -138,11 +138,11 @@ check_drift → evaluate_drift → [trigger_retrain | retrain_paused | skip_retr
 
 In addition to file-based ingestion, SearchFlow supports real-time streaming via Apache Kafka 4.0 (KRaft mode — no ZooKeeper).
 
-**Producer**: Event generator publishes to `search_events` topic via `confluent-kafka`.
+**Producer**: With `--output kafka` or `--output all`, the event generator publishes to the `searchflow.search-events`, `searchflow.click-events` and `searchflow.conversion-events` topics via `confluent-kafka`.
 **Consumer**: `kafka_consumer/` reads from Kafka, batch-inserts into DuckDB and retries a failed write every 2 seconds, for example while another process holds the write lock.
 
 ```
-Event Generator → Kafka (search_events topic) → Kafka Consumer → DuckDB raw tables
+Event Generator → Kafka (one topic per event type) → Kafka Consumer → DuckDB raw tables
 ```
 
 **Configuration**: `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`, consumer group `searchflow-consumers`.
@@ -167,8 +167,8 @@ Event Generator → Kafka (search_events topic) → Kafka Consumer → DuckDB ra
 
 ```
 raw.*                 -- Append-only event storage
-staging.*             -- Cleaned and typed views
-intermediate.*        -- Business logic (sessions, journeys)
+main_staging.*        -- Cleaned and typed views
+main_intermediate.*   -- Business logic (sessions, journeys)
 main_analytics.*      -- Fact and dimension tables
 main_marketing.*      -- Reverse-ETL source tables
 ```

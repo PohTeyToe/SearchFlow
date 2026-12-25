@@ -144,7 +144,7 @@ Escalate if retraining does not recover accuracy above 0.80, if drift is caused 
 
 2. **Check task logs.** In the Airflow UI, navigate to the failed or delayed task instance and read the full log output. Look for connection timeouts, resource exhaustion, or dependency failures. Also query Loki:
    ```
-   {container="searchflow-airflow-scheduler"} |= "ERROR" | json dag_id="searchflow_ingestion"
+   {container="searchflow-airflow-scheduler"} |= "ERROR" |= "searchflow_ingestion"
    ```
 
 3. **Check resource availability.** Verify that Airflow workers have sufficient CPU and memory:
