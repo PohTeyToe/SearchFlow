@@ -4,11 +4,7 @@
 -- ============================================
 -- ADDITIONAL DATABASES (for fresh deployments)
 -- Note: This runs in the 'airflow' database context.
--- Create additional databases via separate script or manually:
---   CREATE DATABASE metabase;
---   CREATE DATABASE searchflow;
---   CREATE USER searchflow WITH PASSWORD 'searchflow123';
---   GRANT ALL PRIVILEGES ON DATABASE searchflow TO searchflow;
+-- scripts/init_databases.sql creates the other databases and the reverse-ETL tables.
 -- ============================================
 
 -- ============================================
@@ -53,47 +49,6 @@ CREATE TABLE IF NOT EXISTS raw.conversion_events (
 CREATE INDEX IF NOT EXISTS idx_raw_search_ingested ON raw.search_events(ingested_at);
 CREATE INDEX IF NOT EXISTS idx_raw_click_ingested ON raw.click_events(ingested_at);
 CREATE INDEX IF NOT EXISTS idx_raw_conversion_ingested ON raw.conversion_events(ingested_at);
-
--- ============================================
--- CRM SIMULATION TABLES (Reverse-ETL Destinations)
--- ============================================
-
-CREATE TABLE IF NOT EXISTS public.crm_user_segments (
-    user_id             VARCHAR(36) PRIMARY KEY,
-    segment             VARCHAR(50) NOT NULL,
-    engagement_score    INTEGER,
-    lifetime_revenue    DECIMAL(12,2),
-    lifetime_conversions INTEGER,
-    primary_platform    VARCHAR(20),
-    primary_country     VARCHAR(2),
-    first_seen_at       TIMESTAMP,
-    last_seen_at        TIMESTAMP,
-    synced_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    previous_segment    VARCHAR(50),
-    segment_changed_at  TIMESTAMP
-);
-
-CREATE INDEX IF NOT EXISTS idx_crm_segment ON public.crm_user_segments(segment);
-CREATE INDEX IF NOT EXISTS idx_crm_synced ON public.crm_user_segments(synced_at);
-
--- ============================================
--- EMAIL QUEUE (Reverse-ETL Destination)
--- ============================================
-
-CREATE TABLE IF NOT EXISTS public.email_queue (
-    id                  SERIAL PRIMARY KEY,
-    user_id             VARCHAR(36) NOT NULL,
-    email_template      VARCHAR(100) NOT NULL,
-    payload             JSON NOT NULL,
-    priority            INTEGER DEFAULT 5,
-    status              VARCHAR(20) DEFAULT 'pending',
-    created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    processed_at        TIMESTAMP,
-    
-    CONSTRAINT valid_status CHECK (status IN ('pending', 'processing', 'sent', 'failed'))
-);
-
-CREATE INDEX IF NOT EXISTS idx_email_status ON public.email_queue(status, priority);
 
 -- ============================================
 -- PIPELINE METADATA
