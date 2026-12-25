@@ -254,7 +254,7 @@ function ResponseView({
                     id="demo-answer-note"
                     className="mx-4 mt-1 px-3 py-2 rounded-lg text-xs border border-[var(--warning)] bg-amber-500/10 text-[var(--text-primary)]"
                 >
-                    <strong>Demo answer.</strong> The live assistant could not answer, so this uses sample data.
+                    <strong>Demo answer.</strong> This demo has no live assistant connected, so it answers from sample data.
                 </p>
             )}
 
