@@ -1,4 +1,4 @@
-"""The ingestion DAG must report the rows it adds, not the lines it reads.
+"""What the ingestion DAG adds from a growing event file, and what it reports.
 
 Runs the real ``ingest_events`` on synthetic events in a temporary folder and
 DuckDB file. Airflow is stubbed, so it does not need to be installed.
@@ -11,6 +11,7 @@ from pathlib import Path
 from types import ModuleType
 from unittest.mock import MagicMock
 
+import duckdb
 import pytest
 
 DAG_FILE = Path(__file__).resolve().parents[1] / "dags" / "ingestion_dag.py"
@@ -35,10 +36,11 @@ def ingest(monkeypatch, tmp_path):
     monkeypatch.setattr(dag, "Path", lambda _: tmp_path)
     monkeypatch.setenv("DUCKDB_PATH", str(tmp_path / "test.duckdb"))
 
-    def run(*event_ids):
+    def run(*event_ids, text=""):
         with open(tmp_path / "search_events.jsonl", "a") as f:
             for event_id in event_ids:
                 f.write(json.dumps({"event_id": event_id}) + "\n")
+            f.write(text)
         task = MagicMock()
         result = dag.ingest_events("search", run_id="test", task_instance=task)
         task.xcom_push.assert_called_once_with(key="search_rows", value=result["rows_ingested"])
@@ -59,3 +61,43 @@ def test_only_appended_events_are_counted(ingest):
 
 def test_repeated_event_is_counted_once(ingest):
     assert ingest("a", "a") == 1
+
+
+def rows(tmp_path):
+    with duckdb.connect(str(tmp_path / "test.duckdb")) as conn:
+        return conn.execute("SELECT event_id, payload FROM raw.search_events ORDER BY ALL").fetchall()
+
+
+def test_line_still_being_written_is_added_once_complete(ingest, tmp_path):
+    line = json.dumps({"event_id": "b", "query": "caf\u00e9", "price": 12.50})
+    assert ingest("a", text=line[:20]) == 1
+    assert ingest(text=line[20:] + "\n") == 1
+    assert rows(tmp_path)[1] == ("b", line)  # payload is stored as written
+
+
+def test_unusable_lines_do_not_stop_the_others(ingest, tmp_path):
+    assert ingest("a", text='{"event_id": "cut\n\n5\n{"event_id": "x"}{"event_id": "y"}\n{"event_id": null}\n{"event_id": ""}\n') == 1
+    assert ingest("b") == 1
+    assert [event_id for event_id, _ in rows(tmp_path)] == ["a", "b"]
+
+
+def test_a_run_uses_a_fixed_number_of_statements(ingest, monkeypatch):
+    """Every run reads the whole file, so one statement per line outgrows the 5-minute schedule."""
+    connect, statements = duckdb.connect, []
+
+    class Counting:
+        def __init__(self, path):
+            self.conn = connect(path)
+
+        def execute(self, *args):
+            statements.append(args[0])
+            return self.conn.execute(*args)
+
+        def close(self):
+            self.conn.close()
+
+    monkeypatch.setattr(duckdb, "connect", Counting)
+    ingest("a")
+    few = len(statements)
+    ingest(*(f"e{i}" for i in range(50)))
+    assert len(statements) == 2 * few

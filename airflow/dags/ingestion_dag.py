@@ -31,7 +31,6 @@ def ingest_events(event_type: str, **context):
     This function is idempotent - running it multiple times
     won't create duplicate records.
     """
-    import json
     import os
 
     import duckdb
@@ -66,25 +65,20 @@ def ingest_events(event_type: str, **context):
     count_rows = f"SELECT COUNT(*) FROM raw.{event_type}_events"
     rows_before = conn.execute(count_rows).fetchone()[0]
 
-    with open(source_file, 'r') as f:
-        for line in f:
-            try:
-                event = json.loads(line.strip())
-                event_id = event.get('event_id')
+    # Every run reads the whole file, so it must not cost a statement per line. As one statement it
+    # also adds everything or nothing. Invalid lines come back as NULL. A last line that is still
+    # being written is one of them, and the next run reads it complete. NOT IN drops stored events
+    # early: without it, a run needs gigabytes of memory even when nothing is new.
+    conn.execute(f"""
+        INSERT OR IGNORE INTO raw.{event_type}_events
+        (event_id, payload, source_file, batch_id)
+        SELECT json->>'event_id', json, $file, $batch
+        FROM read_ndjson_objects($file, ignore_errors=true)
+        WHERE json_valid(json) AND (json->>'event_id') != ''
+          AND (json->>'event_id') NOT IN (SELECT event_id FROM raw.{event_type}_events)
+    """, {'file': str(source_file), 'batch': batch_id})
 
-                if event_id:
-                    # Use INSERT OR IGNORE for idempotency
-                    conn.execute(f"""
-                        INSERT OR IGNORE INTO raw.{event_type}_events
-                        (event_id, payload, source_file, batch_id)
-                        VALUES (?, ?, ?, ?)
-                    """, [event_id, json.dumps(event), str(source_file), batch_id])
-
-            except json.JSONDecodeError:
-                print("Skipping invalid JSON line")
-                continue
-
-    # Every run reads the whole file again, so only the table says how many events are new
+    # Only the table says how many events are new
     rows_ingested = conn.execute(count_rows).fetchone()[0] - rows_before
     conn.close()
 
