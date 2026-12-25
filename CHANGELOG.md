@@ -5,6 +5,9 @@ All notable changes to SearchFlow are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- Ingestion loads each event file in one statement. Before, its 5-minute runs slowed down with every event ever written
+- The `reverse-etl` container can write to its own tables. Fresh installs create them. An existing Postgres volume needs the `init_databases.sql` command below once, even if it already has the database. "already exists" errors are then harmless
+- `scripts/seed_metrics.py` reaches Prometheus and Grafana. To upgrade, recreate the container: `docker-compose up -d prometheus`
 - Docker Compose creates the `searchflow` database that the reverse-ETL writes to. An existing Postgres volume needs one manual run: `docker-compose exec -T postgres psql -U airflow < scripts/init_databases.sql`
 - The transformation DAG succeeds without the hotel dataset. It no longer builds `mart_ml_features`: load the data with `scripts/load_hotel_bookings.py`, then run `dbt build --select mart_ml_features`
 - Weekly training and daily drift monitoring run in the ml-engine container. Before, both failed at import. To upgrade, run `docker-compose build ml-engine`, and on Linux set `DOCKER_GID` in `.env`. Both need `data/raw/hotel_bookings.csv` from `scripts/download_datasets.sh`. Training replaces the files in `ml_engine/models`, including models trained by hand, so it starts paused on a new installation. An existing installation keeps its switch: pause `searchflow_training` in Airflow before upgrading if you want to keep such models
