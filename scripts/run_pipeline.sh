@@ -2,7 +2,7 @@
 # Run ingestion, transformation and reverse-ETL in order. Each DAG is triggered once, and the next one
 # only after Airflow reports success for that exact run. Used by `make run-pipeline` and run_demo.sh.
 #
-# PIPELINE_TIMEOUT: how many seconds to wait for each run (default 1800)
+# PIPELINE_TIMEOUT: how many seconds to wait for Airflow to be ready, and for each run (default 1800)
 
 set -euo pipefail
 
@@ -27,6 +27,16 @@ airflow_cli() {
 
 run_state() {
     airflow_cli dags list-runs --dag-id "$dag_id" --output plain | awk -v id="$run_id" '$2 == id { print $3 }'
+}
+
+wait_for_scheduler() {
+    # After a start the scheduler first installs packages, then reads the DAGs. Triggering before that fails.
+    local deadline=$((SECONDS + timeout_seconds))
+    echo "   Waiting for Airflow to load the DAGs"
+    until airflow_cli dags details searchflow_reverse_etl > /dev/null 2>&1; do
+        [ "$SECONDS" -lt "$deadline" ] || fail "Airflow had not loaded the DAGs after $timeout_seconds seconds. Check: docker compose logs airflow-scheduler. Nothing was triggered."
+        sleep 10
+    done
 }
 
 run_dag() {
@@ -54,6 +64,8 @@ run_dag() {
 }
 
 [[ "$timeout_seconds" =~ ^(0|[1-9][0-9]{0,6})$ ]] || fail "PIPELINE_TIMEOUT must be a whole number of seconds, up to 9999999."
+
+wait_for_scheduler
 
 trap 'interrupted 130' INT
 trap 'interrupted 143' TERM

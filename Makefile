@@ -3,6 +3,10 @@
 
 .PHONY: setup start stop restart logs generate run-pipeline test demo clean help
 
+# Linux: Airflow writes to this folder as you, and needs the Docker socket's group
+export AIRFLOW_UID ?= $(shell id -u 2>/dev/null || echo 50000)
+export DOCKER_GID ?= $(shell stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)
+
 # ============================================
 # SETUP & LIFECYCLE
 # ============================================

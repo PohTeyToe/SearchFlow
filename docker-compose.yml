@@ -1,5 +1,7 @@
 x-airflow-common: &airflow-common
   image: apache/airflow:2.8.0-python3.11
+  # On Linux this must be your own user, or Airflow cannot write to ./data and ./dbt_transform. make sets it
+  user: "${AIRFLOW_UID:-50000}:0"
   environment:
     &airflow-common-env
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -114,7 +116,7 @@ services:
     <<: *airflow-common
     container_name: searchflow-airflow-scheduler
     command: bash -c "pip install duckdb redis 'dbt-duckdb>=1.8.0' && airflow scheduler"
-    # The Docker socket's group. 0 fits Docker Desktop; on Linux set DOCKER_GID in .env
+    # The Docker socket's group. 0 fits Docker Desktop; make sets it on Linux
     group_add:
       - "${DOCKER_GID:-0}"
     depends_on:
@@ -275,6 +277,8 @@ services:
       context: ./kafka_consumer
       dockerfile: Dockerfile
     container_name: searchflow-kafka-consumer
+    # The same user as Airflow, because both write the DuckDB file
+    user: "${AIRFLOW_UID:-50000}:0"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       DUCKDB_PATH: /data/searchflow.duckdb

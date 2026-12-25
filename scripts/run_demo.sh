@@ -4,6 +4,10 @@
 
 set -e
 
+# Linux: Airflow writes to this folder as you, and needs the Docker socket's group
+export AIRFLOW_UID="${AIRFLOW_UID:-$(id -u 2>/dev/null || echo 50000)}"
+export DOCKER_GID="${DOCKER_GID:-$(stat -c %g /var/run/docker.sock 2>/dev/null || echo 0)}"
+
 echo "🚀 ============================================"
 echo "   SearchFlow Analytics Platform Demo"
 echo "   ============================================"

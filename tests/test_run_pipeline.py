@@ -64,6 +64,9 @@ if name in ("curl", "sleep") or [name, *args] in (["docker", "info"], ["docker",
     log(name, *args)
 elif args[:2] == ["compose", "exec"] and "event-generator" in args:
     log("generate")
+elif "details" in args:
+    log("ready?")
+    sys.exit(1 if sum(event == ["ready?"] for event in earlier) < scenario["not_ready"] else 0)
 elif "trigger" in args:
     dag = args[-1]
     log("trigger", dag, option("--run-id"))
@@ -110,13 +113,14 @@ def run(request, tmp_path):
     for script in ("run_demo.sh", "run_pipeline.sh"):
         shutil.copy(ROOT / "scripts" / script, repo / "scripts")
 
-    def run_entry_point(states=None, other_runs="success", trigger_fails=None, trigger_sends=None, limit=None):
+    def run_entry_point(states=None, other_runs="success", trigger_fails=None, trigger_sends=None, not_ready=0, limit=None):
         """States are what each poll of a DAG's new run returns. The last one repeats."""
         scenario = {
             "states": states or {},
             "other_runs": other_runs,
             "trigger_fails": trigger_fails,
             "trigger_sends": trigger_sends,
+            "not_ready": not_ready,
         }
         (tmp_path / "scenario.json").write_text(json.dumps(scenario))
         log_file = tmp_path / "log.jsonl"
@@ -193,6 +197,16 @@ def test_state_that_cannot_be_read_is_asked_again(run):
     assert [event[2] for event in result.airflow if event[:2] == ["poll", DAGS[0]]] == [
         "error", "absent", "running", "success"
     ]
+
+
+def test_waits_until_airflow_has_loaded_the_dags(run):
+    result = run(not_ready=3)
+    assert result.code == 0, result.err
+    assert result.triggered == DAGS
+
+
+def test_airflow_that_never_loads_the_dags_triggers_nothing(run):
+    _assert_stopped(run(not_ready=10**9, limit="1"), [], "Airflow had not loaded the DAGs after 1 seconds.")
 
 
 def test_failed_trigger_is_not_retried(run):

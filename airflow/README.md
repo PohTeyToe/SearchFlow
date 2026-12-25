@@ -104,7 +104,7 @@ check_drift → evaluate_drift → [trigger_retrain | retrain_paused | skip_retr
 |----------|---------|-------------|
 | `DUCKDB_PATH` | `/data/searchflow.duckdb` | Warehouse path |
 | `AIRFLOW__CORE__EXECUTOR` | `LocalExecutor` | Executor type |
-| `AIRFLOW_UID` | `50000` | Airflow user ID |
+| `AIRFLOW_UID` | `50000` | Airflow user ID. On Linux: `id -u`, so Airflow can write to this folder. `make` sets it |
 | `DOCKER_GID` | `0` | Group of the Docker socket, which training and monitoring need. On Linux: `stat -c %g /var/run/docker.sock` |
 | `AIRFLOW__METRICS__STATSD_ON` | `true` | Enable StatsD metrics |
 | `AIRFLOW__METRICS__STATSD_HOST` | `statsd-exporter` | StatsD target |
