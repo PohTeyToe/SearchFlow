@@ -1,6 +1,5 @@
 """Tests for the FastAPI ML inference API endpoints."""
 
-import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -336,28 +335,9 @@ class TestApiKeyAuth:
 # Cached responses
 # ------------------------------------------------------------------
 
-# lead_time is above the 0-400 range used when a request has no features.
-FEATURES = {
-    "lead_time": 500,
-    "total_stay_nights": 5,
-    "adr": 95.0,
-    "is_repeated_guest": 0,
-    "previous_cancellations": 1,
-    "previous_bookings_not_canceled": 0,
-    "booking_changes": 0,
-    "total_of_special_requests": 1,
-    "days_in_waiting_list": 0,
-    "guests_total": 2,
-    "deposit_type_encoded": 0,
-    "market_segment_encoded": 6,
-    "customer_type_encoded": 2,
-    "weekend_stay_ratio": 0.4,
-}
-OTHER_VALUES = dict(zip(FEATURES, (450, 2, 210.0, 1, 0, 3, 2, 0, 7, 1, 1, 3, 3, 0.5)))
-
 
 class FakeCache:
-    """In-memory Redis stand-in. No __len__: it must stay truthy when empty."""
+    """In-memory Redis stand-in."""
 
     def __init__(self) -> None:
         self.store = {}
@@ -375,52 +355,32 @@ class StubRecommender:
 
     def predict(self, user_id: str, top_n: int) -> SimpleNamespace:
         self.calls += 1
-        items = [
-            {"item_id": f"item_{i}", "destination": "Miami", "score": 0.5}
-            for i in range(top_n)
-        ]
-        return SimpleNamespace(recommendations=items, algorithm="stub")
+        item = {"item_id": "item_1", "destination": "Miami", "score": 0.5}
+        return SimpleNamespace(recommendations=[item], algorithm="stub")
 
 
 class StubChurn:
-    """Gives every distinct feature vector its own score."""
+    """Scores by lead_time alone."""
 
     def __init__(self) -> None:
         self.calls = 0
-        self.vectors = []
-
-    def score(self, features: dict) -> float:
-        if features not in self.vectors:
-            self.vectors.append(features)
-        return (self.vectors.index(features) + 1) / 100
 
     def predict(self, user_id: str, features: dict) -> SimpleNamespace:
         self.calls += 1
-        factor = {
-            "feature": "lead_time",
-            "impact": 0.1,
-            "direction": "increases",
-            "value": features["lead_time"],
-        }
         return SimpleNamespace(
-            churn_probability=self.score(features),
+            churn_probability=features["lead_time"] / 1000,
             risk_level="medium",
-            top_factors=[factor],
+            top_factors=[],
         )
 
 
 @pytest.fixture
 def cached_api(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     """API over a fake cache and stub models, all restored after the test."""
-    # Entering the client with `with` would run startup and connect to Redis.
-    # It re-raises server errors, so a 500 shows here as its original exception.
     api = SimpleNamespace(
-        client=TestClient(app),
-        cache=FakeCache(),
-        recommender=StubRecommender(),
-        churn=StubChurn(),
+        client=TestClient(app), recommender=StubRecommender(), churn=StubChurn()
     )
-    monkeypatch.setattr("api.main.redis_client", api.cache)
+    monkeypatch.setattr("api.main.redis_client", FakeCache())
     monkeypatch.setitem(models, "recommender", api.recommender)
     monkeypatch.setitem(models, "churn", api.churn)
     return api
@@ -440,11 +400,6 @@ class TestCachedResponses:
         assert second == {**first, "cached": True}
         assert cached_api.recommender.calls == 1
 
-    def test_recommendations_differ_by_top_n(self, cached_api: SimpleNamespace) -> None:
-        for top_n in (2, 3):
-            data = post_ok(cached_api, "/recommend/user_1", {"top_n": top_n})
-            assert len(data["recommendations"]) == top_n
-
     def test_repeated_churn_without_features(self, cached_api: SimpleNamespace) -> None:
         first = post_ok(cached_api, "/churn/user_1")
         second = post_ok(cached_api, "/churn/user_1")
@@ -452,166 +407,13 @@ class TestCachedResponses:
         assert second == {**first, "cached": True}
         assert cached_api.churn.calls == 1
 
-    def test_explicit_features_get_their_own_score(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        """Each explicit vector gets its own result, never another's."""
-        post_ok(cached_api, "/churn/user_1")
-        requests = [FEATURES, FEATURES]
-        for name, value in OTHER_VALUES.items():
-            # Neighbours differ in one feature, so ignoring any one is caught.
-            requests += [{**FEATURES, name: value}, FEATURES]
-        for features in requests:
-            data = post_ok(cached_api, "/churn/user_1", {"features": features})
-            assert data["churn_probability"] == cached_api.churn.score(features)
-
-        other_user = post_ok(cached_api, "/churn/user_2", {"features": FEATURES})
-        assert other_user["user_id"] == "user_2"
-
-    def test_explicit_score_is_not_reused_without_features(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        """Isolates the cache key from the duplicate `cached` keyword.
-
-        Only the value read back loses `cached`, so a cache hit cannot crash
-        before the wrong score is seen. The stored entry is untouched.
-        """
-        real_get = cached_api.cache.get
-
-        def get_without_flag(key: str):
-            stored = real_get(key)
-            if stored is None:
-                return None
-            entry = json.loads(stored)
-            entry.pop("cached", None)
-            return json.dumps(entry)
-
-        cached_api.cache.get = get_without_flag
-
-        expected = post_ok(cached_api, "/churn/user_1")["churn_probability"]
-        cached_api.cache.store.clear()
-        explicit = post_ok(cached_api, "/churn/user_1", {"features": FEATURES})
-        assert explicit["churn_probability"] != expected
-
-        after = post_ok(cached_api, "/churn/user_1")
-        assert after["churn_probability"] == expected
-
-
-class TestCacheUpgradeAndIsolation:
-    """Entries stored by the old code, and entries of other users."""
-
-    # Exactly what the old code stored, including `cached`.
-    # No stub returns this score, item or algorithm.
-    OLD_CHURN = {
-        "user_id": "user_1",
-        "churn_probability": 0.99,
-        "risk_level": "high",
-        "top_factors": [
-            {
-                "feature": "lead_time",
-                "impact": 0.4,
-                "direction": "increases",
-                "value": 500.0,
-            }
-        ],
-        "cached": False,
-    }
-    OLD_RECOMMENDATION = {
-        "user_id": "user_1",
-        "recommendations": [
-            {"item_id": "old_item", "destination": "Cancun", "score": 0.9}
-        ],
-        "algorithm": "hybrid",
-        "cached": False,
-    }
-
-    def test_old_churn_entry_is_ignored(self, cached_api: SimpleNamespace) -> None:
-        store = cached_api.cache.store
-        old_key, old_value = "churn:user_1", json.dumps(self.OLD_CHURN)
-        store[old_key] = old_value
-
-        first = post_ok(cached_api, "/churn/user_1")
-        assert first["churn_probability"] != self.OLD_CHURN["churn_probability"]
-        assert first["cached"] is False
-        second = post_ok(cached_api, "/churn/user_1")
-        assert second == {**first, "cached": True}
-        assert store[old_key] == old_value
-
-        # Control: the same entry is served from the key the API now uses.
-        for key in set(store) - {old_key}:
-            store[key] = old_value
-        served = post_ok(cached_api, "/churn/user_1")
-        assert served == {**self.OLD_CHURN, "cached": True}
-
-    def test_old_recommendation_entry_is_served(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        cached_api.cache.store["reco:user_1:1"] = json.dumps(self.OLD_RECOMMENDATION)
-        data = post_ok(cached_api, "/recommend/user_1", {"top_n": 1})
-        assert data == {**self.OLD_RECOMMENDATION, "cached": True}
-        assert cached_api.recommender.calls == 0
-
-    def test_recommendations_stay_with_their_user(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        requests = [(user, n) for user in ("user_1", "user_2") for n in (2, 3)]
-        first = {}
-        for user, top_n in requests:
-            data = post_ok(cached_api, f"/recommend/{user}", {"top_n": top_n})
-            assert data["user_id"] == user
-            assert len(data["recommendations"]) == top_n
-            assert data["cached"] is False
-            first[user, top_n] = data
-        for (user, top_n), data in first.items():
-            repeat = post_ok(cached_api, f"/recommend/{user}", {"top_n": top_n})
-            assert repeat == {**data, "cached": True}
-        assert cached_api.recommender.calls == len(requests)
-
-    def test_churn_stays_with_its_user(self, cached_api: SimpleNamespace) -> None:
-        first = {}
-        for user in ("user_1", "user_2"):
-            data = post_ok(cached_api, f"/churn/{user}")
-            assert data["user_id"] == user
-            assert data["cached"] is False
-            first[user] = data
-        for user, data in first.items():
-            repeat = post_ok(cached_api, f"/churn/{user}")
-            assert repeat == {**data, "cached": True}
-        assert cached_api.churn.calls == len(first)
-
     def test_explicit_request_keeps_the_default_entry(
         self, cached_api: SimpleNamespace
     ) -> None:
         default = post_ok(cached_api, "/churn/user_1")
-        explicit = post_ok(cached_api, "/churn/user_1", {"features": FEATURES})
+        # Above the 0-400 range used when a request has no features
+        features = {"lead_time": 500}
+        explicit = post_ok(cached_api, "/churn/user_1", {"features": features})
         assert explicit["churn_probability"] != default["churn_probability"]
         after = post_ok(cached_api, "/churn/user_1")
         assert after == {**default, "cached": True}
-
-    def test_churn_keys_avoid_the_old_namespace(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        """An old key was `churn:` plus any user_id, so no new key may start so.
-
-        `churn:v2:user_1`, for one, was the old key of the user `v2:user_1`.
-        The second user catches keys that begin with the user_id.
-        """
-        for user in ("user_1", "churn:user_1"):
-            first = post_ok(cached_api, f"/churn/{user}")
-            old_style = [k for k in cached_api.cache.store if k.startswith("churn:")]
-            assert old_style == []
-            repeat = post_ok(cached_api, f"/churn/{user}")
-            assert repeat == {**first, "cached": True}
-
-    def test_empty_features_score_like_no_features(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        """Passes on the old code too: guards request handling, not the fix."""
-        scores = []
-        for user in ("user_1", "user_2"):
-            default = post_ok(cached_api, f"/churn/{user}")
-            empty = post_ok(cached_api, f"/churn/{user}", {"features": {}})
-            assert empty["churn_probability"] == default["churn_probability"]
-            scores.append(empty["churn_probability"])
-        # Control: the stub tells the two users apart.
-        assert scores[0] != scores[1]

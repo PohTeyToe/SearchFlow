@@ -239,7 +239,7 @@ The ML Engine runs a single FastAPI instance behind Uvicorn with Redis caching
 (TTL 3600 seconds). Prediction flow:
 
 1. Request arrives (e.g., `POST /churn/user_456`)
-2. Check Redis for cached prediction (`churn-v2:user_456`)
+2. Check Redis for cached prediction (`churn:user_456`)
 3. Cache hit: return cached result (~1ms)
 4. Cache miss: load model, run inference (~50ms for XGBoost, ~200ms for DistilBERT)
 5. Store result in Redis with TTL

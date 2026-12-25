@@ -241,7 +241,7 @@ print(f"Top Factor: {result.top_factors[0]['feature']}")
 - **Redis cache** with 1-hour TTL
 - Recommendations cached per user + top_n
 - Churn predictions cached per user
-- Cache keys: `reco:{user_id}:{top_n}`, `churn-v2:{user_id}` (only for requests without features)
+- Cache keys: `reco:{user_id}:{top_n}`, `churn:{user_id}` (only for requests without features)
 
 ### Performance
 

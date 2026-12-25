@@ -400,7 +400,7 @@ The `request_id` is unique per error and can be used to search server logs for d
 
 Recommendations and churn predictions are cached in Redis:
 
-- **Key format**: `reco:{user_id}:{top_n}` or `churn-v2:{user_id}` (churn results are stored only when the request sends no features)
+- **Key format**: `reco:{user_id}:{top_n}` or `churn:{user_id}` (churn results are stored only when the request sends no features)
 - **TTL**: Configurable via `CACHE_TTL` environment variable (default 3600 seconds)
 - **Cache hit**: Response includes `"cached": true`
 - **Invalidation**: Cache entries expire automatically; no manual invalidation endpoint

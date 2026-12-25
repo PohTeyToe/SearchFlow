@@ -471,9 +471,8 @@ async def predict_churn(request: Request, user_id: str, body: ChurnRequest = Chu
     Uses XGBoost model with SHAP explanations.
     Returns top risk factors for intervention.
     """
-    # Only requests without features use the cache. The "churn-v2:" prefix skips
-    # old "churn:" entries, which may hold scores from explicit features.
-    cache_key = f"churn-v2:{user_id}"
+    # Only requests without features use the cache
+    cache_key = f"churn:{user_id}"
     cached = get_cached(cache_key)
     if cached and body.features is None:
         return ChurnResponse(**{**cached, "cached": True})
