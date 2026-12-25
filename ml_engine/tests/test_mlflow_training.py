@@ -10,8 +10,10 @@ from mlflow import MlflowClient
 
 
 @pytest.fixture
-def mlflow_tmp(tmp_path):
+def mlflow_tmp(tmp_path, monkeypatch):
     """Set MLflow tracking URI to a temp directory for isolated test runs."""
+    # Newer MLflow versions refuse file:// tracking without this
+    monkeypatch.setenv("MLFLOW_ALLOW_FILE_STORE", "true")
     tracking_uri = (tmp_path / "mlruns").as_uri()
     mlflow.set_tracking_uri(tracking_uri)
     yield tracking_uri
