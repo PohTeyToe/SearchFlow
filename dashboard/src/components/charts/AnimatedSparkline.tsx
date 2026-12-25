@@ -19,7 +19,8 @@ export function AnimatedSparkline({
   const ref = useRef<SVGSVGElement>(null);
   const inView = useInView(ref, { once: true });
 
-  if (data.length < 2) return null;
+  // Keep the svg while data loads: useInView only looks at the ref once, right after the first render
+  if (data.length < 2) return <svg ref={ref} width={width} height={height} className={className} />;
 
   const padding = 2;
   const min = Math.min(...data);
