@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import duckdb
+import httpx
 import pytest
 from src.tools import ml_tools, shap_tools
 from src.tools.ml_tools import query_churn_model, query_recommendations, query_sentiment
@@ -45,6 +46,20 @@ class TestQueryChurnModel:
 
         assert "Error" in result
         assert "user_123" in result
+
+
+    def test_sends_the_features_and_passes_on_a_refusal(self):
+        reason = "The churn model is not loaded, so there is no answer."
+        request = httpx.Request("POST", "http://ml/churn/user_123")
+        refusal = httpx.Response(503, json={"error": {"message": reason}}, request=request)
+
+        for tool in (query_churn_model, get_shap_explanation):
+            with patch("httpx.Client") as client:
+                post = client.return_value.__enter__.return_value.post
+                post.return_value = refusal
+                result = tool.invoke({"user_id": "user_123", "features": {"lead_time": 5}})
+            assert post.call_args.kwargs["json"] == {"features": {"lead_time": 5}}
+            assert result.endswith(reason)
 
 
 class TestQuerySentiment:

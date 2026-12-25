@@ -202,7 +202,7 @@ Check the ML engine logs for loading errors:
 docker compose logs ml-engine | grep "not loaded"
 ```
 
-If a model file is missing, the API falls back to mock responses. Verify model artifacts exist:
+If a model file is missing, its endpoint answers 503. Verify model artifacts exist:
 
 ```bash
 docker compose exec ml-engine ls -la /app/models/recommendation/
@@ -234,8 +234,7 @@ curl -X POST http://localhost:8000/sentiment \
   -H "Content-Type: application/json" \
   -d '{"text": "Amazing hotel experience!"}'
 
-# Churn prediction
-curl -X POST http://localhost:8000/churn/user_42
+# Churn prediction: needs 14 features, see docs/API.md for an example
 
 # Model metrics
 curl http://localhost:8000/model-metrics

@@ -5,7 +5,6 @@ Provides real-time predictions for recommendations, sentiment, and churn.
 Supports Redis caching for low-latency responses.
 """
 
-import hashlib
 import json
 import logging
 import os
@@ -337,6 +336,17 @@ def set_cached(key: str, value: dict, ttl: int = CACHE_TTL) -> None:
 # Endpoints
 # ============================================
 
+def loaded_model(name: str):
+    """Return the model, or answer 503. There is no fallback answer: it would look like a real one."""
+    if models[name] is None:
+        raise HTTPException(
+            status_code=503,
+            detail=f"The {name} model is not loaded, so there is no answer. "
+                   f"Train it first (see ml_engine/README.md), then restart the API.",
+        )
+    return models[name]
+
+
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
     """Health check endpoint."""
@@ -370,22 +380,7 @@ async def get_recommendations(
     if cached:
         return RecommendationResponse(**{**cached, "cached": True})
 
-    # Check model
-    if models["recommender"] is None:
-        # Return mock data if model not loaded
-        mock_recs = [
-            RecommendationItem(item_id=f"dest_{i}", destination=d, score=0.9-i*0.05)
-            for i, d in enumerate(["Miami", "Cancun", "Las Vegas", "Toronto", "NYC"][:body.top_n])
-        ]
-        return RecommendationResponse(
-            user_id=user_id,
-            recommendations=mock_recs,
-            algorithm="mock",
-            cached=False
-        )
-
-    # Get predictions
-    result = models["recommender"].predict(user_id, top_n=body.top_n)
+    result = loaded_model("recommender").predict(user_id, top_n=body.top_n)
 
     recommendations = [
         RecommendationItem(
@@ -417,16 +412,7 @@ async def analyze_sentiment(request: Request, body: SentimentRequest):
 
     Uses fine-tuned DistilBERT or TF-IDF fallback.
     """
-    if models["sentiment"] is None:
-        # Mock response
-        return SentimentResponse(
-            text=body.text,
-            sentiment=SentimentLabel.positive,
-            confidence=0.92,
-            probabilities={"positive": 0.92, "negative": 0.04, "neutral": 0.04}
-        )
-
-    result = models["sentiment"].predict(body.text)
+    result = loaded_model("sentiment").predict(body.text)
 
     return SentimentResponse(
         text=result.text,
@@ -440,24 +426,17 @@ async def analyze_sentiment(request: Request, body: SentimentRequest):
 @limiter.limit("100/minute")
 async def analyze_sentiment_batch(request: Request, body: BatchSentimentRequest):
     """Batch sentiment analysis for multiple texts."""
+    model = loaded_model("sentiment")
     results = []
 
     for text in body.texts:
-        if models["sentiment"] is None:
-            results.append(SentimentResponse(
-                text=text,
-                sentiment=SentimentLabel.positive,
-                confidence=0.92,
-                probabilities={"positive": 0.92, "negative": 0.04, "neutral": 0.04}
-            ))
-        else:
-            result = models["sentiment"].predict(text)
-            results.append(SentimentResponse(
-                text=result.text,
-                sentiment=SentimentLabel(result.sentiment),
-                confidence=result.confidence,
-                probabilities=result.probabilities
-            ))
+        result = model.predict(text)
+        results.append(SentimentResponse(
+            text=result.text,
+            sentiment=SentimentLabel(result.sentiment),
+            confidence=result.confidence,
+            probabilities=result.probabilities
+        ))
 
     return BatchSentimentResponse(results=results, count=len(results))
 
@@ -466,90 +445,30 @@ async def analyze_sentiment_batch(request: Request, body: BatchSentimentRequest)
 @limiter.limit("100/minute")
 async def predict_churn(request: Request, user_id: str, body: ChurnRequest = ChurnRequest()):
     """
-    Predict churn probability with SHAP explanations.
+    Predict how likely a hotel booking is to be cancelled ("churn").
 
-    Uses XGBoost model with SHAP explanations.
-    Returns top risk factors for intervention.
+    Uses XGBoost, with the top SHAP factors behind the score. The caller sends the
+    booking's features: the API has none stored for a user ID.
     """
-    # Only requests without features use the cache
-    cache_key = f"churn:{user_id}"
-    cached = get_cached(cache_key)
-    if cached and body.features is None:
-        return ChurnResponse(**{**cached, "cached": True})
+    model = loaded_model("churn")
 
-    if models["churn"] is None:
-        # Mock response
-        return ChurnResponse(
-            user_id=user_id,
-            churn_probability=0.45,
-            risk_level=RiskLevel.medium,
-            top_factors=[
-                ChurnFactor(feature="lead_time", impact=0.15, direction="increases", value=120),
-                ChurnFactor(feature="deposit_type_encoded", impact=0.12, direction="increases", value=1),
-                ChurnFactor(feature="adr", impact=-0.08, direction="decreases", value=85.0),
-            ],
-            cached=False
+    missing = [name for name in model.feature_names if name not in (body.features or {})]
+    if missing:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Send the booking's features, none are stored for a user ID. Missing: {', '.join(missing)}",
         )
 
-    # Get user features (from body or fetch from warehouse)
-    features = body.features or get_user_features(user_id)
+    result = model.predict(user_id, body.features)
 
-    result = models["churn"].predict(user_id, features)
-
-    response = ChurnResponse(
+    return ChurnResponse(
         user_id=user_id,
         churn_probability=result.churn_probability,
         risk_level=RiskLevel(result.risk_level),
         top_factors=[
             ChurnFactor(**factor) for factor in result.top_factors
-        ],
-        cached=False
+        ]
     )
-
-    # Cache result, unless the caller sent features ({} counts as sent)
-    if body.features is None:
-        set_cached(cache_key, response.model_dump())
-
-    return response
-
-
-def _deterministic_float(seed: int, lo: float, hi: float) -> float:
-    """Return a deterministic float in [lo, hi] derived from *seed*."""
-    return lo + (seed % 10000) / 10000 * (hi - lo)
-
-
-def _deterministic_int(seed: int, lo: int, hi: int) -> int:
-    """Return a deterministic int in [lo, hi] derived from *seed*."""
-    return lo + seed % (hi - lo + 1)
-
-
-def get_user_features(user_id: str) -> dict:
-    """Build a deterministic feature vector from a user ID.
-
-    In production this would query the DuckDB warehouse / mart_ml_features.
-    For now we derive every value from a hash of the user_id so that:
-      - The same user_id always returns the same features (no randomness).
-      - Different user_ids produce different but plausible feature values.
-    """
-    digest = hashlib.sha256(user_id.encode()).hexdigest()
-    seeds = [int(digest[i : i + 8], 16) for i in range(0, 64, 8)]
-
-    return {
-        "lead_time": _deterministic_int(seeds[0], 0, 400),
-        "total_stay_nights": _deterministic_int(seeds[0] >> 4, 1, 14),
-        "adr": round(_deterministic_float(seeds[1], 30.0, 300.0), 2),
-        "is_repeated_guest": _deterministic_int(seeds[1] >> 4, 0, 1),
-        "previous_cancellations": _deterministic_int(seeds[2], 0, 5),
-        "previous_bookings_not_canceled": _deterministic_int(seeds[2] >> 4, 0, 20),
-        "booking_changes": _deterministic_int(seeds[3], 0, 5),
-        "total_of_special_requests": _deterministic_int(seeds[3] >> 4, 0, 5),
-        "days_in_waiting_list": _deterministic_int(seeds[4], 0, 50),
-        "guests_total": _deterministic_int(seeds[4] >> 4, 1, 6),
-        "deposit_type_encoded": _deterministic_int(seeds[5], 0, 2),
-        "market_segment_encoded": _deterministic_int(seeds[5] >> 4, 0, 7),
-        "customer_type_encoded": _deterministic_int(seeds[6], 0, 3),
-        "weekend_stay_ratio": round(_deterministic_float(seeds[6] >> 4, 0.0, 1.0), 3),
-    }
 
 
 # ============================================
@@ -607,7 +526,7 @@ async def get_drift_status():
             )
         except (json.JSONDecodeError, OSError):
             pass
-    return DriftStatusResponse()
+    raise HTTPException(status_code=404, detail="No drift check has run yet")
 
 
 @app.get("/monitor/performance", response_model=list[PerformanceRecord])

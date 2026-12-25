@@ -10,8 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://searchflow-app.vercel.app"><strong>Live Demo</strong></a> &nbsp;&middot;&nbsp;
-  <a href="https://searchflow-ml-api.onrender.com/docs">ML API</a> (free hosting: the first visit can take over a minute)
+  <a href="https://searchflow-app.vercel.app"><strong>Live Demo</strong></a>
 </p>
 
 <p align="center">
@@ -50,7 +49,7 @@ Airflow DAG monitoring with sparklines, status indicators, and animated metrics.
 <img src="docs/screenshots/pipelines-bento.png" alt="Pipeline monitoring bento grid" width="100%" />
 
 #### AI Command Palette
-Press `Cmd+K` to ask the LangChain-powered assistant questions about your data.
+Press `Cmd+K` to ask about the data. The live demo answers from its sample data. On your own computer, the LangChain assistant answers if it is running.
 <img src="docs/screenshots/command-palette.png" alt="AI command palette" width="100%" />
 
 </details>
@@ -64,7 +63,7 @@ Travel platforms lose most users between search and booking. SearchFlow captures
 | Capability | Implementation |
 |-|-|
 | Funnel tracking | Search, click, and conversion events with session context |
-| Churn prediction | XGBoost model flags at-risk users with SHAP explanations |
+| Churn prediction | XGBoost scores how likely a hotel booking is to be cancelled, with SHAP explanations |
 | Recommendations | Hybrid collaborative + content-based filtering (SVD) |
 | Real-time streaming | Kafka 4.0 (KRaft) event pipeline with DuckDB consumer |
 | Experiment tracking | MLflow 3.x for model versioning and metrics |
@@ -85,9 +84,7 @@ flowchart LR
     DDB --> ML["ML Engine\n(FastAPI)"]
     ML --> MLFLOW["MLflow 3.x\nExperiments"]
     ML --> SA["Search Assistant\nLangGraph + Claude"]
-    DDB --> DASH["React Dashboard\nFramer Motion"]
-    ML --> DASH
-    SA --> DASH
+    SA --> DASH["React Dashboard\nFramer Motion"]
 
     style K fill:#231f20,color:#fff
     style ML fill:#6366f1,color:#fff
@@ -120,13 +117,12 @@ The live demo is the React app on its own, on Vercel. No backend is connected, a
 | SHAP waterfall | Animated bars grow from center with scan line reveal |
 | Risk gauge | Semi-circular SVG arc with color-coded glow |
 | 3D globe | Cobe WebGL globe showing travel route markers |
-| AI command palette | `Cmd+K` opens cmdk-based LangChain assistant |
+| AI command palette | `Cmd+K` opens a cmdk-based assistant |
 | Latest events feed | The newest simulated searches, clicks and bookings, the same ones the funnel counts |
 | Pipelines | The five DAGs from `airflow/dags` with their real schedules and simulated runs |
 | Data quality | The 117 dbt tests with the results of a real run on 10,000 generated events (114 pass, 3 warn) |
-| Code splitting | 27 lazy-loaded chunks via React.lazy + Vite |
+| Code splitting | Every page loads on demand via React.lazy + Vite |
 | Mobile responsive | Menu panel on small screens, stacked layouts |
-| 168 tests | Vitest + React Testing Library |
 
 ## Quick Start
 
@@ -154,35 +150,46 @@ cd dashboard && npm install && npm run dev
 
 ## ML Engine
 
-Three models served via FastAPI with Redis caching:
+Three models served via FastAPI, with recommendations cached in Redis. No trained model is in the repository: train them first (see [docs/ML_MODELS.md](docs/ML_MODELS.md)). Until then the prediction endpoints answer 503 and say which model is missing.
 
 | Model | Algorithm | Purpose |
 |-|-|-|
-| Churn | XGBoost + SHAP | Propensity scoring with explainability |
+| Churn | XGBoost + SHAP | Chance that a hotel booking is cancelled, with the reasons |
 | Recommendations | Hybrid CF + Content-based (SVD) | Personalized destination suggestions |
 | Sentiment | TF-IDF + DistilBERT | Review classification |
 
 ```bash
-curl -X POST http://localhost:8000/churn/user_456        # Predict churn
 curl -X POST http://localhost:8000/recommend/user_123     # Get recommendations
 curl -X POST http://localhost:8000/sentiment \
+  -H "Content-Type: application/json" \
   -d '{"text": "Amazing hotel!"}'                         # Analyze sentiment
 ```
 
+`POST /churn/{user_id}` needs the booking's 14 features in the request: [docs/API.md](docs/API.md) has an example.
+
 ### Model Performance
 
-Trained on [Hotel Booking Demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) dataset (119,390 bookings, CC BY 4.0).
+The churn model trains on the [Hotel Booking Demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) dataset (119,390 bookings, CC BY 4.0). It predicts cancellations. Scores on the fifth of the bookings it was not trained on:
 
-| Model | Metric | Score |
-|-|-|-|
-| Churn (XGBoost) | AUC-ROC | 0.87 |
-| Churn (XGBoost) | F1 | 0.82 |
-| Churn (XGBoost) | Precision | 0.85 |
-| Sentiment (DistilBERT) | Accuracy | 0.91 |
-| Sentiment (TF-IDF baseline) | Accuracy | 0.84 |
-| Recommendations (SVD) | RMSE | 0.92 |
+| Metric | Score |
+|-|-|
+| AUC-ROC | 0.89 |
+| Accuracy | 0.83 |
+| Precision | 0.85 |
+| Recall | 0.65 |
+| F1 | 0.74 |
 
-All training runs tracked in MLflow with metrics, parameters, SHAP plots, and model artifacts.
+To get the same numbers:
+
+```bash
+pip install numpy pandas scikit-learn xgboost shap joblib
+bash scripts/download_datasets.sh
+python scripts/evaluate_model.py
+```
+
+Every push runs the same script in the "Model Evaluation Gate" job, which fails below an AUC-ROC of 0.83.
+
+The sentiment and recommendation models have no scores here. Out of the box they train on generated reviews and generated search traffic, so a score would say nothing about real travelers.
 
 ## Testing
 
@@ -204,7 +211,7 @@ cd dashboard && npm test
 |-|-|
 | Python tests (pytest) | 400+ |
 | dbt tests | 117 (104 data tests, 13 unit tests) |
-| Frontend tests (Vitest) | 168 |
+| Frontend tests (Vitest) | 150+ |
 | Docker services | 20 |
 
 ## Architecture Decisions
@@ -214,12 +221,12 @@ cd dashboard && npm test
 
 - **FastAPI over Flask** — Async support for concurrent ML predictions, automatic OpenAPI docs, Pydantic validation
 - **dbt for transforms** — Version-controlled SQL with built-in testing, easier to audit than pandas pipelines
-- **Redis for prediction caching** — Sub-millisecond reads, TTL-based expiration, fits input-hash to prediction pattern
+- **Redis for caching** — A repeated recommendation request skips the model, and entries expire on their own
 - **Kafka 4.0 KRaft** — No ZooKeeper dependency, single container deployment, built-in consensus
 - **MLflow 3.x** — Centralized experiment tracking with visual comparison and artifact lineage
 - **LangGraph ReAct agent** — Structured tool-calling with state management for multi-turn analytics queries
 - **Framer Motion** — Spring-based animations with `useReducedMotion` accessibility, layout animations for tab indicators
-- **Cobe globe** — 5KB WebGL globe vs 200KB+ Three.js alternatives
+- **Cobe globe** — A small WebGL globe without Three.js
 - **cmdk** — Linear/Vercel-style command palette, unstyled for full design control
 - **OKLCH color tokens** — Wider gamut than sRGB, perceptually uniform for programmatic palette generation
 

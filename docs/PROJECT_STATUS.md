@@ -1,6 +1,5 @@
 # SearchFlow Project Status
 
-> **Last Updated**: April 2, 2025
 > **Status**: Complete
 
 ---
@@ -10,13 +9,10 @@
 | Metric | Value |
 |-|-|
 | Docker Services | 20 |
-| Python Tests (pytest) | 255 |
-| Dashboard Tests (vitest) | 64 |
 | dbt Tests | 117 |
 | Airflow DAGs | 5 |
 | Grafana Dashboards | 4 |
 | ML Models | 3 (churn, sentiment, recommendation) |
-| Documentation Pages | 16 |
 
 ---
 
@@ -84,7 +80,7 @@ SearchFlow/
 ├── spark/                 PySpark batch analytics
 ├── reverse_etl/           Sync marts to CRM, email, Redis
 ├── monitoring/            Prometheus, Grafana, Loki, Promtail configs
-├── docs/                  16 documentation files
+├── docs/                  Documentation
 ├── scripts/               Utility and simulation scripts
 └── docker-compose.yml     20 services
 ```

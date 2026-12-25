@@ -382,85 +382,82 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                             </tr>
                         </thead>
                         <tbody>
-                            <AnimatePresence mode="popLayout">
-                                {shown.map((user, index) => (
-                                    <motion.tr
-                                        key={user.userId}
-                                        initial={{ opacity: 0, y: 12 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, y: -8 }}
-                                        transition={{
-                                            delay: (index % PAGE_SIZE) * 0.02,
-                                            duration: 0.3,
-                                            ease: [0.2, 0, 0, 1],
-                                        }}
-                                        whileHover={{ y: -2 }}
-                                        onClick={() => navigate(`/users/${user.userId}`)}
-                                        className="cursor-pointer transition-colors"
-                                        style={{
-                                            borderBottom: '1px solid var(--border-subtle)',
-                                        }}
-                                        onMouseEnter={(e) => {
-                                            (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--bg-card-hover)';
-                                            setHoveredUserId(user.userId);
-                                            if (tableContainerRef.current) {
-                                                const rowRect = e.currentTarget.getBoundingClientRect();
-                                                const containerRect = tableContainerRef.current.getBoundingClientRect();
-                                                setHoveredRowY(rowRect.top - containerRect.top + rowRect.height / 2);
-                                            }
-                                        }}
-                                        onMouseLeave={(e) => {
-                                            (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
-                                            setHoveredUserId(null);
-                                        }}
+                            {shown.map((user, index) => (
+                                <motion.tr
+                                    key={user.userId}
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{
+                                        delay: (index % PAGE_SIZE) * 0.02,
+                                        duration: 0.3,
+                                        ease: [0.2, 0, 0, 1],
+                                    }}
+                                    whileHover={{ y: -2 }}
+                                    onClick={() => navigate(`/users/${user.userId}`)}
+                                    className="cursor-pointer transition-colors"
+                                    style={{
+                                        borderBottom: '1px solid var(--border-subtle)',
+                                    }}
+                                    onMouseEnter={(e) => {
+                                        (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--bg-card-hover)';
+                                        setHoveredUserId(user.userId);
+                                        if (tableContainerRef.current) {
+                                            const rowRect = e.currentTarget.getBoundingClientRect();
+                                            const containerRect = tableContainerRef.current.getBoundingClientRect();
+                                            setHoveredRowY(rowRect.top - containerRect.top + rowRect.height / 2);
+                                        }
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
+                                        setHoveredUserId(null);
+                                    }}
+                                >
+                                    <td
+                                        className="px-4 py-3 text-sm font-mono"
+                                        style={{ color: 'var(--text-primary)' }}
                                     >
-                                        <td
-                                            className="px-4 py-3 text-sm font-mono"
-                                            style={{ color: 'var(--text-primary)' }}
-                                        >
-                                            {/* The row click is mouse only; the link serves keyboard users */}
-                                            <Link to={`/users/${user.userId}`} onClick={(e) => e.stopPropagation()}>
-                                                {user.userId}
-                                            </Link>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex items-center gap-3">
-                                                {/* Mini progress bar */}
-                                                <div
-                                                    className="w-16 h-1.5 rounded-full overflow-hidden flex-shrink-0"
-                                                    style={{ backgroundColor: getRiskBgColor(user.churnPrediction.probability) }}
-                                                >
-                                                    <motion.div
-                                                        className="h-full rounded-full"
-                                                        style={{ backgroundColor: getRiskColor(user.churnPrediction.probability) }}
-                                                        initial={{ width: 0 }}
-                                                        animate={{ width: `${user.churnPrediction.probability * 100}%` }}
-                                                        transition={{ delay: (index % PAGE_SIZE) * 0.02 + 0.2, duration: 0.6, ease: 'easeOut' }}
-                                                    />
-                                                </div>
-                                                <ChurnBadge probability={user.churnPrediction.probability} size="sm" />
+                                        {/* The row click is mouse only; the link serves keyboard users */}
+                                        <Link to={`/users/${user.userId}`} onClick={(e) => e.stopPropagation()}>
+                                            {user.userId}
+                                        </Link>
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <div className="flex items-center gap-3">
+                                            {/* Mini progress bar */}
+                                            <div
+                                                className="w-16 h-1.5 rounded-full overflow-hidden flex-shrink-0"
+                                                style={{ backgroundColor: getRiskBgColor(user.churnPrediction.probability) }}
+                                            >
+                                                <motion.div
+                                                    className="h-full rounded-full"
+                                                    style={{ backgroundColor: getRiskColor(user.churnPrediction.probability) }}
+                                                    initial={{ width: 0 }}
+                                                    animate={{ width: `${user.churnPrediction.probability * 100}%` }}
+                                                    transition={{ delay: (index % PAGE_SIZE) * 0.02 + 0.2, duration: 0.6, ease: 'easeOut' }}
+                                                />
                                             </div>
-                                        </td>
-                                        <td
-                                            className="px-4 py-3 text-sm max-sm:whitespace-nowrap"
-                                            style={{ color: 'var(--text-secondary)' }}
-                                        >
-                                            {describeFactor(user.churnPrediction.topFactors[0])}
-                                        </td>
-                                        <td
-                                            className="px-4 py-3 text-sm"
-                                            style={{ color: 'var(--text-secondary)' }}
-                                        >
-                                            {formatRelativeTime(user.lastActive)}
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <Badge variant={SEGMENT_VARIANTS[user.segment]} size="sm">
-                                                {SEGMENT_LABELS[user.segment]}
-                                            </Badge>
-                                        </td>
-                                    </motion.tr>
-                                ))}
-                            </AnimatePresence>
+                                            <ChurnBadge probability={user.churnPrediction.probability} size="sm" />
+                                        </div>
+                                    </td>
+                                    <td
+                                        className="px-4 py-3 text-sm max-sm:whitespace-nowrap"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                        {describeFactor(user.churnPrediction.topFactors[0])}
+                                    </td>
+                                    <td
+                                        className="px-4 py-3 text-sm"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                        {formatRelativeTime(user.lastActive)}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <Badge variant={SEGMENT_VARIANTS[user.segment]} size="sm">
+                                            {SEGMENT_LABELS[user.segment]}
+                                        </Badge>
+                                    </td>
+                                </motion.tr>
+                            ))}
                         </tbody>
                     </table>
                 </div>

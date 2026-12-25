@@ -5,6 +5,9 @@ All notable changes to SearchFlow are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- The ML API no longer makes up answers. Without a trained model, the recommendation, sentiment and churn endpoints answer 503 with the reason. A churn request must send the booking's features: before, they were derived from the user ID. `/monitor/drift` answers 404 before the first check
+- The documented model scores are the ones `scripts/evaluate_model.py` prints. Scores that no run reproduces are gone
+- Sorting or filtering the Users table no longer draws old rows over new ones
 - Ingestion loads each event file in one statement. Before, its 5-minute runs slowed down with every event ever written
 - The `reverse-etl` container can write to its own tables. Fresh installs create them. An existing Postgres volume needs the `init_databases.sql` command below once, even if it already has the database. "already exists" errors are then harmless
 - `scripts/seed_metrics.py` reaches Prometheus. To upgrade, recreate the container: `docker-compose up -d prometheus`
@@ -16,6 +19,10 @@ All notable changes to SearchFlow are documented in this file.
 - The ML engine health check works, so the search assistant starts. It needed curl, which the image does not have
 - `ML_API_KEY` from `.env` reaches the ML engine in Docker, and the search assistant sends it. A key that was set but ignored until now takes effect. To upgrade, run `docker-compose build ml-engine search-assistant`
 - The Spark image builds again. It uses `bitnamilegacy/spark:3.5`, because `bitnami/spark` was removed from Docker Hub. The documented job commands now run as root, without which `spark-submit` fails
+
+### Removed
+- `docs/ML_ENGINE.md`, which repeated `docs/ML_MODELS.md` and `docs/API.md` with invented numbers
+- The unused drift components of the dashboard, which showed sample values
 
 ### Changed
 - The dashboard demo counts every figure from one simulated list of events, and every page says that the data is simulated. The dbt test list shows a real run. Phones get a menu with names

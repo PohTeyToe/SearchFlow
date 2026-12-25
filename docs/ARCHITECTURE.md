@@ -216,7 +216,7 @@ This "closing the loop" enables:
 
 **Component**: `search_assistant/`
 
-**Responsibility**: Natural-language analytics queries via LangGraph agent with 5 tools (SQL query, churn prediction, SHAP explanation, funnel analysis, user lookup).
+**Responsibility**: Natural-language analytics queries via LangGraph agent with 5 tools (churn prediction, SHAP explanation, sentiment, recommendations, SQL query).
 
 ### 8. Streaming Layer
 
@@ -313,7 +313,7 @@ Prometheus scrapes ml-engine, statsd-exporter (Airflow metrics), and kafka-expor
 - Kubernetes orchestration
 - See docs/SCALE.md for detailed scaling analysis with concrete math
 
-**The code is written to be production-ready** with:
+The code uses:
 - Environment-based configuration
 - Incremental processing patterns
 - Partitioning strategies documented

@@ -33,7 +33,6 @@ def mock_churn_response():
             {"feature": "deposit_type_encoded", "impact": 0.12, "direction": "increases", "value": 1},
             {"feature": "adr", "impact": -0.08, "direction": "decreases", "value": 85.0},
         ],
-        "cached": False,
     }
 
 

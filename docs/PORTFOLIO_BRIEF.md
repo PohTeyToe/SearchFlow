@@ -5,7 +5,7 @@
 
 ## One-Liner
 
-Search analytics platform that streams user behavior through Kafka, predicts churn with explainable ML, and surfaces insights via a LangChain AI assistant — built end-to-end from event generation to Grafana dashboards.
+Search analytics platform that streams user behavior through Kafka, predicts booking cancellations with explainable ML, and surfaces insights via a LangChain AI assistant — built end-to-end from event generation to Grafana dashboards.
 
 ## What It Is
 
@@ -28,28 +28,27 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 | Frontend | React, TypeScript, Tailwind CSS, Framer Motion |
 | Observability | Prometheus, Grafana (4 dashboards), Loki, Promtail |
 | Infrastructure | Docker Compose (20 services), GitHub Actions CI/CD |
-| Data Quality | dbt contracts, unit tests, custom generic tests (71 dbt tests) |
+| Data Quality | dbt contracts, unit tests, custom generic tests (117 dbt tests) |
 
 ## Key Metrics
 
-- 12,300+ lines of Python, 10,300+ lines of TypeScript
-- 395+ automated tests across 7 components
+- 500+ automated tests (Python and TypeScript), plus 117 dbt tests
 - 20 Docker Compose services
 - 5 Airflow DAGs (ingestion, transformation, reverse-ETL, training, monitoring)
-- 3 ML models: churn (0.87 AUC), sentiment (TF-IDF + BERT), hybrid recommendations
-- 7 CI/CD jobs with model evaluation gate (AUC >= 0.83)
+- 3 ML models: hotel booking cancellation, called churn in the code (0.89 AUC, 0.74 F1 on held-out bookings), sentiment (TF-IDF or DistilBERT) and hybrid recommendations. Only the first is trained on real data, so the other two have no scores
+- 5 CI jobs with a model evaluation gate (AUC >= 0.83)
 - 4 Grafana dashboards (pipeline health, ML serving, Kafka metrics, system overview)
-- 16 documentation files (ADRs, incident runbooks, scaling analysis)
+- Written docs: ADRs, an incident runbook, a scaling analysis
 
 ## Resume Bullet Points
 
 ### For Data Engineering roles
-- Built end-to-end data pipeline: Kafka 4.0 streaming → Airflow orchestration → DuckDB warehouse → dbt transformations (staging/intermediate/marts) with 71 data quality tests
-- Designed real-time + batch ingestion architecture handling 100-500 events/sec with Kafka consumer service, DuckDB write-lock retry, and INSERT OR IGNORE deduplication
+- Built end-to-end data pipeline: Kafka 4.0 streaming → Airflow orchestration → DuckDB warehouse → dbt transformations (staging/intermediate/marts) with 117 dbt tests
+- Designed real-time + batch ingestion architecture with a Kafka consumer service, DuckDB write-lock retry, and INSERT OR IGNORE deduplication
 - Implemented reverse-ETL syncing analytics marts to PostgreSQL CRM, Redis recommendation cache, and email trigger queue via Airflow DAG
 
 ### For ML Engineering roles
-- Trained 3 production ML models (XGBoost churn predictor with 0.87 AUC, TF-IDF/BERT sentiment classifier, hybrid collaborative+content recommendation engine) with MLflow experiment tracking
+- Trained an XGBoost model on 119,390 real hotel bookings to predict cancellations (0.89 AUC on held-out data), and built training and serving for a TF-IDF/DistilBERT sentiment classifier and a hybrid recommendation engine on generated data, all tracked in MLflow
 - Built automated ML pipeline: Evidently drift detection → conditional retraining → MLflow artifact logging → SHAP explainability reports, orchestrated by Airflow DAG
 - Served ML predictions via FastAPI with Redis caching, rate limiting, Prometheus instrumentation, and API key authentication
 
@@ -58,9 +57,9 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 - Implemented SQL injection hardening: DDL blocklist, file-reading function blocklist, schema allowlist, query length limits, read-only DuckDB connection
 
 ### For Full-Stack / SWE roles
-- Built search analytics platform with React/TypeScript dashboard (64 tests), FastAPI backend (145 tests), and 20-service Docker Compose infrastructure
+- Built search analytics platform with React/TypeScript dashboard, FastAPI backend, 500+ automated tests, and 20-service Docker Compose infrastructure
 - Implemented full observability stack: Prometheus metrics, Grafana dashboards, Loki log aggregation, structured JSON logging, SLA monitoring on all pipeline DAGs
-- Set up CI/CD with 7 GitHub Actions jobs, pre-commit hooks (ruff, sqlfluff, eslint), and model evaluation gate blocking merges below 0.83 AUC
+- Set up CI with 5 GitHub Actions jobs, pre-commit hooks (ruff, sqlfluff, eslint), and a model evaluation gate that fails below 0.83 AUC
 
 ## How to Frame for Specific Companies
 
@@ -71,7 +70,7 @@ Lead with: Kafka streaming, Airflow orchestration, dbt transformations, data qua
 Lead with: 3 ML models with SHAP explainability, MLflow tracking, Evidently drift detection, LangChain agent. Emphasize the full MLOps lifecycle (train → track → monitor → retrain).
 
 ### SWE roles (Valsoft, Hootsuite, Intuit)
-Lead with: Full-stack architecture, React dashboard, FastAPI APIs, Docker infrastructure, CI/CD pipeline. Emphasize testing depth (395+ tests) and production readiness (observability, error handling).
+Lead with: Full-stack architecture, React dashboard, FastAPI APIs, Docker infrastructure, CI/CD pipeline. Emphasize testing depth (500+ tests), observability and error handling.
 
 ## Links
 

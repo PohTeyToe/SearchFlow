@@ -15,11 +15,109 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def client() -> TestClient:
-    """FastAPI test client with models set to None (mock mode)."""
+    """FastAPI test client without any trained model."""
     models["recommender"] = None
     models["sentiment"] = None
     models["churn"] = None
     return TestClient(app)
+
+
+FEATURES = {
+    "lead_time": 120,
+    "total_stay_nights": 5,
+    "adr": 95.0,
+    "is_repeated_guest": 0,
+    "previous_cancellations": 1,
+    "previous_bookings_not_canceled": 0,
+    "booking_changes": 0,
+    "total_of_special_requests": 1,
+    "days_in_waiting_list": 0,
+    "guests_total": 2,
+    "deposit_type_encoded": 0,
+    "market_segment_encoded": 6,
+    "customer_type_encoded": 2,
+    "weekend_stay_ratio": 0.4,
+}
+
+
+class FakeCache:
+    """In-memory Redis stand-in."""
+
+    def __init__(self) -> None:
+        self.store = {}
+
+    def get(self, key: str):
+        return self.store.get(key)
+
+    def setex(self, key: str, ttl: int, value: str) -> None:
+        self.store[key] = value
+
+
+class StubRecommender:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def predict(self, user_id: str, top_n: int) -> SimpleNamespace:
+        self.calls += 1
+        items = [{"item_id": f"item_{i}", "destination": "Miami", "score": 0.5} for i in range(top_n)]
+        return SimpleNamespace(recommendations=items, algorithm="stub")
+
+
+class StubSentiment:
+    """Positive only when the text says "good"."""
+
+    def predict(self, text: str) -> SimpleNamespace:
+        label = "positive" if "good" in text.lower() else "negative"
+        return SimpleNamespace(text=text, sentiment=label, confidence=0.7, probabilities={label: 0.7})
+
+
+class StubChurn:
+    """Scores by lead_time alone."""
+
+    feature_names = list(FEATURES)
+
+    def predict(self, user_id: str, features: dict) -> SimpleNamespace:
+        return SimpleNamespace(
+            churn_probability=features["lead_time"] / 1000,
+            risk_level="medium",
+            top_factors=[{"feature": "lead_time", "impact": 0.1, "direction": "increases", "value": 1}],
+        )
+
+
+@pytest.fixture
+def loaded_api(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """API over a fake cache and stub models, all restored after the test."""
+    api = SimpleNamespace(client=TestClient(app), recommender=StubRecommender())
+    monkeypatch.setattr("api.main.redis_client", FakeCache())
+    monkeypatch.setitem(models, "recommender", api.recommender)
+    monkeypatch.setitem(models, "sentiment", StubSentiment())
+    monkeypatch.setitem(models, "churn", StubChurn())
+    return api
+
+
+def post_ok(api: SimpleNamespace, path: str, body: dict = None) -> dict:
+    resp = api.client.post(path, json=body)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+# ------------------------------------------------------------------
+# Without a model there is no answer
+# ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("path", "body", "model"), [
+    ("/recommend/user_1", None, "recommender"),
+    ("/sentiment", {"text": "Terrible, dirty room and rude staff"}, "sentiment"),
+    ("/sentiment/batch", {"texts": ["Good", "Bad"]}, "sentiment"),
+    ("/churn/user_1", None, "churn"),
+    ("/churn/user_1", {"features": FEATURES}, "churn"),
+])
+def test_no_made_up_answer_without_a_model(client: TestClient, path: str, body: dict, model: str) -> None:
+    resp = client.post(path, json=body)
+    assert resp.status_code == 503
+    assert set(resp.json()) == {"error"}
+    assert resp.json()["error"]["message"].startswith(f"The {model} model is not loaded")
 
 
 # ------------------------------------------------------------------
@@ -53,29 +151,15 @@ class TestHealthEndpoint:
 
 
 class TestRecommendEndpoint:
-    def test_recommend_mock_response(self, client: TestClient) -> None:
-        resp = client.post("/recommend/user_1", json={"top_n": 3})
-        assert resp.status_code == 200
-        data = resp.json()
+    def test_recommend_returns_the_models_items(self, loaded_api: SimpleNamespace) -> None:
+        data = post_ok(loaded_api, "/recommend/user_1", {"top_n": 3})
         assert data["user_id"] == "user_1"
-        assert data["algorithm"] == "mock"
+        assert data["algorithm"] == "stub"
+        assert len(data["recommendations"]) == 3
+        assert data["recommendations"][0] == {"item_id": "item_0", "destination": "Miami", "score": 0.5}
 
-    def test_recommend_default_top_n(self, client: TestClient) -> None:
-        resp = client.post("/recommend/user_1")
-        assert resp.status_code == 200
-
-    def test_recommend_returns_items(self, client: TestClient) -> None:
-        resp = client.post("/recommend/user_1", json={"top_n": 5})
-        data = resp.json()
-        assert "recommendations" in data
-        assert len(data["recommendations"]) <= 5
-
-    def test_recommend_item_has_fields(self, client: TestClient) -> None:
-        resp = client.post("/recommend/user_1", json={"top_n": 1})
-        rec = resp.json()["recommendations"][0]
-        assert "item_id" in rec
-        assert "destination" in rec
-        assert "score" in rec
+    def test_recommend_default_top_n(self, loaded_api: SimpleNamespace) -> None:
+        assert len(post_ok(loaded_api, "/recommend/user_1")["recommendations"]) == 10
 
 
 # ------------------------------------------------------------------
@@ -84,32 +168,20 @@ class TestRecommendEndpoint:
 
 
 class TestSentimentEndpoint:
-    def test_sentiment_mock_response(self, client: TestClient) -> None:
-        resp = client.post("/sentiment", json={"text": "Great hotel!"})
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["sentiment"] in ("positive", "negative", "neutral")
-
-    def test_sentiment_has_confidence(self, client: TestClient) -> None:
-        data = client.post("/sentiment", json={"text": "Nice trip"}).json()
-        assert 0.0 <= data["confidence"] <= 1.0
-
-    def test_sentiment_has_probabilities(self, client: TestClient) -> None:
-        data = client.post("/sentiment", json={"text": "Okay"}).json()
-        assert "probabilities" in data
+    def test_sentiment_returns_the_models_answer(self, loaded_api: SimpleNamespace) -> None:
+        data = post_ok(loaded_api, "/sentiment", {"text": "Dirty room"})
+        assert data == {
+            "text": "Dirty room", "sentiment": "negative", "confidence": 0.7, "probabilities": {"negative": 0.7},
+        }
 
     def test_sentiment_empty_text_rejected(self, client: TestClient) -> None:
         resp = client.post("/sentiment", json={"text": ""})
         assert resp.status_code == 422
 
-    def test_sentiment_batch(self, client: TestClient) -> None:
-        resp = client.post(
-            "/sentiment/batch", json={"texts": ["Good", "Bad", "Meh"]}
-        )
-        assert resp.status_code == 200
-        data = resp.json()
+    def test_sentiment_batch(self, loaded_api: SimpleNamespace) -> None:
+        data = post_ok(loaded_api, "/sentiment/batch", {"texts": ["Good", "Bad", "Meh"]})
         assert data["count"] == 3
-        assert len(data["results"]) == 3
+        assert [r["sentiment"] for r in data["results"]] == ["positive", "negative", "negative"]
 
 
 # ------------------------------------------------------------------
@@ -118,31 +190,25 @@ class TestSentimentEndpoint:
 
 
 class TestChurnEndpoint:
-    def test_churn_mock_response(self, client: TestClient) -> None:
-        resp = client.post("/churn/user_42")
-        assert resp.status_code == 200
-        data = resp.json()
+    def test_churn_scores_the_sent_features(self, loaded_api: SimpleNamespace) -> None:
+        data = post_ok(loaded_api, "/churn/user_42", {"features": FEATURES})
         assert data["user_id"] == "user_42"
+        assert data["churn_probability"] == 0.12
+        assert data["risk_level"] == "medium"
+        assert data["top_factors"][0]["feature"] == "lead_time"
 
-    def test_churn_has_probability(self, client: TestClient) -> None:
-        data = client.post("/churn/user_1").json()
-        assert 0.0 <= data["churn_probability"] <= 1.0
+    @pytest.mark.parametrize("body", [None, {}, {"features": {}}])
+    def test_churn_without_features_is_refused(self, loaded_api: SimpleNamespace, body: dict) -> None:
+        """Nothing is stored for a user ID, so a score would be invented."""
+        resp = loaded_api.client.post("/churn/user_42", json=body)
+        assert resp.status_code == 422
+        assert "Send the booking's features" in resp.json()["error"]["message"]
 
-    def test_churn_has_risk_level(self, client: TestClient) -> None:
-        data = client.post("/churn/user_1").json()
-        assert data["risk_level"] in ("low", "medium", "high")
-
-    def test_churn_has_factors(self, client: TestClient) -> None:
-        data = client.post("/churn/user_1").json()
-        assert "top_factors" in data
-        assert len(data["top_factors"]) > 0
-
-    def test_churn_factor_fields(self, client: TestClient) -> None:
-        data = client.post("/churn/user_1").json()
-        factor = data["top_factors"][0]
-        assert "feature" in factor
-        assert "impact" in factor
-        assert "direction" in factor
+    def test_churn_names_the_missing_features(self, loaded_api: SimpleNamespace) -> None:
+        features = {k: v for k, v in FEATURES.items() if k != "adr"}
+        resp = loaded_api.client.post("/churn/user_42", json={"features": features})
+        assert resp.status_code == 422
+        assert resp.json()["error"]["message"].endswith("Missing: adr")
 
 
 # ------------------------------------------------------------------
@@ -192,44 +258,14 @@ class TestEdgeCases:
         resp = client.post("/sentiment", json={"text": long_text})
         assert resp.status_code == 422
 
-    def test_sentiment_special_characters(self, client: TestClient) -> None:
+    def test_sentiment_special_characters(self, loaded_api: SimpleNamespace) -> None:
         """Unicode and special characters should not crash the endpoint."""
-        resp = client.post("/sentiment", json={"text": "Great hotel! \u2605\u2605\u2605\u2605\u2605 \U0001f31f"})
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["sentiment"] in ("positive", "negative", "neutral")
+        text = "Great hotel! \u2605\u2605\u2605\u2605\u2605 \U0001f31f"
+        assert post_ok(loaded_api, "/sentiment", {"text": text})["text"] == text
 
-    def test_sentiment_batch_empty_list(self, client: TestClient) -> None:
+    def test_sentiment_batch_empty_list(self, loaded_api: SimpleNamespace) -> None:
         """Empty texts list should return zero results, not crash."""
-        resp = client.post("/sentiment/batch", json={"texts": []})
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["count"] == 0
-        assert data["results"] == []
-
-    def test_churn_with_explicit_features(self, client: TestClient) -> None:
-        """Passing explicit features should work in mock mode."""
-        features = {
-            "lead_time": 120,
-            "total_stay_nights": 5,
-            "adr": 95.0,
-            "is_repeated_guest": 0,
-            "previous_cancellations": 1,
-            "previous_bookings_not_canceled": 0,
-            "booking_changes": 0,
-            "total_of_special_requests": 1,
-            "days_in_waiting_list": 0,
-            "guests_total": 2,
-            "deposit_type_encoded": 0,
-            "market_segment_encoded": 6,
-            "customer_type_encoded": 2,
-            "weekend_stay_ratio": 0.4,
-        }
-        resp = client.post("/churn/user_99", json={"features": features})
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["user_id"] == "user_99"
-        assert 0.0 <= data["churn_probability"] <= 1.0
+        assert post_ok(loaded_api, "/sentiment/batch", {"texts": []}) == {"results": [], "count": 0}
 
     def test_error_response_contains_request_id(self, client: TestClient) -> None:
         """Error responses should include a request_id for tracing."""
@@ -247,18 +283,16 @@ class TestEdgeCases:
 
 
 class TestMonitoringEndpoints:
-    def test_drift_endpoint_returns_json(self, client: TestClient) -> None:
-        resp = client.get("/monitor/drift")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert "drift_detected" in data
-        assert "drift_score" in data
+    def test_drift_endpoint_returns_the_last_check(
+        self, client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / "latest_result.json").write_text('{"drift_detected": true, "drift_score": 0.6}')
+        monkeypatch.setattr("api.main.DRIFT_REPORT_DIR", str(tmp_path))
+        data = client.get("/monitor/drift").json()
+        assert (data["drift_detected"], data["drift_score"]) == (True, 0.6)
 
-    def test_drift_endpoint_default_response(self, client: TestClient) -> None:
-        resp = client.get("/monitor/drift")
-        data = resp.json()
-        assert data["drift_detected"] is False
-        assert data["drift_score"] == 0.0
+    def test_drift_404_before_the_first_check(self, client: TestClient) -> None:
+        assert client.get("/monitor/drift").status_code == 404
 
     def test_performance_endpoint_returns_list(self, client: TestClient) -> None:
         # Mock mlflow to avoid connection timeout in tests
@@ -284,7 +318,7 @@ class TestApiKeyAuth:
 
     def test_no_auth_when_key_not_configured(self, client: TestClient) -> None:
         """All endpoints accessible when ML_API_KEY is empty (default)."""
-        resp = client.post("/churn/user_1")
+        resp = client.get("/model-metrics")
         assert resp.status_code == 200
 
     def test_public_paths_always_accessible(self, client: TestClient) -> None:
@@ -313,7 +347,7 @@ class TestApiKeyAuth:
         try:
             main_mod.ML_API_KEY = "test-secret"
             c = TestClient(main_mod.app)
-            resp = c.post("/churn/user_1", headers={"X-API-Key": "test-secret"})
+            resp = c.get("/model-metrics", headers={"X-API-Key": "test-secret"})
             assert resp.status_code == 200
         finally:
             main_mod.ML_API_KEY = original
@@ -336,84 +370,9 @@ class TestApiKeyAuth:
 # ------------------------------------------------------------------
 
 
-class FakeCache:
-    """In-memory Redis stand-in."""
-
-    def __init__(self) -> None:
-        self.store = {}
-
-    def get(self, key: str):
-        return self.store.get(key)
-
-    def setex(self, key: str, ttl: int, value: str) -> None:
-        self.store[key] = value
-
-
-class StubRecommender:
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def predict(self, user_id: str, top_n: int) -> SimpleNamespace:
-        self.calls += 1
-        item = {"item_id": "item_1", "destination": "Miami", "score": 0.5}
-        return SimpleNamespace(recommendations=[item], algorithm="stub")
-
-
-class StubChurn:
-    """Scores by lead_time alone."""
-
-    def __init__(self) -> None:
-        self.calls = 0
-
-    def predict(self, user_id: str, features: dict) -> SimpleNamespace:
-        self.calls += 1
-        return SimpleNamespace(
-            churn_probability=features["lead_time"] / 1000,
-            risk_level="medium",
-            top_factors=[],
-        )
-
-
-@pytest.fixture
-def cached_api(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
-    """API over a fake cache and stub models, all restored after the test."""
-    api = SimpleNamespace(
-        client=TestClient(app), recommender=StubRecommender(), churn=StubChurn()
-    )
-    monkeypatch.setattr("api.main.redis_client", FakeCache())
-    monkeypatch.setitem(models, "recommender", api.recommender)
-    monkeypatch.setitem(models, "churn", api.churn)
-    return api
-
-
-def post_ok(api: SimpleNamespace, path: str, body: dict = None) -> dict:
-    resp = api.client.post(path, json=body)
-    assert resp.status_code == 200, resp.text
-    return resp.json()
-
-
-class TestCachedResponses:
-    def test_repeated_recommendation(self, cached_api: SimpleNamespace) -> None:
-        first = post_ok(cached_api, "/recommend/user_1", {"top_n": 2})
-        second = post_ok(cached_api, "/recommend/user_1", {"top_n": 2})
-        assert first["cached"] is False
-        assert second == {**first, "cached": True}
-        assert cached_api.recommender.calls == 1
-
-    def test_repeated_churn_without_features(self, cached_api: SimpleNamespace) -> None:
-        first = post_ok(cached_api, "/churn/user_1")
-        second = post_ok(cached_api, "/churn/user_1")
-        assert first["cached"] is False
-        assert second == {**first, "cached": True}
-        assert cached_api.churn.calls == 1
-
-    def test_explicit_request_keeps_the_default_entry(
-        self, cached_api: SimpleNamespace
-    ) -> None:
-        default = post_ok(cached_api, "/churn/user_1")
-        # Above the 0-400 range used when a request has no features
-        features = {"lead_time": 500}
-        explicit = post_ok(cached_api, "/churn/user_1", {"features": features})
-        assert explicit["churn_probability"] != default["churn_probability"]
-        after = post_ok(cached_api, "/churn/user_1")
-        assert after == {**default, "cached": True}
+def test_repeated_recommendation_comes_from_the_cache(loaded_api: SimpleNamespace) -> None:
+    first = post_ok(loaded_api, "/recommend/user_1", {"top_n": 2})
+    second = post_ok(loaded_api, "/recommend/user_1", {"top_n": 2})
+    assert first["cached"] is False
+    assert second == {**first, "cached": True}
+    assert loaded_api.recommender.calls == 1

@@ -88,7 +88,7 @@ class ChurnFactor(BaseModel):
 
 
 class ChurnRequest(BaseModel):
-    """Request for churn prediction (optional feature override)."""
+    """Features of the booking to score. All 14 are needed."""
     features: Optional[Dict[str, float]] = None
 
 
@@ -98,7 +98,6 @@ class ChurnResponse(BaseModel):
     churn_probability: float = Field(..., ge=0, le=1)
     risk_level: RiskLevel
     top_factors: List[ChurnFactor]
-    cached: bool = False
 
 
 # ============================================
@@ -143,8 +142,8 @@ class ErrorResponse(BaseModel):
 
 class DriftStatusResponse(BaseModel):
     """Latest drift check status."""
-    drift_detected: bool = False
-    drift_score: float = 0.0
+    drift_detected: bool
+    drift_score: float
     per_feature: Optional[Dict] = None
     last_checked: Optional[str] = None
 

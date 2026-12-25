@@ -1,14 +1,16 @@
 # ML Engine
 
-AI-powered recommendation, sentiment analysis, and churn prediction for SearchFlow.
+Recommendation, sentiment analysis, and churn prediction for SearchFlow.
 
 ## Features
 
-| Model | Algorithm | Metric |
-|-------|-----------|--------|
-| **Recommendations** | Collaborative + Content-based Hybrid | 89% Precision@10 |
-| **Sentiment** | Fine-tuned DistilBERT | 92% Accuracy |
-| **Churn Prediction** | XGBoost + SHAP | 87% AUC-ROC |
+| Model | Algorithm |
+|-------|-----------|
+| **Recommendations** | Collaborative + content-based hybrid |
+| **Sentiment** | TF-IDF, or DistilBERT with `--use-bert` |
+| **Churn Prediction** | XGBoost + SHAP. Predicts hotel booking cancellations |
+
+What each one is trained on, its scores and how to reproduce them: [docs/ML_MODELS.md](../docs/ML_MODELS.md).
 
 ## Quick Start
 
@@ -21,7 +23,7 @@ python -m src.training.train_recommender --duckdb-path ../data/searchflow.duckdb
 python -m src.training.train_sentiment
 python -m src.training.train_churn
 
-# Start API server
+# Start API server. Without a trained model, its endpoint answers 503
 uvicorn api.main:app --port 8000
 
 # Test endpoints
@@ -36,7 +38,7 @@ curl -X POST http://localhost:8000/recommend/user_123
 | `/health` | GET | Health check |
 | `/recommend/{user_id}` | POST | Get personalized recommendations |
 | `/sentiment` | POST | Classify review sentiment |
-| `/churn/{user_id}` | POST | Predict churn probability |
+| `/churn/{user_id}` | POST | Predict the chance of a cancellation from a booking's 14 features |
 | `/model-metrics` | GET | Model performance data |
 | `/metrics/prometheus` | GET | Prometheus metrics |
 | `/monitor/drift` | GET | Drift detection status |
@@ -48,7 +50,7 @@ curl -X POST http://localhost:8000/recommend/user_123
 ```
 Event Data (DuckDB) → Feature Engineering → Model Training
                                                 ↓
-User Request → FastAPI → Model Inference → Redis Cache → Response
+User Request → FastAPI → Model Inference → Response (recommendations are cached in Redis)
 ```
 
 ## Configuration
@@ -80,7 +82,7 @@ ml_engine/
 │   │   ├── drift.py     # Evidently drift detection
 │   │   └── scenarios.py # Drift simulation scenarios
 │   └── settings.py
-├── tests/               # 140 tests
+├── tests/
 └── requirements.txt
 ```
 

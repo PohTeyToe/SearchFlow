@@ -1,5 +1,7 @@
 # Incident Postmortem Examples
 
+> Invented examples that show the format. SearchFlow has never run in production: neither incident happened, the numbers are made up, and most of the measures under "Prevention" are not in the code.
+
 ## Postmortem 1: Null User IDs in Search Events Pipeline
 
 **Date:** 2026-03-12

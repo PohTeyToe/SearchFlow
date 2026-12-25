@@ -4,17 +4,19 @@ import httpx
 from langchain_core.tools import tool
 
 from src.config import ML_ENGINE_HEADERS, ML_ENGINE_URL
+from src.tools.ml_tools import failure_reason
 
 
 @tool
-def get_shap_explanation(user_id: str) -> str:
-    """Get a natural-language SHAP explanation for a user's churn prediction.
+def get_shap_explanation(user_id: str, features: dict[str, float] | None = None) -> str:
+    """Get a natural-language SHAP explanation for the churn prediction of a user's booking.
 
+    Needs the same booking features as query_churn_model. Never guess them.
     Returns the top factors driving the churn score with percentage contributions.
     """
     try:
         with httpx.Client(timeout=30, headers=ML_ENGINE_HEADERS) as client:
-            resp = client.post(f"{ML_ENGINE_URL}/churn/{user_id}")
+            resp = client.post(f"{ML_ENGINE_URL}/churn/{user_id}", json={"features": features})
             resp.raise_for_status()
             data = resp.json()
 
@@ -41,4 +43,4 @@ def get_shap_explanation(user_id: str) -> str:
 
         return "\n".join(lines)
     except Exception as exc:
-        return f"Error getting SHAP explanation for user {user_id}: {exc}"
+        return f"Error getting SHAP explanation for user {user_id}: {failure_reason(exc)}"

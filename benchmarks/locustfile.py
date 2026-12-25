@@ -3,6 +3,7 @@ Locust load test for the SearchFlow ML API.
 
 Tests the /recommend, /sentiment, and /churn endpoints
 under configurable concurrent user load.
+The API needs trained models: without them it answers 503.
 
 Usage:
     # With UI
@@ -31,6 +32,22 @@ SAMPLE_REVIEWS = [
     "Mixed feelings about Barcelona. Some things were good.",
     "Loved every moment in Tokyo. The food was incredible!",
 ]
+
+SAMPLE_BOOKING = {
+    "total_stay_nights": 5,
+    "adr": 95.0,
+    "is_repeated_guest": 0,
+    "previous_cancellations": 1,
+    "previous_bookings_not_canceled": 0,
+    "booking_changes": 0,
+    "total_of_special_requests": 1,
+    "days_in_waiting_list": 0,
+    "guests_total": 2,
+    "deposit_type_encoded": 0,
+    "market_segment_encoded": 6,
+    "customer_type_encoded": 2,
+    "weekend_stay_ratio": 0.4,
+}
 
 
 class MLApiUser(HttpUser):
@@ -74,11 +91,11 @@ class MLApiUser(HttpUser):
     @tag("churn")
     @task(2)
     def predict_churn(self) -> None:
-        """Predict churn probability for a random user."""
+        """Predict the cancellation risk of a random booking."""
         user_id = random.choice(SAMPLE_USER_IDS)
         self.client.post(
             f"/churn/{user_id}",
-            json={},
+            json={"features": {**SAMPLE_BOOKING, "lead_time": random.randint(0, 400)}},
             name="/churn/[user_id]",
         )
 

@@ -1,6 +1,6 @@
 import type { DAG, DAGRun, DataQualityMetric, RecordCount, PipelineMetrics, SearchFunnelData, SearchQuery, UserSegment, User, UserProfile, UserRecommendation, ShapFactor, UserSegment2 } from '../types';
 import { churnRiskLevel, sleep } from '../utils';
-import { summarizeFunnel } from '../utils/funnel';
+import { AVERAGE_BOOKING_VALUE, summarizeFunnel, TARGET_BOOKING_PERCENT } from '../utils/funnel';
 import { runsLocally } from './runsLocally';
 import dbtTests from './dbtTests.json';
 import { dagRuns, dags, pipelineMetrics } from './samplePipelines';
@@ -210,7 +210,7 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
             ? `between click and booking: ${(lostBeforeBooking * 100).toFixed(0)}% of clicks don't end in a booking`
             : `between search and click: ${(lostBeforeClick * 100).toFixed(0)}% of searches don't lead to a click`;
         return {
-            answer: `Over the last 7 days:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Revenue at risk:** $${revenueAtRisk.toLocaleString()} against the booking target\n\nThe biggest drop-off is ${biggest}.`,
+            answer: `Over the last 7 days:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Revenue at risk:** $${revenueAtRisk.toLocaleString()} against an assumed ${TARGET_BOOKING_PERCENT}% booking target, at an assumed $${AVERAGE_BOOKING_VALUE} each\n\nThe biggest drop-off is ${biggest}.`,
             toolsUsed: ['sql_query', 'funnel_analysis'],
         };
     }

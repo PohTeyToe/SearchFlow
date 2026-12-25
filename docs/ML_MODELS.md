@@ -2,7 +2,13 @@
 
 ## Overview
 
-SearchFlow includes three production-ready ML models served through a FastAPI endpoint at `http://localhost:8000`. Each model is trained on warehouse data and served with Redis caching.
+SearchFlow includes three models served through a FastAPI endpoint at `http://localhost:8000`. No trained model is in the repository. Until one is trained, its endpoint answers 503 and names the missing model.
+
+| Model | Trained on | Scores |
+|-|-|-|
+| Churn | Hotel Booking Demand, 119,390 real bookings | Below, reproducible |
+| Sentiment | Generated reviews, or your own CSV | None: generated text says nothing about real reviews |
+| Recommendations | The warehouse, which holds generated traffic, or the Booking.com trips dataset | None, for the same reason |
 
 ---
 
@@ -12,33 +18,17 @@ SearchFlow includes three production-ready ML models served through a FastAPI en
 
 Hybrid approach combining collaborative filtering and content-based filtering:
 
-- **Collaborative filtering**: User-item interaction matrix built from search and click events. Uses truncated SVD for matrix factorization.
-- **Content-based filtering**: TF-IDF vectors of search queries and destination metadata with cosine similarity.
-- **Hybrid blending**: Final score is a weighted average (0.6 CF + 0.4 CB) with popularity bias correction for cold-start users.
+- **Collaborative filtering**: truncated SVD on the user-item ratings (a search counts 1, a click 3)
+- **Content-based filtering**: cosine similarity between items. The item features (price level, popularity, beach, city, family, luxury) are random numbers for now, so this half adds no real knowledge about a destination
+- **Hybrid blending**: 0.6 collaborative + 0.4 content-based
 
-### Features
-
-| Feature | Source | Description |
-|-|-|-|
-| User-item interactions | `fct_search_funnel` | Binary matrix of user-destination interactions |
-| Query embeddings | `stg_search_events` | TF-IDF vectors of search queries |
-| Destination popularity | `fct_search_funnel` | Click and conversion counts per destination |
-| Recency weight | `stg_search_events` | Exponential decay on older interactions |
-
-### Evaluation
-
-| Metric | Value |
-|-|-|
-| Precision@10 | 0.89 |
-| NDCG@10 | 0.85 |
-| Coverage | 0.72 |
+A user the model has not seen gets an empty list.
 
 ### Serving
 
 - Endpoint: `POST /recommend/{user_id}`
 - Cache key: `reco:{user_id}:{top_n}`
 - Cache TTL: 3600 seconds (configurable via `CACHE_TTL`)
-- Cold-start fallback: Returns most popular destinations
 
 ---
 
@@ -46,24 +36,20 @@ Hybrid approach combining collaborative filtering and content-based filtering:
 
 ### Algorithm
 
-Two-tier architecture:
+Classifies text into positive, negative, or neutral. Two versions:
 
-1. **Primary (DistilBERT)**: Fine-tuned `distilbert-base-uncased` on travel review data. Classifies text into positive, negative, or neutral.
-2. **Fallback (TF-IDF + Logistic Regression)**: Lightweight alternative for batch processing or when PyTorch is unavailable.
+1. **TF-IDF + Logistic Regression**: the default, and what the weekly training uses
+2. **DistilBERT**: `distilbert-base-uncased`, fine-tuned with `--use-bert`. A GPU is recommended
 
-### Evaluation
+### Data
 
-| Metric | TF-IDF | DistilBERT |
-|-|-|-|
-| Accuracy | 0.88 | 0.92 |
-| F1 (macro) | 0.86 | 0.90 |
-| Inference latency (p50) | 2 ms | 15 ms |
+Training reads the first CSV in `data/raw` that has a `text` column and a `sentiment` or `rating` column. `scripts/download_datasets.sh` does not fetch one, so by default it generates 25,000 reviews from templates. The test reviews come from the same templates, which makes any score on them look far better than it is.
 
 ### Serving
 
 - Single: `POST /sentiment`
 - Batch: `POST /sentiment/batch` (up to 100 texts)
-- No caching (text inputs are too variable for useful cache hits)
+- Not cached
 
 ---
 
@@ -71,7 +57,7 @@ Two-tier architecture:
 
 ### Algorithm
 
-XGBoost gradient-boosted classifier with SHAP explanations. Predicts the probability that a user will not return within 30 days.
+XGBoost classifier (200 trees, max depth 6) with SHAP explanations. "Churn" here means that a hotel booking is cancelled.
 
 ### Features (14 total)
 
@@ -94,13 +80,31 @@ XGBoost gradient-boosted classifier with SHAP explanations. Predicts the probabi
 
 ### Evaluation
 
-| Metric | Value |
+Scores on the fifth of the bookings that was held out of training:
+
+| Metric | Score |
 |-|-|
-| AUC-ROC | 0.87 |
-| Accuracy | 0.82 |
+| AUC-ROC | 0.89 |
+| Accuracy | 0.83 |
 | Precision | 0.85 |
-| Recall | 0.78 |
-| F1 | 0.82 |
+| Recall | 0.65 |
+| F1 | 0.74 |
+
+To get the same numbers, from the project root:
+
+```bash
+pip install numpy pandas scikit-learn xgboost shap joblib
+bash scripts/download_datasets.sh
+python scripts/evaluate_model.py
+```
+
+CI runs the same script on every push and fails below an AUC-ROC of 0.83.
+
+### Serving
+
+- Endpoint: `POST /churn/{user_id}`, with all 14 features in the request
+- Nothing is stored for a user ID, so a request without features is refused with 422
+- Not cached
 
 ### SHAP Explanations
 
@@ -121,24 +125,39 @@ Every prediction includes the top contributing features via SHAP. The `top_facto
 ```
 ml_engine/models/
     recommendation/
-        user_factors.npy
-        item_factors.npy
-        tfidf_vectorizer.pkl
-        metadata.json
+        recommender.joblib
     sentiment/
-        model.pkl
-        vectorizer.pkl
-        label_encoder.pkl
-        metadata.json
+        sentiment_tfidf.joblib     # DistilBERT saves its own files and a config.json
     churn/
-        model.xgb
-        feature_names.json
-        metadata.json
+        churn_model.json
+        scaler.joblib
+        config.json
 ```
 
 Training results are saved to `ml_engine/training_results/` and exposed via the `/model-metrics` endpoint.
 
 ---
+
+## Training
+
+```bash
+cd ml_engine
+pip install -r requirements.txt
+
+# Churn. Needs data/raw/hotel_bookings.csv from scripts/download_datasets.sh
+python -m src.training.train_churn
+
+# Sentiment: TF-IDF, or DistilBERT with --use-bert
+python -m src.training.train_sentiment
+
+# Recommendations. Fails if the warehouse is locked, unreadable or empty
+python -m src.training.train_recommender --duckdb-path ../data/searchflow.duckdb
+
+# The same on made-up users, recorded as "synthetic" in MLflow and /model-metrics
+python -m src.training.train_recommender --synthetic
+```
+
+Restart the API afterwards: it only loads models when it starts.
 
 ## Retraining
 
@@ -158,12 +177,12 @@ Evidently AI detects feature distribution drift between reference and current da
 4. Logs drift metrics to MLflow
 5. Triggers retraining if drift_score > 0.3 and the training DAG is on. The bookings file is static, so once that is true it retrains every day until the file changes. While the training DAG is paused, nothing is requested or queued
 
-The `/monitor/drift` API endpoint exposes the latest drift check results. Four simulation scenarios test the detection framework: pandemic, seasonal, geographic, and price inflation shifts.
+The `/monitor/drift` API endpoint exposes the latest drift check results, or 404 before the first check. Four simulation scenarios test the detection framework: pandemic, seasonal, geographic, and price inflation shifts.
 
 ## 5. MLflow Integration
 
 All training runs are tracked in MLflow at http://localhost:5000:
 
-- Experiment: `churn-prediction`, `sentiment-analysis`, `recommendation-engine`
-- Logged: hyperparameters, evaluation metrics, SHAP plots, model artifacts
+- Experiment: `churn-prediction`, `sentiment-analysis`, `recommendations`
+- Logged: hyperparameters, evaluation metrics and model artifacts, plus a SHAP plot for churn
 - The CI model-eval gate requires AUC-ROC >= 0.83

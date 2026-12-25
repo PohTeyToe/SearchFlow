@@ -4,17 +4,17 @@
 
 SearchFlow has a multi-layer testing strategy covering data quality, Python unit tests, API integration tests, and load benchmarks.
 
-| Layer | Tool | Count | Location |
-|-|-|-|-|
-| ML engine | pytest | 140 | `ml_engine/tests/` |
-| Event generator | pytest | 60 | `event_generator/tests/` |
-| Search assistant | pytest | 37 | `search_assistant/tests/` |
-| Kafka consumer | pytest | 7 | `kafka_consumer/tests/` |
-| Airflow SLA | pytest | 5 | `airflow/tests/` |
-| Documentation | pytest | 6 | `tests/` |
-| Dashboard | vitest | 64 | `dashboard/src/__tests__/` |
-| dbt tests | dbt test | 117 | `dbt_transform/` |
-| Load testing | Locust | -- | `benchmarks/locustfile.py` |
+| Layer | Tool | Location |
+|-|-|-|
+| ML engine | pytest | `ml_engine/tests/` |
+| Event generator | pytest | `event_generator/tests/` |
+| Search assistant | pytest | `search_assistant/tests/` |
+| Kafka consumer | pytest | `kafka_consumer/tests/` |
+| Airflow SLA | pytest | `airflow/tests/` |
+| Documentation | pytest | `tests/` |
+| Dashboard | vitest | `dashboard/src/__tests__/` |
+| dbt tests | dbt test | `dbt_transform/` |
+| Load testing | Locust | `benchmarks/locustfile.py` |
 
 ---
 

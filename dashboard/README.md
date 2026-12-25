@@ -19,30 +19,13 @@ The dashboard will be available at http://localhost:5173
 
 ## Tech Stack
 
-| Technology | Purpose |
-|------------|---------|
-| **React 18** | UI framework |
-| **TypeScript 5.6** | Type safety |
-| **Vite** | Build tooling |
-| **Tailwind CSS** | Styling |
-| **Zustand** | State management |
-| **React Query** | Data fetching |
-| **Recharts** | Visualizations |
-| **Lucide React** | Icons |
-| **Framer Motion** | Animations |
+React with TypeScript, built by Vite. Tailwind CSS, Zustand, React Query, Recharts, Framer Motion and Lucide icons. The versions are in `package.json`.
 
 ## Project Structure
 
 ```
 src/
-├── components/
-│   ├── ui/           # 15 primitive components (Button, Card, Modal, etc.)
-│   ├── charts/       # 7 chart components (LineChart, FunnelChart, etc.)
-│   ├── layout/       # 4 layout components (Sidebar, Header, MainLayout)
-│   ├── pipeline/     # 5 pipeline components (DAGCard, PipelineStatus)
-│   ├── metrics/      # 4 metrics components (StatCard, DataQualityPanel)
-│   ├── search/       # 3 search components (SearchInput, ResultsTable)
-│   └── monitoring/   # 3 drift monitoring components + tests
+├── components/       # One folder per area (ui, charts, layout, pipeline, metrics, search, ...)
 ├── pages/            # One file per page
 ├── stores/           # Zustand stores
 ├── hooks/            # React Query hooks for data fetching

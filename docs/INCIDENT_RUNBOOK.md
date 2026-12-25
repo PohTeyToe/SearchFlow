@@ -225,10 +225,9 @@ Escalate if SLA misses cascade to downstream DAGs (transformation blocked by ing
    docker restart searchflow-ml-engine
    ```
 
-6. **Verify recovery.** Watch the error rate drop below 5% in the ML Serving dashboard. Confirm all endpoints return 200:
+6. **Verify recovery.** Watch the error rate drop below 5% in the ML Serving dashboard. Confirm the API answers and the models are loaded:
    ```bash
-   curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health
-   curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/predict/churn -X POST -H "Content-Type: application/json" -d '{"features": {}}'
+   curl -s http://localhost:8000/health
    ```
 
 ### Escalation

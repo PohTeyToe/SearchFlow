@@ -52,9 +52,9 @@ export const DashboardPage: React.FC = () => {
     } else if (funnel.searches === 0) {
         heroDetail = 'No searches recorded in the last 7 days';
     } else if (funnel.bookingShortfall === 0) {
-        heroDetail = `Bookings met the ${TARGET_BOOKING_PERCENT}% target over the last 7 days`;
+        heroDetail = `Bookings met the assumed ${TARGET_BOOKING_PERCENT}% target over the last 7 days`;
     } else {
-        heroDetail = `${funnel.bookingShortfall.toLocaleString()} booking${funnel.bookingShortfall === 1 ? '' : 's'} short of an ${TARGET_BOOKING_PERCENT}% search-to-booking target over the last 7 days, at $${AVERAGE_BOOKING_VALUE} each`;
+        heroDetail = `${funnel.bookingShortfall.toLocaleString()} booking${funnel.bookingShortfall === 1 ? '' : 's'} short of an assumed ${TARGET_BOOKING_PERCENT}% search-to-booking target over the last 7 days, at an assumed $${AVERAGE_BOOKING_VALUE} each`;
     }
 
     const atRiskUsers = (users || [])

@@ -6,13 +6,15 @@
 http://localhost:8000
 ```
 
-The ML Engine serves predictions over a FastAPI application. Responses are JSON. Redis caching reduces latency for repeated requests.
+The ML Engine serves predictions over a FastAPI application. Responses are JSON. The values in the examples below only show the format.
+
+The repository contains no trained models. A prediction endpoint without its model answers `503` and names the model: train it first, see [ML_MODELS.md](ML_MODELS.md).
 
 ---
 
 ## Authentication
 
-Authentication is controlled by the `ML_API_KEY` environment variable. When set, all non-public endpoints require an `X-API-Key` header. When unset (local dev default), authentication is disabled. The search assistant sends the key. The dashboard does not. None of its pages read this API; the unused `DriftMonitor` component would show sample data. The benchmark and the `curl` examples in these docs need the header added.
+Authentication is controlled by the `ML_API_KEY` environment variable. When set, all non-public endpoints require an `X-API-Key` header. When unset (local dev default), authentication is disabled. The search assistant sends the key. The dashboard does not read this API. The benchmark and the `curl` examples in these docs need the header added.
 
 Public paths that bypass authentication: `/health`, `/docs`, `/openapi.json`, `/redoc`, `/metrics/prometheus`.
 
@@ -108,7 +110,7 @@ curl -X POST http://localhost:8000/recommend/user_42 \
 POST /sentiment
 ```
 
-Classifies the sentiment of a single review text. Uses fine-tuned DistilBERT when available, falling back to TF-IDF with logistic regression.
+Classifies the sentiment of a single review text. Uses the model that was trained: TF-IDF with logistic regression, or DistilBERT.
 
 **Request body**:
 
@@ -209,15 +211,15 @@ Classifies sentiment for multiple texts in a single request.
 POST /churn/{user_id}
 ```
 
-Predicts the probability that a user will churn, with SHAP-based explanations of the top risk factors. Uses an XGBoost classifier trained on 14 behavioral features.
+Predicts the probability that a hotel booking is cancelled, with SHAP-based explanations of the top risk factors. Uses an XGBoost classifier trained on 14 booking features.
 
 **Path parameters**:
 
 | Parameter | Type | Description |
 |-|-|-|
-| `user_id` | string | User identifier |
+| `user_id` | string | Name for the booking, returned in the answer |
 
-**Request body** (optional):
+**Request body** (all 14 features are needed):
 
 ```json
 {
@@ -240,7 +242,7 @@ Predicts the probability that a user will churn, with SHAP-based explanations of
 }
 ```
 
-When `features` is omitted, the service derives deterministic features from a hash of the user_id.
+Nothing is stored for a user ID. A request with missing features is refused with `422` and the list of what is missing.
 
 **Response** (`200 OK`):
 
@@ -253,8 +255,7 @@ When `features` is omitted, the service derives deterministic features from a ha
     {"feature": "lead_time", "impact": 0.15, "direction": "increases", "value": 120},
     {"feature": "deposit_type_encoded", "impact": 0.12, "direction": "increases", "value": 1},
     {"feature": "adr", "impact": -0.08, "direction": "decreases", "value": 85.0}
-  ],
-  "cached": false
+  ]
 }
 ```
 
@@ -265,7 +266,11 @@ Risk levels: `low` (< 0.3), `medium` (0.3-0.7), `high` (> 0.7).
 ```bash
 curl -X POST http://localhost:8000/churn/user_42 \
   -H "Content-Type: application/json" \
-  -d '{}'
+  -d '{"features": {"lead_time": 120, "total_stay_nights": 5, "adr": 95.0, "is_repeated_guest": 0,
+       "previous_cancellations": 1, "previous_bookings_not_canceled": 0, "booking_changes": 0,
+       "total_of_special_requests": 1, "days_in_waiting_list": 0, "guests_total": 2,
+       "deposit_type_encoded": 0, "market_segment_encoded": 6, "customer_type_encoded": 2,
+       "weekend_stay_ratio": 0.4}}'
 ```
 
 ---
@@ -276,33 +281,7 @@ curl -X POST http://localhost:8000/churn/user_42 \
 GET /model-metrics
 ```
 
-Returns model performance metrics. (Renamed from `/metrics` to avoid collision with Prometheus endpoint.)
-
-**Response** (`200 OK`):
-
-```json
-{
-  "recommendation": {
-    "algorithm": "hybrid_cf_cb",
-    "precision_at_10": 0.89,
-    "ndcg_at_10": 0.85
-  },
-  "sentiment": {
-    "model": "tfidf_logreg",
-    "accuracy": 0.92,
-    "f1_macro": 0.90
-  },
-  "churn": {
-    "model": "xgboost",
-    "auc_roc": 0.85,
-    "precision": 0.81,
-    "recall": 0.78
-  },
-  "inference": {
-    "cache_ttl_seconds": 3600
-  }
-}
-```
+Returns the results of the last training run of each model, or only its algorithm if it was never trained. (Renamed from `/metrics` to avoid collision with Prometheus endpoint.)
 
 ---
 
@@ -322,7 +301,7 @@ Returns Prometheus text format metrics including `http_requests_total`, `http_re
 GET /monitor/drift
 ```
 
-Returns the latest drift check results from Evidently AI.
+Returns the latest drift check results from Evidently AI, or `404` before the first check.
 
 **Response** (`200 OK`):
 
@@ -374,18 +353,20 @@ All endpoints return standard HTTP error codes:
 
 | Code | Description |
 |-|-|
-| `400` | Invalid request body (validation error) |
-| `404` | User not found |
-| `422` | Unprocessable entity (Pydantic validation) |
+| `404` | No drift check or report yet |
+| `401` | Wrong or missing API key |
+| `422` | Invalid request, or missing churn features |
+| `429` | More than 100 requests per minute |
 | `500` | Internal server error |
+| `503` | The model for this endpoint is not loaded |
 
 Error body format:
 
 ```json
 {
   "error": {
-    "code": 500,
-    "message": "An unexpected error occurred. Use the request_id to trace logs.",
+    "code": 503,
+    "message": "The churn model is not loaded, so there is no answer. Train it first (see ml_engine/README.md), then restart the API.",
     "path": "/churn/user_42",
     "request_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
   }
@@ -398,9 +379,9 @@ The `request_id` is unique per error and can be used to search server logs for d
 
 ## Caching Behavior
 
-Recommendations and churn predictions are cached in Redis:
+Recommendations are cached in Redis:
 
-- **Key format**: `reco:{user_id}:{top_n}` or `churn:{user_id}` (churn results are stored only when the request sends no features)
+- **Key format**: `reco:{user_id}:{top_n}`
 - **TTL**: Configurable via `CACHE_TTL` environment variable (default 3600 seconds)
 - **Cache hit**: Response includes `"cached": true`
 - **Invalidation**: Cache entries expire automatically; no manual invalidation endpoint
@@ -411,7 +392,7 @@ When Redis is unavailable, the API continues to serve predictions without cachin
 
 ## Load Testing
 
-Use the Locust benchmark suite to stress-test the API:
+Use the Locust benchmark suite to stress-test the API. It needs all three models trained, and more than 100 requests per minute from one address are refused with `429`:
 
 ```bash
 # With browser UI

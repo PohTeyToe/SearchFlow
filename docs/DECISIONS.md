@@ -74,12 +74,12 @@ Use dbt mart models (`mart_ml_features`) as the feature store instead of deployi
 
 ### Rationale
 
-- **Feature complexity is low**: SearchFlow's churn model uses 8 features, all derivable
-  from SQL aggregations over the events table. There are no complex time-windowed features
+- **Feature complexity is low**: SearchFlow's churn model uses 14 features, all derivable
+  in SQL from the hotel bookings table. There are no complex time-windowed features
   requiring point-in-time joins.
 - **Batch-only serving**: All predictions run in batch (Airflow training DAG) or on-demand
-  via the FastAPI endpoint. There is no real-time feature lookup during inference -- the
-  ML Engine loads pre-computed features from the mart table.
+  via the FastAPI endpoint. There is no feature lookup during inference -- the caller
+  sends the features.
 - **dbt already runs**: The transformation pipeline is already built in dbt. Adding a
   Feast layer would require duplicating feature definitions in both dbt SQL and Feast
   Python, creating two sources of truth.
@@ -95,8 +95,8 @@ Use dbt mart models (`mart_ml_features`) as the feature store instead of deployi
   with synthetic data, this is not a concern.
 - **No feature versioning**: dbt tracks model versions via git, but there is no automatic
   feature lineage or compatibility checking between model versions.
-- **No online serving**: Features are read from DuckDB at prediction time (~5ms). A proper
-  feature store would serve from Redis (<1ms). The 4ms difference is negligible.
+- **No online serving**: The API cannot look up features for a user ID. A feature store
+  could serve them from Redis.
 
 ### When to Revisit
 
@@ -217,16 +217,14 @@ Use XGBoost as the primary churn prediction model.
   consistently match or outperform neural networks. Multiple benchmarks (Grinsztajn et al.
   2022, "Why do tree-based models still outperform deep learning on tabular data?")
   confirm this across hundreds of datasets.
-- **Training speed**: XGBoost trains on SearchFlow's dataset (~1,600 users, 8 features)
-  in <1 second. A PyTorch MLP with comparable accuracy requires 50+ epochs at ~2 seconds
-  per epoch = ~100 seconds. This matters for weekly retraining and hyperparameter sweeps.
+- **Training speed**: XGBoost trains on SearchFlow's dataset (119,390 bookings,
+  14 features) on a CPU, inside the CI job. This matters for weekly retraining and hyperparameter sweeps.
 - **SHAP explainability**: TreeSHAP computes exact Shapley values for tree models in
   O(TLD) time (T trees, L leaves, D depth). DeepSHAP for neural networks is approximate
   and 10-100x slower. SHAP explanations are a core SearchFlow feature (the dashboard
   shows per-user SHAP waterfall charts).
-- **Deployment simplicity**: XGBoost models serialize to JSON (~5 MB). Loading and
-  inference requires only `xgboost` (no GPU runtime, no CUDA, no torch). The FastAPI
-  container image stays small (~200 MB vs ~2 GB with PyTorch).
+- **Deployment simplicity**: XGBoost models serialize to JSON. Loading and
+  inference needs no GPU runtime.
 - **Interpretability**: Stakeholders can inspect feature importance rankings and
   individual SHAP plots to understand and trust predictions. Neural network predictions
   are opaque without additional explanation tooling.
@@ -240,7 +238,7 @@ Use XGBoost as the primary churn prediction model.
   Each deployment trains from scratch on its own data.
 - **Diminishing returns at scale**: With millions of training examples and hundreds of
   features, deep learning may outperform XGBoost. But SearchFlow's feature space is
-  deliberately small (8 features) for explainability.
+  deliberately small (14 features) for explainability.
 
 ### When to Revisit
 
