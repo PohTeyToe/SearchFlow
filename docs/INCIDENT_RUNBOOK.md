@@ -74,7 +74,7 @@ Escalate if lag does not decrease within 15 minutes of remediation, if Kafka bro
 
 ## Scenario 2: Model Accuracy Drop Below 0.80
 
-**Detection:** The endpoint `/monitor/drift` returns `drift_detected: true`. The ML Serving dashboard in Grafana shows the accuracy metric falling below the 0.80 threshold. The weekly `training_dag` in Airflow may also log drift warnings during its evaluation step.
+**Detection:** The endpoint `/monitor/drift` returns `drift_detected: true`. The ML Serving dashboard in Grafana shows the accuracy metric falling below the 0.80 threshold. The weekly `searchflow_training` DAG in Airflow may also log drift warnings during its evaluation step.
 
 ### Decision Tree
 
@@ -108,7 +108,7 @@ Escalate if lag does not decrease within 15 minutes of remediation, if Kafka bro
 
 5. **Trigger retraining.** If drift is confirmed and data quality is acceptable, manually trigger the training DAG:
    ```bash
-   docker exec searchflow-airflow-scheduler airflow dags trigger training_dag
+   docker exec searchflow-airflow-scheduler airflow dags trigger searchflow_training
    ```
    Monitor the run in the Airflow UI. After completion, verify the new model is registered in MLflow and the accuracy has recovered.
 

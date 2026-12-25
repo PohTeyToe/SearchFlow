@@ -4,6 +4,10 @@ All notable changes to SearchFlow are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Weekly training and daily drift monitoring run in the ml-engine container. Before, both failed at import. To upgrade, run `docker-compose build ml-engine`, and on Linux set `DOCKER_GID` in `.env`. Both need `data/raw/hotel_bookings.csv` from `scripts/download_datasets.sh`. Training replaces the files in `ml_engine/models`, including models trained by hand
+- MLflow starts with its Postgres store and accepts requests from the other containers
+
 ## [0.9.0] - 2025-04-02
 
 ### Added

@@ -142,7 +142,7 @@ Training results are saved to `ml_engine/training_results/` and exposed via the 
 
 ## Retraining
 
-Models should be retrained when new data accumulates (weekly for recommendations and churn, monthly for sentiment) or when performance metrics degrade. Retraining is manual; exec into the ML engine container and run training scripts.
+Models should be retrained when new data accumulates (weekly for recommendations and churn, monthly for sentiment) or when performance metrics degrade. The weekly training DAG retrains all three in the ML engine container and then restarts it, because the API only loads models at startup. It replaces the files in `ml_engine/models`, including models trained by hand. Pause the DAG in Airflow to keep those.
 
 ---
 
@@ -152,9 +152,9 @@ Evidently AI detects feature distribution drift between reference and current da
 
 1. Splits hotel booking data into reference (80%) and current (20%) windows
 2. Runs `DataDriftPreset` report on 14 features
-3. Saves HTML report and JSON results
+3. Saves HTML report and JSON results to `/data/reports/drift`
 4. Logs drift metrics to MLflow
-5. Triggers retraining if drift_score > 0.3
+5. Triggers retraining if drift_score > 0.3. The bookings file is static, so once that is true it retrains every day until the file changes
 
 The `/monitor/drift` API endpoint exposes the latest drift check results. Four simulation scenarios test the detection framework: pandemic, seasonal, geographic, and price inflation shifts.
 

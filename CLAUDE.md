@@ -61,7 +61,7 @@ None.
 - KafkaPublisher follows same Publisher ABC as File/Redis publishers
 - Search assistant SQL tool has hardened input validation (DDL blocklist, schema allowlist, read-only DuckDB)
 - Backdated commits use GIT_AUTHOR_DATE + GIT_COMMITTER_DATE with -0400 timezone (EDT)
-- Training DAG uses PythonOperator importing training functions directly (not docker exec)
+- Training and monitoring DAGs run ML code in the ml-engine container through the Docker socket (airflow/dags/ml_engine_exec.py). Airflow has neither the code nor its packages
 - Drift detection uses Evidently 0.7+ API: Report, DataDriftPreset from evidently.presets, snapshot.dict()
 
 ## Backend upgrade

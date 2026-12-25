@@ -166,6 +166,7 @@ class TestTrainingDag:
         assert "train_recommender" in task_ids
         assert task_ids.index("train_churn") < task_ids.index("train_sentiment")
         assert task_ids.index("train_sentiment") < task_ids.index("train_recommender")
+        assert task_ids[-1] == "serve_new_models"
 
     def test_task_commands_reference_training_scripts(self):
         for task_id, script_module in [
@@ -174,7 +175,7 @@ class TestTrainingDag:
             ("train_recommender", "src.training.train_recommender"),
         ]:
             task = self.dag.get_task(task_id)
-            assert script_module in task.bash_command
+            assert task.op_args[0] == script_module
 
     def test_no_catchup(self):
         assert self.dag.catchup is False

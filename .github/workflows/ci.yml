@@ -49,7 +49,7 @@ jobs:
 
       - name: Install ML engine dependencies
         run: |
-          pip install pytest numpy pandas scikit-learn xgboost shap joblib
+          pip install pytest numpy 'pandas<3' scikit-learn xgboost shap joblib
           pip install fastapi httpx uvicorn pydantic redis slowapi
           pip install 'mlflow>=3.10.0' prometheus-fastapi-instrumentator
           pip install structlog pyyaml

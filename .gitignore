@@ -48,6 +48,7 @@ credentials.json
 # -----------------
 data/raw/*.jsonl
 data/processed/
+ml_engine/training_results/*.json
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 

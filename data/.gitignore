@@ -11,3 +11,7 @@ processed/
 # Ignore DuckDB files
 *.duckdb
 *.duckdb.wal
+
+# Ignore drift reports and MLflow artifacts
+reports/
+mlflow-artifacts/

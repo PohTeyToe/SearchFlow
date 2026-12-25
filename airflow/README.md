@@ -76,11 +76,12 @@ start → sync_user_segments → sync_recommendations → end
 **File**: `dags/training_dag.py`
 
 ```
-train_churn → train_sentiment → train_recommender
+train_churn → train_sentiment → train_recommender → serve_new_models
 ```
 
 - Runs models via `docker exec` into ml-engine container
 - MLflow tracking for all training runs
+- Restarts ml-engine at the end, because the API only loads models at startup
 - SLA: 30 minutes per task
 
 ### 5. Monitoring DAG
@@ -91,7 +92,8 @@ train_churn → train_sentiment → train_recommender
 check_drift → evaluate_drift → [trigger_retrain | skip_retrain]
 ```
 
-- Evidently AI drift detection on hotel booking features
+- Evidently AI drift detection on hotel booking features, also run in the ml-engine container
+- Results go to `/data/reports/drift`, where `/monitor/drift` reads them
 - Conditional retraining when drift_score > 0.3
 - SLA: 20 minutes
 
@@ -102,6 +104,7 @@ check_drift → evaluate_drift → [trigger_retrain | skip_retrain]
 | `DUCKDB_PATH` | `/data/searchflow.duckdb` | Warehouse path |
 | `AIRFLOW__CORE__EXECUTOR` | `LocalExecutor` | Executor type |
 | `AIRFLOW_UID` | `50000` | Airflow user ID |
+| `DOCKER_GID` | `0` | Group of the Docker socket, which training and monitoring need. On Linux: `stat -c %g /var/run/docker.sock` |
 | `AIRFLOW__METRICS__STATSD_ON` | `true` | Enable StatsD metrics |
 | `AIRFLOW__METRICS__STATSD_HOST` | `statsd-exporter` | StatsD target |
 | `MLFLOW_TRACKING_URI` | `http://mlflow:5000` | MLflow server |

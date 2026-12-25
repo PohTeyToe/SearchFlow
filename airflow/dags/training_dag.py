@@ -2,15 +2,16 @@
 SearchFlow Model Training DAG
 
 Orchestrates weekly retraining of all ML models (churn, sentiment,
-recommendation) with MLflow experiment tracking.
+recommendation) with MLflow experiment tracking. Training runs in the
+ml-engine container, which then restarts to serve the new models.
 
 Schedule: Weekly on Sundays at midnight (0 0 * * 0)
 """
 
-import sys
 from datetime import datetime, timedelta
 
 from airflow.operators.python import PythonOperator
+from ml_engine_exec import restart_ml_engine, run_in_ml_engine
 
 from airflow import DAG
 
@@ -23,33 +24,6 @@ default_args = {
     "retry_delay": timedelta(minutes=5),
     "sla": timedelta(minutes=30),
 }
-
-
-def _train_churn():
-    """Train churn prediction model with MLflow tracking."""
-    import os
-    os.environ.setdefault("MLFLOW_TRACKING_URI", "http://mlflow:5000")
-    sys.path.insert(0, "/opt/airflow/ml_engine")
-    from src.training.train_churn import train_churn
-    train_churn()
-
-
-def _train_sentiment():
-    """Train sentiment analysis model with MLflow tracking."""
-    import os
-    os.environ.setdefault("MLFLOW_TRACKING_URI", "http://mlflow:5000")
-    sys.path.insert(0, "/opt/airflow/ml_engine")
-    from src.training.train_sentiment import train_sentiment
-    train_sentiment()
-
-
-def _train_recommender():
-    """Train recommendation model with MLflow tracking."""
-    import os
-    os.environ.setdefault("MLFLOW_TRACKING_URI", "http://mlflow:5000")
-    sys.path.insert(0, "/opt/airflow/ml_engine")
-    from src.training.train_recommender import train_recommender
-    train_recommender()
 
 
 with DAG(
@@ -65,17 +39,40 @@ with DAG(
 
     train_churn = PythonOperator(
         task_id="train_churn",
-        python_callable=_train_churn,
+        python_callable=run_in_ml_engine,
+        op_args=[
+            "src.training.train_churn",
+            "--data-dir", "/data/raw",
+            "--model-path", "/app/models/churn",
+        ],
     )
 
     train_sentiment = PythonOperator(
         task_id="train_sentiment",
-        python_callable=_train_sentiment,
+        python_callable=run_in_ml_engine,
+        op_args=[
+            "src.training.train_sentiment",
+            "--data-dir", "/data/raw",
+            "--model-path", "/app/models/sentiment",
+        ],
     )
 
+    # Reads the warehouse, or made-up users if it cannot. Do not pass
+    # --data-dir /data/raw here: with the Booking.com download present, the
+    # model's dense user x city table needs tens of GB of memory.
     train_recommender = PythonOperator(
         task_id="train_recommender",
-        python_callable=_train_recommender,
+        python_callable=run_in_ml_engine,
+        op_args=[
+            "src.training.train_recommender",
+            "--duckdb-path", "/data/searchflow.duckdb",
+            "--model-path", "/app/models/recommendation",
+        ],
     )
 
-    train_churn >> train_sentiment >> train_recommender
+    serve_new_models = PythonOperator(
+        task_id="serve_new_models",
+        python_callable=restart_ml_engine,
+    )
+
+    train_churn >> train_sentiment >> train_recommender >> serve_new_models

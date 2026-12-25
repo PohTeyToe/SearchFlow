@@ -25,7 +25,7 @@ x-airflow-common: &airflow-common
     - ./dbt_transform:/dbt
     - ./data:/data
     - ./event_generator:/event_generator
-    # Docker socket for training DAG's container access — production would use KubernetesExecutor
+    # Docker socket: training and drift tasks run in ml-engine — production would use KubernetesExecutor
     - /var/run/docker.sock:/var/run/docker.sock
   depends_on:
     postgres:
@@ -113,6 +113,9 @@ services:
     <<: *airflow-common
     container_name: searchflow-airflow-scheduler
     command: bash -c "pip install duckdb redis 'dbt-duckdb>=1.8.0' && airflow scheduler"
+    # The Docker socket's group. 0 fits Docker Desktop; on Linux set DOCKER_GID in .env
+    group_add:
+      - "${DOCKER_GID:-0}"
     depends_on:
       airflow-init:
         condition: service_completed_successfully
@@ -187,9 +190,11 @@ services:
       MODEL_PATH: /app/models
       CACHE_TTL: 3600
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      DRIFT_REPORT_DIR: /data/reports/drift
     volumes:
       - ./data:/data
       - ./ml_engine/models:/app/models
+      - ./ml_engine/training_results:/app/training_results
     ports:
       - "8000:8000"
     depends_on:
@@ -288,12 +293,16 @@ services:
     environment:
       MLFLOW_BACKEND_STORE_URI: postgresql://airflow:airflow@postgres:5432/mlflow
       MLFLOW_ARTIFACTS_DESTINATION: /data/mlflow-artifacts
+      # MLflow refuses unknown host names. "mlflow" is the one the other containers use
+      MLFLOW_SERVER_ALLOWED_HOSTS: "mlflow:*,localhost:*,127.0.0.1:*,10.*,172.*,192.168.*"
+    # The image has no Postgres driver
     command: >
+      bash -c "pip install psycopg2-binary &&
       mlflow server
       --backend-store-uri postgresql://airflow:airflow@postgres:5432/mlflow
       --artifacts-destination /data/mlflow-artifacts
       --host 0.0.0.0
-      --port 5000
+      --port 5000"
     ports:
       - "5000:5000"
     volumes:

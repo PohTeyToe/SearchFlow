@@ -101,6 +101,7 @@ Key variables:
 | `USER_POOL_SIZE` | 10000 | Number of simulated users |
 | `CACHE_TTL` | 3600 | Redis cache TTL for ML results (seconds) |
 | `DUCKDB_PATH` | /data/searchflow.duckdb | Warehouse file location |
+| `DOCKER_GID` | 0 | Group of the Docker socket, needed by the training and drift DAGs. On Linux: `stat -c %g /var/run/docker.sock` |
 
 ---
 
@@ -114,6 +115,7 @@ Key variables:
 | `./event_generator/src` | `/app/src` | Event generator (live reload) |
 | `./reverse_etl/src` | `/app/src` | Reverse-ETL (live reload) |
 | `./ml_engine/models` | `/app/models` | ML engine (trained model artifacts) |
+| `./ml_engine/training_results` | `/app/training_results` | ML engine (metrics from the last training) |
 | `./spark` | `/app` | Spark (job scripts) |
 
 ---

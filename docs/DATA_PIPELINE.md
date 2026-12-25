@@ -113,7 +113,7 @@ Orchestrates retraining of all 3 ML models via `docker exec` into the ml-engine 
 
 **Task flow**:
 ```
-train_churn → train_sentiment → train_recommender
+train_churn → train_sentiment → train_recommender → serve_new_models
 ```
 
 **SLA**: 30 minutes per task.
