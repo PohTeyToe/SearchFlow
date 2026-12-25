@@ -63,7 +63,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                     <p
                         className={cn(
                             'mt-1.5 text-xs',
-                            error ? 'text-red-700 dark:text-red-500' : 'text-[var(--color-text-secondary)]'
+                            error ? 'text-red-500' : 'text-[var(--color-text-secondary)]'
                         )}
                     >
                         {error || helperText}

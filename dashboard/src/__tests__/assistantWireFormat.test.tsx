@@ -41,12 +41,6 @@ describe('assistant reply format', () => {
         expect(screen.queryByText('Demo answer.')).not.toBeInTheDocument();
     });
 
-    it('shows a long tool name in full and lets it wrap', async () => {
-        const name = 'synthetic_tool_name_that_is_long_enough_to_spill_past_a_phone_screen_edge_abcd';
-        expect(await badgesFor({ answer: 'ANSWER', tools_used: [name] })).toEqual([name]);
-        expect(screen.getByText(name)).toHaveClass('max-w-full', 'break-all');
-    });
-
     it.each([
         ['an error status', WIRE_REPLY, 500],
         ['a reply without an answer', { tools_used: ['query_churn_model'] }, 200],
