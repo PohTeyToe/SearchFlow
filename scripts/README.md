@@ -59,11 +59,17 @@ python scripts/seed_data.py --count 1000
 
 ### load_to_duckdb.py
 
-Load JSONL files to DuckDB (used by ingestion DAG):
+Load JSONL event files into DuckDB by hand. No DAG uses this script. Run it from the repository root, because its paths are relative to the current folder:
 
 ```bash
-python scripts/load_to_duckdb.py --source /data/raw --target /data/searchflow.duckdb
+python scripts/load_to_duckdb.py
 ```
+
+It has no options and ignores any that you pass, including `--source` and `--target`. It reads `search_events.jsonl`, `click_events.jsonl` and `conversion_events.jsonl` from `data/raw/`, and writes each one to the table of the same name in the `raw` schema of `data/searchflow.duckdb`.
+
+Each valid file replaces its whole table, so every row already in it is lost. A file with no events can leave its table empty without an error. A missing file only prints a warning. Any existing table for it stays as it was, and the command can still exit with status 0.
+
+If a file cannot be loaded or its sample check fails, the command still tries the other files and then exits with status 1. This can leave a partial result, because replaced tables are not rolled back. A table reported as failed can hold old or new rows. Check the output to see which tables were loaded, fix the reported problem and run the command again.
 
 ### verify_data.py
 
