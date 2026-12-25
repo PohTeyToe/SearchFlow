@@ -72,9 +72,7 @@ class SearchFlowConsumer:
                 # Deserialize message
                 try:
                     event = json.loads((msg.value() or b"").decode("utf-8"))
-                    # Serialized here because nesting can be shallow enough to parse but too deep to write back
-                    payload = json.dumps(event)
-                except (ValueError, RecursionError) as e:
+                except ValueError as e:
                     logger.error(
                         "Skipping undecodable message at %s[%s]@%s: %s",
                         msg.topic(), msg.partition(), msg.offset(), e,
@@ -84,7 +82,6 @@ class SearchFlowConsumer:
 
                 self._batch.append({
                     "event": event,
-                    "payload": payload,
                     "topic": msg.topic(),
                     "partition": msg.partition(),
                     "offset": msg.offset(),
@@ -106,8 +103,7 @@ class SearchFlowConsumer:
                     logger.info("Consumer shut down cleanly")
 
     def _batch_full(self):
-        # An empty batch is never full, even with BATCH_SIZE=0
-        return len(self._batch) >= max(1, config.BATCH_SIZE)
+        return len(self._batch) >= config.BATCH_SIZE
 
     def _flush_due(self):
         """True when the batch is full or old enough, unless a write failed within the last RETRY_DELAY_SECONDS."""
@@ -183,15 +179,10 @@ class SearchFlowConsumer:
                     batch_id = f"kafka-{item['partition']}-{item['offset']}"
                     # A shared "" key would make INSERT OR IGNORE drop every later event without an ID
                     event_id = event.get("event_id") or batch_id
-                    if type(event_id) is int:
-                        event_id = str(event_id)
-                    elif not isinstance(event_id, str):
-                        # DuckDB rejects some lists and objects, and every NaN or true would share one key
-                        event_id = batch_id
                     conn.execute(
                         f"INSERT OR IGNORE INTO {table} (event_id, payload, source_file, batch_id) "
                         "VALUES (?, ?, 'kafka', ?)",
-                        [event_id, item["payload"], batch_id],
+                        [event_id, json.dumps(event), batch_id],
                     )
         finally:
             conn.close()
