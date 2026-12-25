@@ -7,7 +7,6 @@ or a view cannot be read. An empty one is not an error.
 import sys
 
 import duckdb
-
 from verify_data import RAW_TABLES, open_database, print_counts
 
 # main_ml.mart_ml_features is left out: it needs the hotel dataset, which the event pipeline does not load
