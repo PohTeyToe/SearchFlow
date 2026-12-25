@@ -108,11 +108,10 @@ Before these lines it prints the counts of the raw tables and of the staging and
 
 ### init_databases.sql
 
-SQL script to initialize database schemas:
+Creates the `searchflow` database that the reverse-ETL writes to, and the `metabase` one. Docker Compose runs it when Postgres starts with an empty volume. With a volume from before that, run it once:
 
 ```bash
-# Run via psql
-psql -U airflow -d searchflow -f scripts/init_databases.sql
+docker-compose exec -T postgres psql -U airflow < scripts/init_databases.sql
 ```
 
 ## Make Shortcuts

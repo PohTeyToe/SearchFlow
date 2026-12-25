@@ -1,6 +1,7 @@
 -- SearchFlow Database Initialization
--- Run this script to set up all required databases
--- Execute with: docker exec searchflow-postgres psql -U airflow -f /scripts/init_databases.sql
+-- Runs via /docker-entrypoint-initdb.d/ on first Postgres boot
+-- If your Postgres volume is older than that, run it once by hand:
+--   docker-compose exec -T postgres psql -U airflow < scripts/init_databases.sql
 
 -- Create Metabase database (for Metabase metadata)
 SELECT 'Creating metabase database...' AS status;

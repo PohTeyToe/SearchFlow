@@ -51,6 +51,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./warehouse/init.sql:/docker-entrypoint-initdb.d/01-init.sql
       - ./scripts/init-mlflow-db.sql:/docker-entrypoint-initdb.d/02-mlflow.sql
+      - ./scripts/init_databases.sql:/docker-entrypoint-initdb.d/03-databases.sql
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
