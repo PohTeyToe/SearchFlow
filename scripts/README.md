@@ -67,9 +67,7 @@ python scripts/load_to_duckdb.py
 
 It has no options and ignores any that you pass, including `--source` and `--target`. It reads `search_events.jsonl`, `click_events.jsonl` and `conversion_events.jsonl` from `data/raw/`, and writes each one to the table of the same name in the `raw` schema of `data/searchflow.duckdb`.
 
-Each valid file replaces its whole table, so every row already in it is lost. A file with no events can leave its table empty without an error. A missing file only prints a warning. Any existing table for it stays as it was, and the command can still exit with status 0.
-
-If a file cannot be loaded or its sample check fails, the command still tries the other files and then exits with status 1. This can leave a partial result, because replaced tables are not rolled back. A table reported as failed can hold old or new rows. Check the output to see which tables were loaded, fix the reported problem and run the command again.
+Each file that loads replaces its whole table, so rows already in it are lost. The new table has no primary key, so the ingestion DAG and the Kafka consumer can no longer add events to it. Do not run this on a database that the Docker stack uses. If a file is missing or cannot be loaded, the script prints a message, continues with the others and still exits with status 0, so check the output.
 
 ### verify_data.py
 
