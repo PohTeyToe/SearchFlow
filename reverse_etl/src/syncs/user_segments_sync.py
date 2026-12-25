@@ -138,10 +138,10 @@ class UserSegmentsSync:
         ]
 
         execute_values(cursor, upsert_sql, rows_with_timestamp)
-        upserted = cursor.rowcount
 
         conn.commit()
         cursor.close()
         conn.close()
 
-        return upserted, len(segments) - upserted
+        # The upsert writes every row. cursor.rowcount would cover only the last page of 100.
+        return len(segments), 0

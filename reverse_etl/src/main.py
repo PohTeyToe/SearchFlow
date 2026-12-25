@@ -24,6 +24,13 @@ SYNC_TYPES = {
     'recommendations': RecommendationsSync,
 }
 
+# The result field that counts each sync's work, and what it counts
+SYNC_COUNTS = {
+    'user_segments': ('rows_upserted', 'rows synced'),
+    'email_triggers': ('emails_queued', 'emails queued'),
+    'recommendations': ('users_updated', 'users updated'),
+}
+
 
 @click.command()
 @click.option(
@@ -92,7 +99,8 @@ def main(sync: str, dry_run: bool):
                 results.append(result)
 
                 if result.get('status') == 'success':
-                    logger.info(f"✅ {sync_name}: {result.get('rows_upserted', 0)} rows synced")
+                    field, unit = SYNC_COUNTS[sync_name]
+                    logger.info(f"✅ {sync_name}: {result[field]} {unit}")
                 else:
                     logger.error(f"❌ {sync_name}: {result.get('error', 'Unknown error')}")
             else:
