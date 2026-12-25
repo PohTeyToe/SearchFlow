@@ -2,6 +2,7 @@ import type { DAG, DAGRun, DataQualityMetric, RecordCount, PipelineMetrics, Sear
 import type { UserSegment2 } from '../types';
 import { churnRiskLevel, sleep } from '../utils';
 import { summarizeFunnel } from '../utils/funnel';
+import { runsLocally } from './runsLocally';
 
 // Simulated delay for API calls
 const API_DELAY = 300;
@@ -685,7 +686,11 @@ export const mockApi = {
     },
 
     async askAssistant(question: string): Promise<{ answer: string; toolsUsed: string[]; isDemo?: boolean }> {
-        // Try real API first, fall back to mock
+        // Try the real assistant first when it can be there, fall back to mock
+        if (!runsLocally) {
+            await sleep(800);
+            return { ...getMockChatResponse(question), isDemo: true };
+        }
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 2000);
         try {

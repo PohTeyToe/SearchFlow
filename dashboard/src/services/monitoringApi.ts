@@ -1,3 +1,5 @@
+import { runsLocally } from './runsLocally';
+
 export interface DriftStatus {
   drift_detected: boolean;
   drift_score: number;
@@ -13,7 +15,7 @@ export interface PerformanceRecord {
   f1: number | null;
 }
 
-const ML_ENGINE_URL = import.meta.env.VITE_ML_ENGINE_URL || 'http://localhost:8000';
+const ML_ENGINE_URL = import.meta.env.VITE_ML_ENGINE_URL || (runsLocally ? 'http://localhost:8000' : '');
 
 const MOCK_DRIFT_STATUS: DriftStatus = {
   drift_detected: false,
@@ -39,6 +41,7 @@ const MOCK_PERFORMANCE: PerformanceRecord[] = [
 ];
 
 export async function fetchDriftStatus(): Promise<DriftStatus> {
+  if (!ML_ENGINE_URL) return MOCK_DRIFT_STATUS;
   try {
     const res = await fetch(`${ML_ENGINE_URL}/monitor/drift`);
     if (res.ok) return await res.json();
@@ -49,6 +52,7 @@ export async function fetchDriftStatus(): Promise<DriftStatus> {
 }
 
 export async function fetchPerformanceHistory(): Promise<PerformanceRecord[]> {
+  if (!ML_ENGINE_URL) return MOCK_PERFORMANCE;
   try {
     const res = await fetch(`${ML_ENGINE_URL}/monitor/performance`);
     if (res.ok) {

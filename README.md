@@ -20,7 +20,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
   <img src="https://img.shields.io/badge/Kafka-4.0-231F20?logo=apachekafka&logoColor=white" alt="Kafka" />
   <img src="https://img.shields.io/badge/Docker-20%20services-2496ED?logo=docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/Tests-180%2B%20passing-brightgreen" alt="Tests" />
+  <img src="https://img.shields.io/badge/Tests-500%2B%20passing-brightgreen" alt="Tests" />
   <img src="https://img.shields.io/badge/License-MIT-yellow" alt="License" />
 </p>
 
@@ -125,7 +125,7 @@ The frontend is a standalone React app deployed on Vercel. It works entirely wit
 | Dynamic data | Funnel metrics drift, pipeline statuses cycle, counts grow |
 | Code splitting | 27 lazy-loaded chunks via React.lazy + Vite |
 | Mobile responsive | Auto-collapsing sidebar, stacked layouts |
-| 56 tests | Vitest + React Testing Library |
+| 160 tests | Vitest + React Testing Library |
 
 ## Quick Start
 
@@ -135,7 +135,7 @@ cd SearchFlow
 
 # Full stack (20 Docker services)
 cp .env.example .env
-docker-compose up -d
+docker compose up -d
 
 # Dashboard only (no backend needed)
 cd dashboard && npm install && npm run dev
@@ -201,9 +201,9 @@ cd dashboard && npm test
 
 | Suite | Count |
 |-|-|
-| Python tests (pytest) | 180+ |
+| Python tests (pytest) | 400+ |
 | dbt tests | 71 |
-| Frontend tests (Vitest) | 56 |
+| Frontend tests (Vitest) | 160 |
 | Docker services | 20 |
 
 ## Architecture Decisions
