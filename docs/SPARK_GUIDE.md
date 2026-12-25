@@ -4,6 +4,8 @@
 
 SearchFlow includes two PySpark batch analytics jobs running on a Spark 3.5 cluster. These jobs process event data at scale, producing session-level metrics and user segmentation.
 
+Run them with `-u root`, as below: `spark-submit` needs a home directory, which the container's own user does not have. On Linux the output files then belong to root.
+
 ---
 
 ## Job 1: Session Analysis
@@ -34,7 +36,7 @@ SearchFlow includes two PySpark batch analytics jobs running on a Spark 3.5 clus
 ### Running
 
 ```bash
-docker-compose exec spark spark-submit /app/session_analysis.py \
+docker-compose exec -u root spark spark-submit /app/session_analysis.py \
   --data-dir /data/raw --output-dir /data/spark_output
 ```
 
@@ -67,7 +69,7 @@ Weighted composite (0-100): sessions (20%), clicks (30%), conversions (40%), low
 ### Running
 
 ```bash
-docker-compose exec spark spark-submit /app/user_segmentation.py \
+docker-compose exec -u root spark spark-submit /app/user_segmentation.py \
   --input-dir /data/spark_output --output-dir /data/spark_output
 ```
 
@@ -77,7 +79,7 @@ docker-compose exec spark spark-submit /app/user_segmentation.py \
 
 | Setting | Value |
 |-|-|
-| Image | Bitnami Spark 3.5 |
+| Image | `bitnamilegacy/spark:3.5`, which gets no more updates |
 | Mode | Standalone master |
 | Master URL | `spark://spark:7077` |
 | Spark UI | http://localhost:8088 |

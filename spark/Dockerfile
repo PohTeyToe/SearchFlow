@@ -1,4 +1,6 @@
-FROM bitnami/spark:3.5
+# Bitnami removed bitnami/spark from Docker Hub. This copy gets no more updates, but
+# docker-compose.yml relies on its /opt/bitnami scripts.
+FROM bitnamilegacy/spark:3.5
 
 USER root
 

@@ -58,7 +58,7 @@ searchflow-search-assistant  LangGraph AI analytics assistant
 searchflow-kafka             Apache Kafka 4.0 (KRaft mode)
 searchflow-kafka-consumer    Kafka-to-DuckDB streaming consumer
 searchflow-mlflow            MLflow experiment tracking server
-searchflow-spark             PySpark 3.5 (Bitnami image)
+searchflow-spark             PySpark 3.5 (Bitnami legacy image)
 searchflow-metabase          Metabase BI tool
 searchflow-prometheus        Prometheus metrics collection
 searchflow-grafana           Grafana dashboard visualization
@@ -81,7 +81,7 @@ Custom images:
 - `event_generator/Dockerfile` -- Python 3.11 with redis, faker, click
 - `ml_engine/Dockerfile` -- Python 3.11 with torch, transformers, fastapi
 - `reverse_etl/Dockerfile` -- Python 3.11 with duckdb, psycopg2, redis
-- `spark/Dockerfile` -- Bitnami Spark 3.5 with psycopg2
+- `spark/Dockerfile` -- Bitnami Spark 3.5 (legacy image, no more updates) with psycopg2
 
 ---
 
@@ -136,10 +136,10 @@ This adds `--reload` to ML engine, debug port 5678, shorter cache TTL, and faste
 ### Running PySpark Jobs
 
 ```bash
-docker-compose exec spark spark-submit /app/session_analysis.py \
+docker-compose exec -u root spark spark-submit /app/session_analysis.py \
   --data-dir /data/raw --output-dir /data/spark_output
 
-docker-compose exec spark spark-submit /app/user_segmentation.py \
+docker-compose exec -u root spark spark-submit /app/user_segmentation.py \
   --input-dir /data/spark_output --output-dir /data/spark_output
 ```
 
