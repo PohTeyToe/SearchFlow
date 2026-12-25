@@ -3,10 +3,13 @@
 import sys
 from pathlib import Path
 
+import duckdb
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.evaluation.metrics import ndcg_at_k
-from src.training.train_recommender import load_booking_com_trips
+from src.training.train_recommender import load_booking_com_trips, load_interaction_data
 from src.training.train_sentiment import load_reviews
 
 # ------------------------------------------------------------------
@@ -88,6 +91,43 @@ class TestLoadBookingComTrips:
     def test_returns_none_when_no_data(self, tmp_path):
         result = load_booking_com_trips(str(tmp_path))
         assert result is None
+
+
+# ------------------------------------------------------------------
+# load_interaction_data tests
+# ------------------------------------------------------------------
+
+
+class TestLoadInteractionData:
+    """Only the loading step. No model is trained."""
+
+    def _warehouse(self, tmp_path, search_column):
+        path = str(tmp_path / "warehouse.duckdb")
+        with duckdb.connect(path) as conn:
+            conn.execute("CREATE SCHEMA main_staging")
+            conn.execute(
+                f"CREATE TABLE main_staging.stg_search_events AS "
+                f"SELECT 'ada' AS user_id, 'hotels in rome' AS {search_column} "
+                f"FROM range(3)"  # a repeated search counts once
+            )
+            conn.execute(
+                "CREATE TABLE main_staging.stg_click_events AS "
+                "SELECT 'ada' AS user_id, 'Rome' AS result_destination"
+            )
+        return path
+
+    def test_reads_the_staging_models(self, tmp_path):
+        staging = Path(__file__).parents[2] / "dbt_transform/models/staging/stg_search_events.sql"
+        assert " AS search_query," in staging.read_text()
+
+        df = load_interaction_data(self._warehouse(tmp_path, "search_query"))
+
+        rows = sorted(df.itertuples(index=False, name=None))
+        assert rows == [("ada", "Rome", 3.0), ("ada", "hotels in rome", 1.0)]
+
+    def test_failed_query_is_not_passed_off_as_warehouse_data(self, tmp_path):
+        with pytest.raises(duckdb.Error):
+            load_interaction_data(self._warehouse(tmp_path, "renamed"))
 
 
 # ------------------------------------------------------------------

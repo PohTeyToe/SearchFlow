@@ -74,7 +74,7 @@ def load_interaction_data(duckdb_path: str) -> pd.DataFrame:
 
     # Get search and click events
     query = """
-    SELECT
+    SELECT DISTINCT
         user_id,
         query as item_id,
         CASE
@@ -83,7 +83,7 @@ def load_interaction_data(duckdb_path: str) -> pd.DataFrame:
             ELSE 1.0
         END as rating
     FROM (
-        SELECT user_id, query, 'search' as event_type
+        SELECT user_id, search_query as query, 'search' as event_type
         FROM main_staging.stg_search_events
         WHERE user_id IS NOT NULL
         UNION ALL
@@ -93,14 +93,11 @@ def load_interaction_data(duckdb_path: str) -> pd.DataFrame:
     )
     """
 
+    # A failed query must raise: train_recommender then records its data as synthetic
     try:
-        df = conn.execute(query).fetchdf()
-    except Exception:
-        # Fallback: generate synthetic data
-        df = generate_synthetic_interactions()
-
-    conn.close()
-    return df
+        return conn.execute(query).fetchdf()
+    finally:
+        conn.close()
 
 
 def generate_synthetic_interactions(n_users: int = 5000, n_items: int = 50) -> pd.DataFrame:
@@ -186,8 +183,8 @@ def train_recommender(
         try:
             interactions_df = load_interaction_data(duckdb_path)
             data_source = "warehouse"
-        except Exception:
-            print("  Using synthetic data (no real data available)")
+        except Exception as e:
+            print(f"  Using synthetic data (no real data available): {e}")
             interactions_df = generate_synthetic_interactions()
 
     print(f"  Loaded {len(interactions_df):,} interactions")
