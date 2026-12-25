@@ -3,7 +3,7 @@
 import httpx
 from langchain_core.tools import tool
 
-from src.config import ML_ENGINE_URL
+from src.config import ML_ENGINE_HEADERS, ML_ENGINE_URL
 
 
 @tool
@@ -13,7 +13,7 @@ def query_churn_model(user_id: str) -> str:
     Returns the churn probability, risk level, and top contributing factors.
     """
     try:
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=30, headers=ML_ENGINE_HEADERS) as client:
             resp = client.post(f"{ML_ENGINE_URL}/churn/{user_id}")
             resp.raise_for_status()
             data = resp.json()
@@ -45,7 +45,7 @@ def query_sentiment(text: str) -> str:
     Returns the sentiment label (positive/negative/neutral) and confidence score.
     """
     try:
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=30, headers=ML_ENGINE_HEADERS) as client:
             resp = client.post(f"{ML_ENGINE_URL}/sentiment", json={"text": text})
             resp.raise_for_status()
             data = resp.json()
@@ -64,7 +64,7 @@ def query_recommendations(user_id: str) -> str:
     Returns a ranked list of destinations with relevance scores.
     """
     try:
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=30, headers=ML_ENGINE_HEADERS) as client:
             resp = client.post(f"{ML_ENGINE_URL}/recommend/{user_id}")
             resp.raise_for_status()
             data = resp.json()

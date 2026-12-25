@@ -144,7 +144,7 @@ Training results are saved to `ml_engine/training_results/` and exposed via the 
 
 Models should be retrained when new data accumulates (weekly for recommendations and churn, monthly for sentiment) or when performance metrics degrade. The weekly training DAG starts paused on a new installation. Once switched on, it retrains all three in the ML engine container and then restarts it, because the API only loads models at startup. It replaces the files in `ml_engine/models`, including models trained by hand. Pause the DAG in Airflow to keep those.
 
-If the warehouse is locked, unreadable or empty, the recommender task fails and Airflow tries it twice more. The current recommender stays in place. The churn and sentiment models trained before it are already saved, but the API only serves them after ml-engine restarts: `docker-compose restart ml-engine`.
+If the warehouse is locked, unreadable or empty, the recommender task fails and Airflow tries it twice more. The current recommender stays in place. The churn and sentiment models trained before it are already being served.
 
 ---
 

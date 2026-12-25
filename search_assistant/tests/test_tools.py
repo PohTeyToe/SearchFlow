@@ -1,9 +1,12 @@
 """Tests for LangChain tools: ML, SQL, and SHAP."""
 
+import runpy
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import duckdb
 import pytest
+from src.tools import ml_tools, shap_tools
 from src.tools.ml_tools import query_churn_model, query_recommendations, query_sentiment
 from src.tools.shap_tools import get_shap_explanation
 from src.tools.sql_tools import run_analytics_query
@@ -299,3 +302,20 @@ class TestGetShapExplanation:
 
         mock_client.post.assert_called_once()
         assert "/churn/user_123" in mock_client.post.call_args[0][0]
+
+
+@pytest.mark.parametrize(("key", "headers"), [("", {}), ("secret", {"X-API-Key": "secret"})])
+def test_ml_api_key_is_sent_when_set(monkeypatch, key, headers):
+    monkeypatch.setenv("ML_API_KEY", key)
+    config = runpy.run_path(str(Path(__file__).parents[1] / "src" / "config.py"))
+    assert config["ML_ENGINE_HEADERS"] == headers
+
+    for module, tools in (
+        (ml_tools, [query_churn_model, query_sentiment, query_recommendations]),
+        (shap_tools, [get_shap_explanation]),
+    ):
+        monkeypatch.setattr(module, "ML_ENGINE_HEADERS", headers)
+        for tool in tools:
+            with patch.object(module.httpx, "Client") as client:
+                tool.invoke("user_123")
+            assert client.call_args.kwargs["headers"] == headers, tool.name

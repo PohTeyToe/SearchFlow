@@ -13,13 +13,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("filename", ["docker-compose.yml", "docker-compose.dev.yml"])
-@pytest.mark.parametrize("service", ["airflow-webserver", "grafana", "postgres"])
-def test_default_logins_are_not_published_to_the_network(filename, service):
-    compose = yaml.safe_load((ROOT / filename).read_text())
-    ports = compose["services"].get(service, {}).get("ports", [])
+def test_ports_are_only_published_to_this_machine(filename):
+    services = yaml.safe_load((ROOT / filename).read_text())["services"]
+    ports = [(name, port) for name, service in services.items() for port in service.get("ports", [])]
 
-    assert ports or filename.endswith("dev.yml")
-    assert all(port.startswith("127.0.0.1:") for port in ports), ports
+    assert ports
+    assert [p for p in ports if not str(p[1]).startswith("127.0.0.1:")] == []
+
+
+def test_dashboard_dev_server_only_listens_on_this_machine():
+    """Without a host, Vite uses localhost, the only address the APIs accept calls from."""
+    assert "host:" not in (ROOT / "dashboard" / "vite.config.ts").read_text()
+
+
+def test_ml_api_key_reaches_the_api_and_its_client():
+    services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
+
+    for name in ("ml-engine", "search-assistant"):
+        # Empty when unset, which leaves authentication off
+        assert services[name]["environment"].get("ML_API_KEY") == "${ML_API_KEY:-}", name
 
 
 @pytest.mark.parametrize(("status", "healthy"), [(200, True), (500, False), (None, False)])

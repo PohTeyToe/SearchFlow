@@ -27,8 +27,8 @@ services:
       CACHE_TTL: 60  # Short TTL for faster iteration
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
     ports:
-      - "8000:8000"
-      - "5678:5678"  # debugpy remote attach
+      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:5678:5678"  # debugpy remote attach
 
   reverse-etl:
     volumes:
@@ -59,8 +59,8 @@ services:
 
   redis:
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   metabase:
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"

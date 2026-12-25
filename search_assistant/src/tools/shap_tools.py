@@ -3,7 +3,7 @@
 import httpx
 from langchain_core.tools import tool
 
-from src.config import ML_ENGINE_URL
+from src.config import ML_ENGINE_HEADERS, ML_ENGINE_URL
 
 
 @tool
@@ -13,7 +13,7 @@ def get_shap_explanation(user_id: str) -> str:
     Returns the top factors driving the churn score with percentage contributions.
     """
     try:
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=30, headers=ML_ENGINE_HEADERS) as client:
             resp = client.post(f"{ML_ENGINE_URL}/churn/{user_id}")
             resp.raise_for_status()
             data = resp.json()

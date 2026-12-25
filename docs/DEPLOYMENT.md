@@ -34,10 +34,10 @@ docker-compose ps
 | Grafana | http://localhost:3001 | admin / admin |
 | MLflow | http://localhost:5000 | -- |
 | Search Assistant | http://localhost:8001 | -- |
-| Kafka | localhost:9092 / localhost:29092 | -- |
+| Kafka | localhost:29092 | -- |
 | Prometheus | http://localhost:9090 | -- |
 
-Airflow, PostgreSQL and Grafana have default logins, so their ports only accept connections from the machine that runs Docker. From elsewhere, use an SSH tunnel, for example `ssh -L 8080:localhost:8080 <host>`. Change the logins before publishing them more widely. The other ports are still open to the network, including Redis, Kafka, MLflow and Spark, which have no login, and Metabase, whose first visitor creates the admin account.
+All ports in the compose files only accept connections from the machine that runs Docker, because most services have a default login or none. From elsewhere, use an SSH tunnel, for example `ssh -L 8080:localhost:8080 <host>`. Set up real logins before publishing a port more widely.
 
 ---
 
@@ -103,6 +103,7 @@ Key variables:
 | `USER_POOL_SIZE` | 10000 | Number of simulated users |
 | `CACHE_TTL` | 3600 | Redis cache TTL for ML results (seconds) |
 | `DUCKDB_PATH` | /data/searchflow.duckdb | Warehouse file location |
+| `ML_API_KEY` | (empty) | Key the ML API asks for. Empty means no key |
 | `DOCKER_GID` | 0 | Group of the Docker socket, needed by the training and drift DAGs. On Linux: `stat -c %g /var/run/docker.sock` |
 
 ---

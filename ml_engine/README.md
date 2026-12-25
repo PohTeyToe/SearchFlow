@@ -22,7 +22,7 @@ python -m src.training.train_sentiment
 python -m src.training.train_churn
 
 # Start API server
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+uvicorn api.main:app --port 8000
 
 # Test endpoints
 curl http://localhost:8000/health

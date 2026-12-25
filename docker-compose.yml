@@ -65,7 +65,7 @@ services:
     image: redis:7-alpine
     container_name: searchflow-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     command: redis-server --appendonly yes
@@ -192,12 +192,13 @@ services:
       CACHE_TTL: 3600
       MLFLOW_TRACKING_URI: http://mlflow:5000
       DRIFT_REPORT_DIR: /data/reports/drift
+      ML_API_KEY: ${ML_API_KEY:-}
     volumes:
       - ./data:/data
       - ./ml_engine/models:/app/models
       - ./ml_engine/training_results:/app/training_results
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       - redis
     networks:
@@ -220,13 +221,14 @@ services:
     container_name: searchflow-search-assistant
     environment:
       ML_ENGINE_URL: http://ml-engine:8000
+      ML_API_KEY: ${ML_API_KEY:-}
       DUCKDB_PATH: /data/searchflow.duckdb
       LLM_BACKEND: ${LLM_BACKEND:-anthropic}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - ./data:/data
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     depends_on:
       ml-engine:
         condition: service_healthy
@@ -255,8 +257,8 @@ services:
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       CLUSTER_ID: searchflow-kafka-cluster-001
     ports:
-      - "9092:9092"
-      - "29092:29092"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:29092:29092"
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -306,7 +308,7 @@ services:
       --host 0.0.0.0
       --port 5000"
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     volumes:
       - ./data:/data
     depends_on:
@@ -336,8 +338,8 @@ services:
       - ./data:/data
       - ./spark:/app
     ports:
-      - "8088:8080"
-      - "7077:7077"
+      - "127.0.0.1:8088:8080"
+      - "127.0.0.1:7077:7077"
     depends_on:
       - postgres
     networks:
@@ -357,7 +359,7 @@ services:
     container_name: searchflow-metabase
     hostname: metabase
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       MB_DB_TYPE: postgres
       MB_DB_DBNAME: metabase
@@ -379,7 +381,7 @@ services:
     image: prom/prometheus:v2.53.0
     container_name: searchflow-prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -426,7 +428,7 @@ services:
     image: grafana/loki:3.3.0
     container_name: searchflow-loki
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - ./monitoring/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
       - loki-data:/loki
@@ -444,8 +446,8 @@ services:
     image: prom/statsd-exporter:v0.27.1
     container_name: searchflow-statsd-exporter
     ports:
-      - "9125:9125/udp"
-      - "9102:9102"
+      - "127.0.0.1:9125:9125/udp"
+      - "127.0.0.1:9102:9102"
     volumes:
       - ./monitoring/statsd/mapping.yml:/tmp/mapping.yml:ro
     command:
@@ -460,7 +462,7 @@ services:
     image: danielqsj/kafka-exporter:latest
     container_name: searchflow-kafka-exporter
     ports:
-      - "9308:9308"
+      - "127.0.0.1:9308:9308"
     command:
       - '--kafka.server=kafka:9092'
     depends_on:

@@ -12,9 +12,9 @@ The ML Engine serves predictions over a FastAPI application. Responses are JSON.
 
 ## Authentication
 
-Authentication is controlled by the `ML_API_KEY` environment variable. When set, all non-public endpoints require an `X-API-Key` header. When unset (local dev default), authentication is disabled.
+Authentication is controlled by the `ML_API_KEY` environment variable. When set, all non-public endpoints require an `X-API-Key` header. When unset (local dev default), authentication is disabled. The search assistant sends the key. The dashboard does not, so with a key set its monitoring page shows sample data. The benchmark and the `curl` examples in these docs need the header added.
 
-Public paths that bypass authentication: `/health`, `/docs`, `/openapi.json`, `/redoc`.
+Public paths that bypass authentication: `/health`, `/docs`, `/openapi.json`, `/redoc`, `/metrics/prometheus`.
 
 ---
 
