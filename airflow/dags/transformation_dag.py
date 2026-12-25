@@ -25,6 +25,10 @@ default_args = {
 DBT_DIR = '/dbt'
 DBT_CMD = f'cd {DBT_DIR} && dbt'
 
+# Reads the hotel dataset, which is loaded by hand (scripts/load_hotel_bookings.py). Without it this
+# model and its tests fail, and with them the whole DAG.
+EXCLUDE = '--exclude mart_ml_features'
+
 
 with DAG(
     'searchflow_transformation',
@@ -60,13 +64,13 @@ with DAG(
     # Run mart models
     dbt_run_marts = BashOperator(
         task_id='dbt_run_marts',
-        bash_command=f'{DBT_CMD} run --select marts',
+        bash_command=f'{DBT_CMD} run --select marts {EXCLUDE}',
     )
 
     # Run all tests
     dbt_test = BashOperator(
         task_id='dbt_test',
-        bash_command=f'{DBT_CMD} test',
+        bash_command=f'{DBT_CMD} test {EXCLUDE}',
     )
 
     # Generate documentation (optional, for debugging)

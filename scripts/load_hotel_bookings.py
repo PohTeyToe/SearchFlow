@@ -4,8 +4,9 @@ Load a local hotel_bookings.csv into the DuckDB table that dbt's mart_ml_feature
 
     python scripts/load_hotel_bookings.py --csv data/raw/hotel_bookings.csv --database data/searchflow.duckdb
 
-Run it from the project root, after ingestion has created the database and before the
-transformation DAG or `dbt run`. The database must be the file your dbt profile uses.
+Run it from the project root, after ingestion has created the database, then run
+`dbt build --select mart_ml_features`: the transformation DAG leaves that model out. The database
+must be the file your dbt profile uses.
 Pause everything else that uses the database first, such as the DAGs and the Kafka consumer:
 DuckDB allows one writing process. Nothing is downloaded: the CSV must already be there.
 

@@ -86,7 +86,7 @@ start --> dbt_deps --> dbt_run_staging --> dbt_run_intermediate --> dbt_run_mart
 | Intermediate | `int_search_sessions`, `int_user_journeys` | View |
 | Marts (analytics) | `fct_search_funnel`, `dim_users` | Table |
 | Marts (marketing) | `mart_user_segments`, `mart_recommendations` | Table |
-| Marts (ML) | `mart_ml_features` | Table |
+| Marts (ML) | `mart_ml_features` | Table. Not built by this DAG: it needs the hotel dataset, see `scripts/load_hotel_bookings.py` |
 
 ### 3. Reverse-ETL DAG (`searchflow_reverse_etl`)
 
