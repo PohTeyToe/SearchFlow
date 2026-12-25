@@ -5,15 +5,14 @@ import { AnimatedNumber } from '../components/motion/AnimatedNumber';
 import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { AnimatedSparkline } from '../components/charts/AnimatedSparkline';
 import { Badge } from '../components/ui';
-import { usePipelineStatus, usePipelineRuns, usePipelineMetrics, useTick } from '../hooks';
-import { formatShare, parseTimestamp } from '../utils';
+import { usePipelineStatus, usePipelineRuns, usePipelineMetrics } from '../hooks';
+import { formatShare } from '../utils';
 import { Activity, Clock, CheckCircle, XCircle } from 'lucide-react';
 
 export const PipelinesPage: React.FC = () => {
     const { data: dags } = usePipelineStatus();
     const { data: runs } = usePipelineRuns();
     const { data: metrics } = usePipelineMetrics();
-    useTick(30000);
 
     // A rate needs at least one run; 0 runs is "no data", not 0% success
     const successRate = metrics && metrics.totalRuns > 0
@@ -29,7 +28,7 @@ export const PipelinesPage: React.FC = () => {
         for (const dag of dags || []) {
             dagSparklines[dag.dagId] = runs
                 .filter(r => r.dagId === dag.dagId)
-                .sort((a, b) => parseTimestamp(a.startDate).getTime() - parseTimestamp(b.startDate).getTime())
+                .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
                 .slice(-8)
                 .map(r => r.duration || 0);
         }
@@ -57,7 +56,7 @@ export const PipelinesPage: React.FC = () => {
 
     const formatRelativeTime = (isoDate: string | undefined) => {
         if (!isoDate) return 'Never';
-        const diff = Date.now() - parseTimestamp(isoDate).getTime();
+        const diff = Date.now() - new Date(isoDate).getTime();
         const mins = Math.floor(diff / 60000);
         if (mins < 1) return 'Just now';
         if (mins < 60) return `${mins}m ago`;

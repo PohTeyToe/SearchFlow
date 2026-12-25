@@ -136,7 +136,7 @@ const mockQualityMetrics: DataQualityMetric[] = [
     { testName: 'not_null_stg_click_events_event_id', model: 'stg_click_events', status: 'pass', executionTime: 0.11 },
     { testName: 'not_null_stg_click_events_search_event_id', model: 'stg_click_events', status: 'pass', executionTime: 0.15 },
     { testName: 'not_null_stg_conversion_events_event_id', model: 'stg_conversion_events', status: 'pass', executionTime: 0.09 },
-    { testName: 'accepted_values_stg_conversion_events_conversion_type', model: 'stg_conversion_events', status: 'pass', executionTime: 0.07 },
+    { testName: 'not_null_stg_conversion_events_click_event_id', model: 'stg_conversion_events', status: 'pass', executionTime: 0.07 },
     { testName: 'unique_dim_users_user_id', model: 'dim_users', status: 'pass', executionTime: 0.14 },
     { testName: 'not_null_dim_users_first_seen_at', model: 'dim_users', status: 'pass', executionTime: 0.06 },
     { testName: 'not_null_fct_search_funnel_funnel_date', model: 'fct_search_funnel', status: 'pass', executionTime: 0.18 },
@@ -554,13 +554,6 @@ function generateRealtimeEvents(): { type: string; message: string; timestamp: s
     return events;
 }
 
-/** The distinct tool names in a reply. Anything that is not a name is dropped. */
-function toolNames(value: unknown): string[] {
-    if (!Array.isArray(value)) return [];
-    const names = value.filter((name): name is string => typeof name === 'string').map((name) => name.trim());
-    return [...new Set(names.filter(Boolean))];
-}
-
 // Mock chat responses
 function getMockChatResponse(question: string): { answer: string; toolsUsed: string[] } {
     const q = question.toLowerCase();
@@ -703,10 +696,10 @@ export const mockApi = {
                 signal: controller.signal,
             });
             if (res.ok) {
-                // search_assistant sends tools_used. The older spelling counts only when that is absent.
-                const { answer, toolsUsed, tools_used: tools = toolsUsed } = await res.json();
+                const { answer, tools_used } = await res.json();
                 if (typeof answer === 'string' && answer.trim()) {
-                    return { answer, toolsUsed: toolNames(tools) };
+                    // The service lists a tool once per call
+                    return { answer, toolsUsed: [...new Set<string>(tools_used ?? [])] };
                 }
             }
         } catch {

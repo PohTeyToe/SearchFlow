@@ -12,10 +12,9 @@ import { RecommendationsList } from '../components/users/RecommendationsList';
 import { ActivityTimeline } from '../components/users/ActivityTimeline';
 import { AnimatedNumber } from '../components/motion/AnimatedNumber';
 import { BlurFade } from '../components/effects/BlurFade';
-import { useTick } from '../hooks';
 import { mockApi } from '../services';
-import { Button, SkeletonCard } from '../components/ui';
-import { formatShare, parseTimestamp } from '../utils';
+import { SkeletonCard } from '../components/ui';
+import { formatShare } from '../utils';
 
 interface StatCardProps {
     label: string;
@@ -45,33 +44,20 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, format, icon, delay }
 export const UserProfilePage: React.FC = () => {
     const { userId } = useParams<{ userId: string }>();
 
-    useTick(60000);
-
-    const { data: profile, isError, isPaused, refetch } = useQuery({
+    const { data: profile } = useQuery({
         queryKey: ['user-profile', userId],
         queryFn: () => mockApi.getUserProfile(userId!),
         enabled: !!userId,
     });
 
     // Only a null profile means "no such user". Undefined means we have no answer yet.
-    if (profile === undefined && !isError && !isPaused) {
+    if (profile === undefined) {
         return (
             <MainLayout title="User Profile">
                 <div className="space-y-6">
                     <SkeletonCard lines={3} />
                     <SkeletonCard lines={8} />
                     <SkeletonCard lines={6} />
-                </div>
-            </MainLayout>
-        );
-    }
-
-    if (profile === undefined) {
-        return (
-            <MainLayout title="User Profile">
-                <div role="alert" className="text-center py-12 text-[var(--text-muted)]">
-                    <p className="mb-3">{userId} could not be loaded</p>
-                    <Button size="sm" variant="secondary" onClick={() => refetch()}>Try again</Button>
                 </div>
             </MainLayout>
         );
@@ -91,7 +77,7 @@ export const UserProfilePage: React.FC = () => {
     const recentSearches = profile.searchHistory.length;
     const clickedCount = profile.searchHistory.filter(s => s.clicked).length;
     const daysSinceActive = Math.max(0, Math.floor(
-        (Date.now() - parseTimestamp(profile.lastActive).getTime()) / (1000 * 60 * 60 * 24)
+        (Date.now() - new Date(profile.lastActive).getTime()) / (1000 * 60 * 60 * 24)
     ));
     const bookings = profile.activityEvents.filter(e => e.type === 'booking').length;
 

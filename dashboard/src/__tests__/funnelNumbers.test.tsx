@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SearchAnalyticsPage } from '../pages/SearchAnalyticsPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
@@ -56,7 +56,6 @@ function renderPage(page: React.ReactElement) {
 const pageText = () => document.body.textContent ?? '';
 
 beforeEach(() => { getFunnel.mockReset(); });
-afterEach(() => { onlineManager.setOnline(true); });
 
 describe('Search Analytics funnel', () => {
     it('shows no figures while the first response is pending', () => {
@@ -97,42 +96,6 @@ describe('Search Analytics funnel', () => {
         expect(screen.getByText('0')).toBeInTheDocument();
         expect(screen.getAllByText('—')).toHaveLength(2);
         expect(pageText()).not.toMatch(/NaN|drop-off/);
-    });
-
-    it('reports a failed load, and keeps old figures with a warning when a refresh fails', async () => {
-        getFunnel.mockRejectedValueOnce(new Error('down'));
-        const client = renderPage(<SearchAnalyticsPage />);
-        expect(await screen.findByText('Search data could not be loaded')).toBeInTheDocument();
-        getFunnel.mockResolvedValueOnce(WEEK).mockRejectedValueOnce(new Error('down'));
-        await act(() => client.refetchQueries({ queryKey: ['search-funnel'] }));
-        await screen.findByText('3.7%');
-        await waitFor(() => expect(screen.queryByText(/could not be refreshed/)).not.toBeInTheDocument());
-        await act(() => client.refetchQueries({ queryKey: ['search-funnel'] }));
-        expect(await screen.findByText(/could not be refreshed/)).toBeInTheDocument();
-        expect(screen.getByText('3.7%')).toBeInTheDocument();
-    });
-});
-
-describe('offline', () => {
-    it('warns that figures on screen may be old', async () => {
-        getFunnel.mockResolvedValue(WEEK);
-        const client = renderPage(<SearchAnalyticsPage />);
-        await screen.findByText('3.7%');
-        expect(screen.queryByText(/You are offline/)).not.toBeInTheDocument();
-        act(() => {
-            onlineManager.setOnline(false);
-            // Stays pending while offline, so it is not awaited
-            void client.refetchQueries({ queryKey: ['search-funnel'] });
-        });
-        expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
-        expect(screen.getByText('3.7%')).toBeInTheDocument();
-    });
-
-    it('does not claim to be loading when nothing can load', async () => {
-        onlineManager.setOnline(false);
-        renderPage(<SearchAnalyticsPage />);
-        expect(await screen.findByText('Search data could not be loaded')).toBeInTheDocument();
-        expect(getFunnel).not.toHaveBeenCalled();
     });
 });
 

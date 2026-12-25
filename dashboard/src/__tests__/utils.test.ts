@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   formatNumber,
   formatPercent,
@@ -7,8 +7,6 @@ import {
   clamp,
   getStatusColor,
   formatShare,
-  formatRelativeTime,
-  parseTimestamp,
 } from '../utils';
 
 describe('formatNumber', () => {
@@ -104,27 +102,5 @@ describe('formatShare', () => {
     [12, 10, 0, '120%'],
   ])('%s of %s with %s decimals is %s', (part, total, decimals, expected) => {
     expect(formatShare(part, total, decimals)).toBe(expected);
-  });
-});
-
-describe('timestamps', () => {
-  // In UTC, reading a zoneless timestamp as local time gives the right answer by accident
-  beforeEach(() => { vi.stubEnv('TZ', 'America/Toronto'); });
-  afterEach(() => { vi.unstubAllEnvs(); });
-
-  it('reads warehouse timestamps without a zone as UTC', () => {
-    for (const value of ['2026-12-23T18:00:00', '2026-12-23 18:00:00', '2026-12-23 18:00:00.000', '2026-12-23T18:00:00Z', '2026-12-23T13:00:00-05:00']) {
-      expect(parseTimestamp(value).toISOString()).toBe('2026-12-23T18:00:00.000Z');
-    }
-  });
-
-  it('shows elapsed time for a zoneless UTC timestamp', () => {
-    const fiveHoursAgo = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 19);
-    expect(formatRelativeTime(fiveHoursAgo)).toBe('5h ago');
-  });
-
-  it('includes the year for a previous year only', () => {
-    const year = new Date().getFullYear();
-    expect(formatRelativeTime(`${year - 2}-06-15T12:00:00Z`)).toBe(`Jun 15, ${year - 2}`);
   });
 });

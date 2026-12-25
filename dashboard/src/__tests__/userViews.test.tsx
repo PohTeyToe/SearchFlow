@@ -99,14 +99,6 @@ describe('Users page', () => {
         expect(within(firstRow()).getByRole('link')).toHaveTextContent('user_1');
     });
 
-    it('reports a failed load instead of zero users', async () => {
-        getUsers.mockRejectedValue(new Error('down'));
-        renderAt('/users');
-        expect(await screen.findByText('Users could not be loaded')).toBeInTheDocument();
-        expect(screen.getAllByText('—')).toHaveLength(3);
-        expect(screen.queryByText(/No users/)).not.toBeInTheDocument();
-    });
-
     it('distinguishes an empty list from a filter with no matches', async () => {
         getUsers.mockResolvedValue([]);
         renderAt('/users');
@@ -146,12 +138,9 @@ describe('User profile', () => {
         expect(await screen.findByText(/churn risk by 45\.0 percentage points/)).toBeInTheDocument();
     });
 
-    it('separates a failed request from a user that does not exist', async () => {
-        getProfile.mockRejectedValueOnce(new Error('down')).mockResolvedValueOnce(null);
+    it('says when a user does not exist', async () => {
+        getProfile.mockResolvedValue(null);
         renderAt('/users/user_9');
-        expect(await screen.findByText('user_9 could not be loaded')).toBeInTheDocument();
-        expect(screen.queryByText(/not found/i)).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
         expect(await screen.findByText('User user_9 not found')).toBeInTheDocument();
     });
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { Badge } from '../ui/Badge';
-import { formatDate, parseTimestamp } from '../../utils';
+import { formatDate } from '../../utils';
 import type { UserSearchEvent } from '../../types';
 
 interface SearchHistoryProps {
@@ -11,7 +11,7 @@ interface SearchHistoryProps {
 
 export const SearchHistory: React.FC<SearchHistoryProps> = ({ searches }) => {
     const newestFirst = [...searches].sort(
-        (a, b) => parseTimestamp(b.timestamp).getTime() - parseTimestamp(a.timestamp).getTime()
+        (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
     );
 
     return (

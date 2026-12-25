@@ -38,6 +38,8 @@ function LoadingFallback() {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      // The sample data needs no network
+      networkMode: 'always',
       retry: 2,
       staleTime: 5000,
     },

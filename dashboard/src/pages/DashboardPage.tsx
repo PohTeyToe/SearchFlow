@@ -32,8 +32,8 @@ import {
 
 export const DashboardPage: React.FC = () => {
     const { data: dags } = usePipelineStatus();
-    const { data: funnelData, isError: funnelFailed, isPaused: funnelPaused } = useSearchFunnel();
-    const { data: users, isError: usersFailed, isPaused: usersPaused } = useQuery({
+    const { data: funnelData } = useSearchFunnel();
+    const { data: users } = useQuery({
         queryKey: ['users'],
         queryFn: () => mockApi.getUsers(),
     });
@@ -43,7 +43,7 @@ export const DashboardPage: React.FC = () => {
 
     let heroDetail: string;
     if (!funnel) {
-        heroDetail = funnelFailed || funnelPaused ? 'Search data could not be loaded' : 'Loading search data…';
+        heroDetail = 'Loading search data…';
     } else if (funnel.searches === 0) {
         heroDetail = 'No searches recorded in the last 7 days';
     } else if (funnel.bookingShortfall === 0) {
@@ -365,9 +365,7 @@ export const DashboardPage: React.FC = () => {
 
                 {atRiskUsers.length === 0 && (
                     <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                        {users
-                            ? 'No users are at high churn risk'
-                            : usersFailed || usersPaused ? 'User data could not be loaded' : 'Loading users…'}
+                        {users ? 'No users are at high churn risk' : 'Loading users…'}
                     </p>
                 )}
                 <StaggerContainer className="space-y-3" staggerDelay={0.06} initialDelay={0.2}>

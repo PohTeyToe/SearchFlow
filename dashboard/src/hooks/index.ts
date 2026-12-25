@@ -4,4 +4,3 @@ export { useSearchFunnel, useTopQueries, useUserSegments, useSearch } from './us
 export { useDebounce, useDebouncedCallback, usePolling, useLocalStorage, useMediaQuery, useClickOutside } from './useCustomHooks';
 export * from './usePerformanceMetrics';
 export { useAssistant } from './useAssistant';
-export { useTick } from './useTick';

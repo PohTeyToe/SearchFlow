@@ -82,26 +82,11 @@ export function describeFactor(factor: ShapFactor | undefined): string {
     return factor ? `${factor.featureLabel}: ${factor.direction} risk` : '—';
 }
 
-const NAIVE_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
-
-/**
- * Parse a timestamp. The dbt marts store UTC in columns without a timezone, and
- * `new Date()` would read those strings as the viewer's local time.
- */
-export function parseTimestamp(value: string): Date {
-    return new Date(NAIVE_TIMESTAMP.test(value) ? `${value.replace(' ', 'T')}Z` : value);
-}
-
-/** Omit the year only when it is the current one */
-function yearIfNotCurrent(date: Date): 'numeric' | undefined {
-    return date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
-}
-
 /**
  * Format ISO date string to relative time
  */
 export function formatRelativeTime(dateString: string): string {
-    const date = parseTimestamp(dateString);
+    const date = new Date(dateString);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffSeconds = Math.floor(diffMs / 1000);
@@ -114,18 +99,16 @@ export function formatRelativeTime(dateString: string): string {
     if (diffHours < 24) return `${diffHours}h ago`;
     if (diffDays < 7) return `${diffDays}d ago`;
 
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: yearIfNotCurrent(date) });
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
 /**
  * Format ISO date string to readable format
  */
 export function formatDate(dateString: string): string {
-    const date = parseTimestamp(dateString);
-    return date.toLocaleDateString('en-US', {
+    return new Date(dateString).toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
-        year: yearIfNotCurrent(date),
         hour: '2-digit',
         minute: '2-digit',
     });

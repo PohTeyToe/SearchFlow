@@ -98,22 +98,18 @@ describe('Pipelines page', () => {
 });
 
 describe('Live events', () => {
-    it('merges overlapping polls newest first and flags a stalled feed', async () => {
+    it('merges overlapping polls newest first', async () => {
         const at = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
         const older = { type: 'search', message: 'event A', timestamp: at(50) };
         const newer = { type: 'click', message: 'event B', timestamp: at(20) };
         api.getRealtimeEvents
             .mockResolvedValueOnce([older])
-            .mockResolvedValueOnce([older, newer])
-            .mockRejectedValueOnce(new Error('down'));
+            .mockResolvedValueOnce([older, newer]);
         const client = renderPage(<LiveEventsFeed />);
         await screen.findByText('event A');
         await act(() => client.refetchQueries({ queryKey: ['realtimeEvents'] }));
         await screen.findByText('event B');
         expect(screen.getAllByText(/^event /).map((el) => el.textContent)).toEqual(['event B', 'event A']);
-        await act(() => client.refetchQueries({ queryKey: ['realtimeEvents'] }));
-        expect(await screen.findByText(/Updates paused/)).toBeInTheDocument();
-        expect(screen.getByText('event B')).toBeInTheDocument();
     });
 });
 

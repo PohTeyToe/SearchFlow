@@ -2,9 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../../services';
-import { useTick } from '../../hooks';
 import { Activity } from 'lucide-react';
-import { formatRelativeTime, parseTimestamp } from '../../utils';
+import { formatRelativeTime } from '../../utils';
 
 interface RealtimeEvent {
     type: string;
@@ -13,7 +12,7 @@ interface RealtimeEvent {
 }
 
 function timeAgo(timestamp: string): string {
-    const diff = Math.floor((Date.now() - parseTimestamp(timestamp).getTime()) / 1000);
+    const diff = Math.floor((Date.now() - new Date(timestamp).getTime()) / 1000);
     if (diff < 5) return 'just now';
     if (diff < 60) return `${diff}s ago`;
     return formatRelativeTime(timestamp);
@@ -31,16 +30,11 @@ const dotColor: Record<string, string> = {
 export const LiveEventsFeed: React.FC = () => {
     const [displayedEvents, setDisplayedEvents] = useState<RealtimeEvent[]>([]);
 
-    useTick(5000);
-
-    const { data, isError, isPaused, errorUpdateCount } = useQuery({
+    const { data } = useQuery({
         queryKey: ['realtimeEvents'],
         queryFn: () => mockApi.getRealtimeEvents(),
         refetchInterval: 5000,
     });
-
-    // Before the first success, each retry goes back to 'pending', which must not look live
-    const isStalled = isError || isPaused || (!data && errorUpdateCount > 0);
 
     // Accumulate distinct events, keeping the 5 most recent, newest first
     useEffect(() => {
@@ -49,7 +43,7 @@ export const LiveEventsFeed: React.FC = () => {
         setDisplayedEvents((prev) => {
             const byId = new Map([...data, ...prev].map((e) => [eventId(e), e]));
             return [...byId.values()]
-                .sort((a, b) => parseTimestamp(b.timestamp).getTime() - parseTimestamp(a.timestamp).getTime())
+                .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
                 .slice(0, 5);
         });
     }, [data]);
@@ -72,22 +66,17 @@ export const LiveEventsFeed: React.FC = () => {
                 >
                     Live Events
                 </span>
-                {isStalled ? (
-                    <span role="status" className="ml-auto text-xs" style={{ color: 'var(--warning-text)' }}>
-                        {data ? 'Updates paused, events may be out of date' : 'Events could not be loaded'}
-                    </span>
-                ) : (
-                    <span className="relative flex h-2 w-2 ml-auto">
-                        <span
-                            className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                            style={{ backgroundColor: 'var(--success)' }}
-                        />
-                        <span
-                            className="relative inline-flex rounded-full h-2 w-2"
-                            style={{ backgroundColor: 'var(--success)' }}
-                        />
-                    </span>
-                )}
+                {/* Pulsing indicator */}
+                <span className="relative flex h-2 w-2 ml-auto">
+                    <span
+                        className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                        style={{ backgroundColor: 'var(--success)' }}
+                    />
+                    <span
+                        className="relative inline-flex rounded-full h-2 w-2"
+                        style={{ backgroundColor: 'var(--success)' }}
+                    />
+                </span>
             </div>
 
             {/* Event list */}

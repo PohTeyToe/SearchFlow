@@ -14,9 +14,6 @@ const suggestions = [
     { label: 'Break down user segments', icon: Users },
 ] as const;
 
-/** Safari has already cleared `isComposing` on the Enter that confirms composed text, but still sends keyCode 229 */
-const isComposing = (e: React.KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
-
 export const CommandPalette: React.FC = () => {
     const { isCommandOpen, setCommandOpen, messages, isLoading, clearMessages } =
         useAssistantStore();
@@ -35,7 +32,7 @@ export const CommandPalette: React.FC = () => {
             if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
                 e.preventDefault();
                 setCommandOpen(!isCommandOpen);
-            } else if (e.key === 'Escape' && isCommandOpen && !e.isComposing) {
+            } else if (e.key === 'Escape' && isCommandOpen) {
                 setCommandOpen(false);
             }
         }
@@ -170,7 +167,7 @@ function IdleView({ inputValue, setInputValue, onSubmit, isLoading, inputRef }: 
                     className="flex-1 bg-transparent border-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] caret-purple-400"
                     onKeyDown={(e) => {
                         // With nothing typed, leave Enter to cmdk so it picks the highlighted suggestion
-                        if (e.key === 'Enter' && !e.shiftKey && !isComposing(e) && inputValue.trim()) {
+                        if (e.key === 'Enter' && !e.shiftKey && inputValue.trim()) {
                             e.preventDefault();
                             onSubmit(inputValue);
                         }
@@ -235,15 +232,14 @@ function ResponseView({
     onSubmit,
     inputRef,
 }: ResponseViewProps) {
-    // A Map, because names come from the service: on a plain object, "constructor" would find a built-in
-    const toolLabels = new Map([
-        ['query_churn_model', 'Churn Model'],
-        ['churn_prediction', 'Churn Model'],
-        ['shap_explainer', 'SHAP Explainer'],
-        ['sql_query', 'SQL Query'],
-        ['funnel_analysis', 'Funnel Analysis'],
-        ['recommendation_engine', 'Recommendations'],
-    ]);
+    const toolLabels: Record<string, string> = {
+        query_churn_model: 'Churn Model',
+        churn_prediction: 'Churn Model',
+        shap_explainer: 'SHAP Explainer',
+        sql_query: 'SQL Query',
+        funnel_analysis: 'Funnel Analysis',
+        recommendation_engine: 'Recommendations',
+    };
 
     return (
         <div className="flex flex-col max-h-[60vh]">
@@ -278,7 +274,7 @@ function ResponseView({
                             key={tool}
                             className="inline-flex max-w-full break-all px-2 py-0.5 rounded-xl bg-purple-500/10 text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-500/15"
                         >
-                            {toolLabels.get(tool) ?? tool}
+                            {toolLabels[tool] ?? tool}
                         </span>
                     ))}
                 </div>
@@ -301,7 +297,7 @@ function ResponseView({
                     aria-describedby={isDemo ? 'demo-answer-note' : undefined}
                     className="flex-1 bg-transparent border-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] caret-purple-400"
                     onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey && !isComposing(e)) {
+                        if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
                             onSubmit(inputValue);
                         }

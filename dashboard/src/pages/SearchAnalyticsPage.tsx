@@ -21,15 +21,13 @@ const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
 export const SearchAnalyticsPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState<TabId>('funnel');
 
-    const { data: funnelData, isError: funnelFailed, isPaused: funnelPaused } = useSearchFunnel();
-    const queries = useTopQueries();
-    const segments = useUserSegments();
-    const { data: topQueries } = queries;
-    const { data: userSegments } = segments;
+    const { data: funnelData } = useSearchFunnel();
+    const { data: topQueries } = useTopQueries();
+    const { data: userSegments } = useUserSegments();
 
     /** What to show in place of an empty list */
-    const emptyText = (name: string, { data, isError, isPaused }: { data?: unknown[]; isError: boolean; isPaused: boolean }) =>
-        data ? `No ${name} in this period` : isError || isPaused ? `The ${name} could not be loaded` : `Loading ${name}…`;
+    const emptyText = (name: string, data?: unknown[]) =>
+        data ? `No ${name} in this period` : `Loading ${name}…`;
 
     // Funnel totals
     const funnel = funnelData && summarizeFunnel(funnelData);
@@ -168,9 +166,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                                     />
                                 ) : (
                                     <p className="text-sm text-center" style={{ color: 'var(--text-muted)' }}>
-                                        {funnel
-                                            ? 'No searches recorded in the last 7 days'
-                                            : funnelFailed || funnelPaused ? 'Search data could not be loaded' : 'Loading search data…'}
+                                        {funnel ? 'No searches recorded in the last 7 days' : 'Loading search data…'}
                                     </p>
                                 )}
                             </div>
@@ -261,7 +257,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                             </div>
                             {!topQueries?.length && (
                                 <p className="px-6 py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                                    {emptyText('queries', queries)}
+                                    {emptyText('queries', topQueries)}
                                 </p>
                             )}
                         </div>
@@ -278,7 +274,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                     >
                         {!userSegments?.length && (
                             <p className="py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                                {emptyText('segments', segments)}
+                                {emptyText('segments', userSegments)}
                             </p>
                         )}
                         <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-4" staggerDelay={0.08} initialDelay={0.1}>

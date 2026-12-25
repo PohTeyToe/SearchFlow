@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChurnBadge } from './ChurnBadge';
 import { Badge } from '../ui/Badge';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
-import { describeFactor, churnRiskLevel, formatRelativeTime, parseTimestamp } from '../../utils';
+import { describeFactor, churnRiskLevel, formatRelativeTime } from '../../utils';
 import type { User, UserSegment2 } from '../../types';
 
 interface UserTableProps {
@@ -258,7 +258,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                     cmp = a.churnPrediction.probability - b.churnPrediction.probability;
                     break;
                 case 'lastActive':
-                    cmp = parseTimestamp(a.lastActive).getTime() - parseTimestamp(b.lastActive).getTime();
+                    cmp = new Date(a.lastActive).getTime() - new Date(b.lastActive).getTime();
                     break;
                 case 'segment':
                     cmp = a.segment.localeCompare(b.segment);

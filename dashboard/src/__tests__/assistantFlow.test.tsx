@@ -61,25 +61,6 @@ describe('assistant conversation', () => {
         const followUp = await screen.findByPlaceholderText('Ask another question...');
         await waitFor(() => expect(followUp).toHaveFocus());
     });
-
-    // Safari reports the Enter that confirms composed text as keyCode 229, with isComposing already false
-    it.each([{ isComposing: true }, { keyCode: 229 }])('does not send text while an input method is composing: %o', async (composing) => {
-        const answer = deferredAnswer();
-        render(<CommandPalette />);
-        const input = screen.getByPlaceholderText(PLACEHOLDER);
-        fireEvent.change(input, { target: { value: 'half typed' } });
-        fireEvent.keyDown(input, { key: 'Enter', ...composing });
-        expect(ask).not.toHaveBeenCalled();
-        type('question');
-        await act(async () => answer.resolve('ANSWER'));
-        const followUp = await screen.findByPlaceholderText('Ask another question...');
-        fireEvent.change(followUp, { target: { value: 'half typed' } });
-        fireEvent.keyDown(followUp, { key: 'Enter', ...composing });
-        expect(ask).toHaveBeenCalledTimes(1);
-        deferredAnswer();
-        fireEvent.keyDown(followUp, { key: 'Enter' });
-        expect(ask).toHaveBeenCalledTimes(2);
-    });
 });
 
 describe('palette keyboard and pointer', () => {
