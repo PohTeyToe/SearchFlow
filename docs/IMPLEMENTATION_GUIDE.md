@@ -659,7 +659,7 @@ sleep 30
 
 # Generate events
 echo "📊 Generating 10,000 events..."
-docker compose exec event-generator python -m src.main --count 10000
+docker compose exec event-generator python -m src.main --count 10000 --rate 1000
 
 # Run pipeline
 echo "⚙️ Running ingestion..."

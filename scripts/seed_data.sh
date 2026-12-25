@@ -16,7 +16,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-data/raw}"
 
 if [ "${1:-}" = "--docker" ]; then
     echo "Running seed inside Docker container..."
-    docker compose exec event-generator python -m src.main --count 10000
+    docker compose exec event-generator python -m src.main --count 10000 --rate 1000
     echo ""
     echo "Seed complete. Check data/raw/ for output files."
     exit 0

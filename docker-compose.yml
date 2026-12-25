@@ -81,8 +81,9 @@ services:
   airflow-init:
     <<: *airflow-common
     container_name: searchflow-airflow-init
-    entrypoint: /bin/bash
+    # Through the image's own entrypoint, which gives your user a name inside the container
     command:
+      - bash
       - -c
       - |
         airflow db init
@@ -264,7 +265,7 @@ services:
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
       interval: 10s
       timeout: 10s
       retries: 5

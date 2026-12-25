@@ -49,7 +49,7 @@ done
 echo ""
 
 echo "📊 Step 2/5: Generating sample events..."
-docker compose exec -T event-generator python -m src.main --mode once --count 10000 --output file
+docker compose exec -T event-generator python -m src.main --mode once --count 10000 --rate 1000 --output file
 echo -e "${GREEN}✓ Generated 10,000 events${NC}"
 echo ""
 

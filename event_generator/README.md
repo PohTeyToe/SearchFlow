@@ -52,7 +52,7 @@ All configuration via environment variables:
 
 ```bash
 # Generate 10,000 events
-python -m src.main --count 10000
+python -m src.main --count 10000 --rate 1000
 
 # Generate with custom rate
 python -m src.main --count 50000 --rate 100
@@ -69,7 +69,7 @@ python -m src.main --mode continuous
 
 ```bash
 # Via docker-compose
-docker compose exec event-generator python -m src.main --count 10000
+docker compose exec event-generator python -m src.main --count 10000 --rate 1000
 
 # Via Make
 make generate

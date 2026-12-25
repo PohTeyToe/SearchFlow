@@ -48,7 +48,7 @@ logs-generator: ## Follow event generator logs
 
 generate: ## Generate 10,000 sample events
 	@echo "📊 Generating 10,000 events..."
-	docker compose exec event-generator python -m src.main --count 10000
+	docker compose exec event-generator python -m src.main --count 10000 --rate 1000
 	@echo "✅ Events generated in data/raw/"
 
 generate-continuous: ## Start continuous event generation (10/sec)
@@ -57,7 +57,7 @@ generate-continuous: ## Start continuous event generation (10/sec)
 
 generate-burst: ## Generate 100,000 events (load test)
 	@echo "📊 Generating 100,000 events for load testing..."
-	docker compose exec event-generator python -m src.main --count 100000 --rate 100
+	docker compose exec event-generator python -m src.main --count 100000 --rate 1000
 
 # ============================================
 # PIPELINE EXECUTION
