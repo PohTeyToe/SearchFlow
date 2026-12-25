@@ -11,12 +11,12 @@ setup: ## Initial project setup
 	@echo "📦 Setting up SearchFlow..."
 	cp -n .env.example .env || true
 	mkdir -p data/raw data/processed
-	docker-compose build
+	docker compose build
 	@echo "✅ Setup complete! Run 'make start' to begin."
 
 start: ## Start all services
 	@echo "🚀 Starting SearchFlow services..."
-	docker-compose up -d
+	docker compose up -d
 	@echo "⏳ Waiting for services to be healthy..."
 	@sleep 30
 	@echo "✅ Services started!"
@@ -25,18 +25,18 @@ start: ## Start all services
 
 stop: ## Stop all services
 	@echo "🛑 Stopping SearchFlow services..."
-	docker-compose down
+	docker compose down
 
 restart: stop start ## Restart all services
 
 logs: ## Follow logs from all services
-	docker-compose logs -f
+	docker compose logs -f
 
 logs-airflow: ## Follow Airflow logs
-	docker-compose logs -f airflow-scheduler airflow-webserver
+	docker compose logs -f airflow-scheduler airflow-webserver
 
 logs-generator: ## Follow event generator logs
-	docker-compose logs -f event-generator
+	docker compose logs -f event-generator
 
 # ============================================
 # DATA GENERATION
@@ -44,16 +44,16 @@ logs-generator: ## Follow event generator logs
 
 generate: ## Generate 10,000 sample events
 	@echo "📊 Generating 10,000 events..."
-	docker-compose exec event-generator python -m src.main --count 10000
+	docker compose exec event-generator python -m src.main --count 10000
 	@echo "✅ Events generated in data/raw/"
 
 generate-continuous: ## Start continuous event generation (10/sec)
 	@echo "📊 Starting continuous event generation..."
-	docker-compose exec -d event-generator python -m src.main --mode continuous
+	docker compose exec -d event-generator python -m src.main --mode continuous
 
 generate-burst: ## Generate 100,000 events (load test)
 	@echo "📊 Generating 100,000 events for load testing..."
-	docker-compose exec event-generator python -m src.main --count 100000 --rate 100
+	docker compose exec event-generator python -m src.main --count 100000 --rate 100
 
 # ============================================
 # PIPELINE EXECUTION
@@ -63,29 +63,29 @@ run-pipeline: ## Run full pipeline (ingest → transform → reverse-etl)
 	@bash scripts/run_pipeline.sh
 
 run-ingest: ## Run ingestion DAG only
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
+	docker compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
 
 run-transform: ## Run transformation DAG only
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_transformation
+	docker compose exec airflow-scheduler airflow dags trigger searchflow_transformation
 
 run-reverse-etl: ## Run reverse-ETL DAG only
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_reverse_etl
+	docker compose exec airflow-scheduler airflow dags trigger searchflow_reverse_etl
 
 # ============================================
 # DBT
 # ============================================
 
 dbt-run: ## Run all dbt models
-	docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt run"
+	docker compose exec airflow-scheduler bash -c "cd /dbt && dbt run"
 
 dbt-test: ## Run all dbt tests
-	docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt test"
+	docker compose exec airflow-scheduler bash -c "cd /dbt && dbt test"
 
 dbt-docs: ## Generate and serve dbt docs
-	docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt docs generate && dbt docs serve --port 8081"
+	docker compose exec airflow-scheduler bash -c "cd /dbt && dbt docs generate && dbt docs serve --port 8081"
 
 dbt-debug: ## Debug dbt connection
-	docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt debug"
+	docker compose exec airflow-scheduler bash -c "cd /dbt && dbt debug"
 
 # ============================================
 # TESTING
@@ -97,7 +97,7 @@ test: ## Run all tests
 	@echo "✅ All tests passed!"
 
 test-data-quality: ## Run data quality checks
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_data_quality
+	docker compose exec airflow-scheduler airflow dags trigger searchflow_data_quality
 
 # ============================================
 # DEMO
@@ -126,20 +126,20 @@ demo: ## Run full demo (setup → generate → pipeline → show results)
 # ============================================
 
 shell-airflow: ## Open shell in Airflow container
-	docker-compose exec airflow-scheduler bash
+	docker compose exec airflow-scheduler bash
 
 shell-duckdb: ## Open DuckDB CLI
-	docker-compose exec airflow-scheduler bash -c "python -c \"import duckdb; conn = duckdb.connect('/data/searchflow.duckdb'); print('DuckDB connected. Use conn.sql() to query.')\""
+	docker compose exec airflow-scheduler bash -c "python -c \"import duckdb; conn = duckdb.connect('/data/searchflow.duckdb'); print('DuckDB connected. Use conn.sql() to query.')\""
 
 psql: ## Open psql to Postgres
-	docker-compose exec postgres psql -U airflow -d searchflow
+	docker compose exec postgres psql -U airflow -d searchflow
 
 redis-cli: ## Open Redis CLI
-	docker-compose exec redis redis-cli
+	docker compose exec redis redis-cli
 
 clean: ## Remove all data and containers
 	@echo "🧹 Cleaning up..."
-	docker-compose down -v
+	docker compose down -v
 	rm -rf data/raw/* data/processed/*
 	@echo "✅ Clean complete!"
 

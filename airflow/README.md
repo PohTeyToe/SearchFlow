@@ -116,7 +116,7 @@ check_drift → evaluate_drift → [trigger_retrain | retrain_paused | skip_retr
 
 ```bash
 # Via docker-compose
-docker-compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
+docker compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
 
 # Via Make
 make run-ingest
@@ -127,8 +127,8 @@ make run-reverse-etl
 ### View DAG Status
 
 ```bash
-docker-compose exec airflow-scheduler airflow dags list
-docker-compose exec airflow-scheduler airflow dags list-runs -d searchflow_ingestion
+docker compose exec airflow-scheduler airflow dags list
+docker compose exec airflow-scheduler airflow dags list-runs -d searchflow_ingestion
 ```
 
 ### Access Airflow UI
@@ -143,12 +143,12 @@ docker-compose exec airflow-scheduler airflow dags list-runs -d searchflow_inges
 
 ```bash
 # Check for import errors
-docker-compose exec airflow-scheduler airflow dags list-import-errors
+docker compose exec airflow-scheduler airflow dags list-import-errors
 ```
 
 ### Task failed
 
 ```bash
 # View task logs
-docker-compose logs airflow-scheduler | grep ERROR
+docker compose logs airflow-scheduler | grep ERROR
 ```

@@ -1,7 +1,7 @@
 # Docker Compose Development Overrides
 #
 # Usage:
-#   docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 #
 # This file adds development conveniences on top of the base compose file:
 #   - Volume mounts for live code reloading

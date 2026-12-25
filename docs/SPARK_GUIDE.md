@@ -36,7 +36,7 @@ Run them with `-u root`, as below: `spark-submit` needs a home directory, which 
 ### Running
 
 ```bash
-docker-compose exec -u root spark spark-submit /app/session_analysis.py \
+docker compose exec -u root spark spark-submit /app/session_analysis.py \
   --data-dir /data/raw --output-dir /data/spark_output
 ```
 
@@ -69,7 +69,7 @@ Weighted composite (0-100): sessions (20%), clicks (30%), conversions (40%), low
 ### Running
 
 ```bash
-docker-compose exec -u root spark spark-submit /app/user_segmentation.py \
+docker compose exec -u root spark spark-submit /app/user_segmentation.py \
   --input-dir /data/spark_output --output-dir /data/spark_output
 ```
 

@@ -22,7 +22,7 @@ interrupted() {
 
 airflow_cli() {
     # -T works without a terminal. timeout ends a command that hangs, not the DAG run.
-    docker-compose exec -T airflow-scheduler timeout 120 airflow "$@" < /dev/null
+    docker compose exec -T airflow-scheduler timeout 120 airflow "$@" < /dev/null
 }
 
 run_state() {

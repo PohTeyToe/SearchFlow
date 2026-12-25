@@ -22,7 +22,7 @@ if ! docker info > /dev/null 2>&1; then
 fi
 
 echo "📦 Step 1/5: Starting services..."
-docker-compose up -d
+docker compose up -d
 echo -e "${GREEN}✓ Services started${NC}"
 echo ""
 
@@ -45,7 +45,7 @@ done
 echo ""
 
 echo "📊 Step 2/5: Generating sample events..."
-docker-compose exec -T event-generator python -m src.main --mode once --count 10000 --output file
+docker compose exec -T event-generator python -m src.main --mode once --count 10000 --output file
 echo -e "${GREEN}✓ Generated 10,000 events${NC}"
 echo ""
 
@@ -67,7 +67,7 @@ echo "  📈 Metabase:      http://localhost:3000"
 echo "                    (First-time setup required)"
 echo ""
 echo "Sample DuckDB queries to try:"
-echo "  docker-compose exec airflow-scheduler python -c \""
+echo "  docker compose exec airflow-scheduler python -c \""
 echo "  import duckdb"
 echo "  conn = duckdb.connect('/data/searchflow.duckdb')"
 echo "  print(conn.execute('SELECT COUNT(*) FROM raw.search_events').fetchone())"

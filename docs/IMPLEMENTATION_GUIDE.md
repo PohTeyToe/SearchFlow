@@ -619,27 +619,27 @@ class UserSegmentsSync:
 
 setup:
 	cp .env.example .env
-	docker-compose build
+	docker compose build
 
 start:
-	docker-compose up -d
+	docker compose up -d
 
 stop:
-	docker-compose down
+	docker compose down
 
 generate-events:
-	docker-compose exec event-generator python -m src.main --duration 60
+	docker compose exec event-generator python -m src.main --duration 60
 
 run-pipeline:
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
+	docker compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
 	sleep 30
-	docker-compose exec airflow-scheduler airflow dags trigger searchflow_transformation
+	docker compose exec airflow-scheduler airflow dags trigger searchflow_transformation
 
 test:
-	docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt test"
+	docker compose exec airflow-scheduler bash -c "cd /dbt && dbt test"
 
 logs:
-	docker-compose logs -f
+	docker compose logs -f
 
 demo:
 	./scripts/run_demo.sh
@@ -654,24 +654,24 @@ Create `scripts/run_demo.sh`:
 echo "🚀 Starting SearchFlow Demo..."
 
 # Start services
-docker-compose up -d
+docker compose up -d
 sleep 30
 
 # Generate events
 echo "📊 Generating 10,000 events..."
-docker-compose exec event-generator python -m src.main --count 10000
+docker compose exec event-generator python -m src.main --count 10000
 
 # Run pipeline
 echo "⚙️ Running ingestion..."
-docker-compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
+docker compose exec airflow-scheduler airflow dags trigger searchflow_ingestion
 sleep 60
 
 echo "🔄 Running transformations..."
-docker-compose exec airflow-scheduler airflow dags trigger searchflow_transformation
+docker compose exec airflow-scheduler airflow dags trigger searchflow_transformation
 sleep 120
 
 echo "📤 Running reverse-ETL..."
-docker-compose exec airflow-scheduler airflow dags trigger searchflow_reverse_etl
+docker compose exec airflow-scheduler airflow dags trigger searchflow_reverse_etl
 sleep 30
 
 # Show results
@@ -686,7 +686,7 @@ echo "   - Metabase: http://localhost:3000"
 
 After each phase, verify:
 
-- [ ] **Phase 1**: `docker-compose up` starts all services without errors
+- [ ] **Phase 1**: `docker compose up` starts all services without errors
 - [ ] **Phase 2**: Event generator produces valid JSON events
 - [ ] **Phase 3**: Airflow DAGs appear in UI and can be triggered
 - [ ] **Phase 4**: `dbt run` completes without errors

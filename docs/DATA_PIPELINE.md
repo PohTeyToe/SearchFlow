@@ -177,7 +177,7 @@ main_marketing.*      -- Reverse-ETL source tables
 
 ```bash
 # Inside the Airflow container
-docker-compose exec airflow-scheduler bash
+docker compose exec airflow-scheduler bash
 
 cd /dbt
 
@@ -295,7 +295,7 @@ python -c "import duckdb; c=duckdb.connect('/data/searchflow.duckdb'); print(c.s
 Check the event generator container is running:
 
 ```bash
-docker-compose logs event-generator
+docker compose logs event-generator
 ```
 
 Verify files exist in `data/raw/`:

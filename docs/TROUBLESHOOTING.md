@@ -8,15 +8,15 @@ Common issues and solutions for SearchFlow.
 
 ```bash
 # Check container status
-docker-compose ps
+docker compose ps
 
 # View logs
-docker-compose logs
+docker compose logs
 
 # Restart with fresh build
-docker-compose down -v
-docker-compose build --no-cache
-docker-compose up -d
+docker compose down -v
+docker compose build --no-cache
+docker compose up -d
 ```
 
 ### Port already in use
@@ -48,17 +48,17 @@ docker system prune -a --volumes
 
 ```bash
 # Check for import errors
-docker-compose exec airflow-scheduler airflow dags list-import-errors
+docker compose exec airflow-scheduler airflow dags list-import-errors
 
 # Refresh DAGs
-docker-compose exec airflow-scheduler airflow dags reserialize
+docker compose exec airflow-scheduler airflow dags reserialize
 ```
 
 ### Task stuck in "running"
 
 ```bash
 # Clear task state
-docker-compose exec airflow-scheduler airflow tasks clear searchflow_ingestion -t ingest_search_events -y
+docker compose exec airflow-scheduler airflow tasks clear searchflow_ingestion -t ingest_search_events -y
 ```
 
 ### Can't login to Airflow UI
@@ -69,7 +69,7 @@ docker-compose exec airflow-scheduler airflow tasks clear searchflow_ingestion -
 If password doesn't work, reset it:
 
 ```bash
-docker-compose exec airflow-webserver airflow users reset-password -u admin -p admin
+docker compose exec airflow-webserver airflow users reset-password -u admin -p admin
 ```
 
 ---
@@ -80,24 +80,24 @@ docker-compose exec airflow-webserver airflow users reset-password -u admin -p a
 
 ```bash
 # Debug connection
-docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt debug"
+docker compose exec airflow-scheduler bash -c "cd /dbt && dbt debug"
 ```
 
 ### Model compilation error
 
 ```bash
 # Compile without running
-docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt compile"
+docker compose exec airflow-scheduler bash -c "cd /dbt && dbt compile"
 
 # Run single model
-docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt run -s model_name"
+docker compose exec airflow-scheduler bash -c "cd /dbt && dbt run -s model_name"
 ```
 
 ### Tests failing
 
 ```bash
 # Run tests with verbose output
-docker-compose exec airflow-scheduler bash -c "cd /dbt && dbt test --store-failures"
+docker compose exec airflow-scheduler bash -c "cd /dbt && dbt test --store-failures"
 ```
 
 Common test failures:
@@ -125,7 +125,7 @@ Error: database is locked
 
 ```bash
 # Connect to DuckDB interactively
-docker-compose exec airflow-scheduler python -c "
+docker compose exec airflow-scheduler python -c "
 import duckdb
 conn = duckdb.connect('/data/searchflow.duckdb')
 print(conn.execute('SHOW TABLES').fetchall())
@@ -141,13 +141,13 @@ print(conn.execute('SHOW TABLES').fetchall())
 Check output directory exists:
 
 ```bash
-docker-compose exec event-generator ls -la /data/raw/
+docker compose exec event-generator ls -la /data/raw/
 ```
 
 Check logs:
 
 ```bash
-docker-compose logs event-generator
+docker compose logs event-generator
 ```
 
 ### Events not being ingested
@@ -155,7 +155,7 @@ docker-compose logs event-generator
 Verify JSONL format:
 
 ```bash
-docker-compose exec event-generator head -1 /data/raw/search_events.jsonl | python -m json.tool
+docker compose exec event-generator head -1 /data/raw/search_events.jsonl | python -m json.tool
 ```
 
 ---
@@ -199,15 +199,15 @@ npm run dev -- --port 3001
 Check the ML engine logs for loading errors:
 
 ```bash
-docker-compose logs ml-engine | grep "not loaded"
+docker compose logs ml-engine | grep "not loaded"
 ```
 
 If a model file is missing, the API falls back to mock responses. Verify model artifacts exist:
 
 ```bash
-docker-compose exec ml-engine ls -la /app/models/recommendation/
-docker-compose exec ml-engine ls -la /app/models/sentiment/
-docker-compose exec ml-engine ls -la /app/models/churn/
+docker compose exec ml-engine ls -la /app/models/recommendation/
+docker compose exec ml-engine ls -la /app/models/sentiment/
+docker compose exec ml-engine ls -la /app/models/churn/
 ```
 
 ### Getting 500 errors
@@ -215,7 +215,7 @@ docker-compose exec ml-engine ls -la /app/models/churn/
 All error responses include a `request_id` field. Use it to search logs:
 
 ```bash
-docker-compose logs ml-engine | grep "request_id=<YOUR_REQUEST_ID>"
+docker compose logs ml-engine | grep "request_id=<YOUR_REQUEST_ID>"
 ```
 
 ### Testing endpoints manually
@@ -247,10 +247,10 @@ If cached predictions are stale or you need fresh results:
 
 ```bash
 # Flush all cached predictions
-docker-compose exec redis redis-cli FLUSHDB
+docker compose exec redis redis-cli FLUSHDB
 
 # Check cache TTL for a key
-docker-compose exec redis redis-cli TTL "reco:user_42:10"
+docker compose exec redis redis-cli TTL "reco:user_42:10"
 ```
 
 ---
@@ -304,16 +304,16 @@ curl http://localhost:9308/metrics | grep kafka_consumergroup_lag
 
 ```bash
 # Check all services
-docker-compose ps
+docker compose ps
 
 # Follow all logs
-docker-compose logs -f
+docker compose logs -f
 
 # Restart specific service
-docker-compose restart airflow-scheduler
+docker compose restart airflow-scheduler
 
 # Shell into container
-docker-compose exec airflow-scheduler bash
+docker compose exec airflow-scheduler bash
 
 # Check DuckDB tables
 make shell-duckdb

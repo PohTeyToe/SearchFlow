@@ -17,7 +17,7 @@ cd SearchFlow
 chmod +x scripts/setup.sh
 ./scripts/setup.sh
 make start
-docker-compose ps
+docker compose ps
 ```
 
 ### Service URLs
@@ -73,8 +73,8 @@ searchflow-kafka-exporter    Kafka metrics → Prometheus bridge
 Three services use custom Dockerfiles:
 
 ```bash
-docker-compose build
-docker-compose build ml-engine
+docker compose build
+docker compose build ml-engine
 ```
 
 Custom images:
@@ -128,7 +128,7 @@ Key variables:
 ### Using Dev Overrides
 
 ```bash
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 ```
 
 This adds `--reload` to ML engine, debug port 5678, shorter cache TTL, and faster Airflow DAG scanning.
@@ -136,10 +136,10 @@ This adds `--reload` to ML engine, debug port 5678, shorter cache TTL, and faste
 ### Running PySpark Jobs
 
 ```bash
-docker-compose exec -u root spark spark-submit /app/session_analysis.py \
+docker compose exec -u root spark spark-submit /app/session_analysis.py \
   --data-dir /data/raw --output-dir /data/spark_output
 
-docker-compose exec -u root spark spark-submit /app/user_segmentation.py \
+docker compose exec -u root spark spark-submit /app/user_segmentation.py \
   --input-dir /data/spark_output --output-dir /data/spark_output
 ```
 

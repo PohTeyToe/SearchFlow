@@ -36,7 +36,7 @@ if ! command -v docker &> /dev/null; then
 fi
 log_info "Docker installed ($(docker --version | head -c 30))"
 
-if ! command -v docker-compose &> /dev/null && ! docker compose version &> /dev/null; then
+if ! docker compose version &> /dev/null; then
     log_error "Docker Compose is not installed."
     exit 1
 fi
@@ -127,7 +127,7 @@ fi
 echo ""
 echo "Building Docker images (this may take a few minutes)..."
 
-docker-compose build --parallel 2>/dev/null || docker-compose build
+docker compose build --parallel 2>/dev/null || docker compose build
 log_info "Docker images built"
 
 # --------------------------------------------------

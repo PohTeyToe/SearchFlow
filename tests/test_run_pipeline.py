@@ -60,9 +60,9 @@ def interrupt(sent):
         os.kill(os.getpgrp(), signal.SIGTERM)
 
 
-if name in ("curl", "sleep") or [name, *args] in (["docker", "info"], ["docker-compose", "up", "-d"]):
+if name in ("curl", "sleep") or [name, *args] in (["docker", "info"], ["docker", "compose", "up", "-d"]):
     log(name, *args)
-elif args[0] == "exec" and "event-generator" in args:
+elif args[:2] == ["compose", "exec"] and "event-generator" in args:
     log("generate")
 elif "trigger" in args:
     dag = args[-1]
@@ -100,7 +100,7 @@ def run(request, tmp_path):
     tools.mkdir()
     for tool in REAL_TOOLS:
         (tools / tool).symlink_to(shutil.which(tool))
-    for tool in ("curl", "docker", "docker-compose", "sleep"):
+    for tool in ("curl", "docker", "sleep"):
         (tools / tool).write_text(STAND_IN)
         (tools / tool).chmod(0o755)
 

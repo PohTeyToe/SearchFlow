@@ -69,7 +69,7 @@ python -m src.main --mode continuous
 
 ```bash
 # Via docker-compose
-docker-compose exec event-generator python -m src.main --count 10000
+docker compose exec event-generator python -m src.main --count 10000
 
 # Via Make
 make generate

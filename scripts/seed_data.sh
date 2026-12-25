@@ -16,7 +16,7 @@ OUTPUT_DIR="${OUTPUT_DIR:-data/raw}"
 
 if [ "${1:-}" = "--docker" ]; then
     echo "Running seed inside Docker container..."
-    docker-compose exec event-generator python -m src.main --count 10000
+    docker compose exec event-generator python -m src.main --count 10000
     echo ""
     echo "Seed complete. Check data/raw/ for output files."
     exit 0
@@ -39,7 +39,7 @@ if command -v python3 &> /dev/null; then
     python3 "$PROJECT_DIR/scripts/seed_data.py"
 else
     echo "Python not found locally. Using Docker..."
-    docker-compose exec -e OUTPUT_DIR=/data/raw event-generator python -m src.main --count "$((NUM_SESSIONS * 3))"
+    docker compose exec -e OUTPUT_DIR=/data/raw event-generator python -m src.main --count "$((NUM_SESSIONS * 3))"
 fi
 
 echo ""

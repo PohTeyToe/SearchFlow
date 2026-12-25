@@ -110,7 +110,7 @@ Before these lines it prints the counts of the raw tables and of the staging and
 Creates the `searchflow` database with the tables the reverse-ETL writes to, and the `metabase` database. Docker Compose runs it when Postgres starts with an empty volume. With a volume from before that, run it once. "already exists" errors are then harmless:
 
 ```bash
-docker-compose exec -T postgres psql -U airflow < scripts/init_databases.sql
+docker compose exec -T postgres psql -U airflow < scripts/init_databases.sql
 ```
 
 ## Make Shortcuts

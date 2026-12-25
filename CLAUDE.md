@@ -22,7 +22,7 @@ MLflow tracks all training experiments. Evidently monitors drift daily with cond
 Prometheus + Grafana + Loki provide full observability. Docker Compose runs 20 services.
 
 ## Running locally
-docker-compose up -d
+docker compose up -d
 
 ### Service URLs
 - Airflow: http://localhost:8080 (admin/admin)

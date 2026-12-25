@@ -70,7 +70,7 @@ python -m src.main --dry-run
 
 ```bash
 # Via docker-compose
-docker-compose exec reverse-etl python -m src.main --sync all
+docker compose exec reverse-etl python -m src.main --sync all
 
 # Via Make
 make run-reverse-etl

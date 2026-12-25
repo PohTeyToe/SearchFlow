@@ -315,7 +315,7 @@ Training Hybrid Recommendation Engine
 docker build -t searchflow-ml-engine ./ml_engine
 
 # Run with Docker Compose
-docker-compose up ml-engine
+docker compose up ml-engine
 ```
 
 ### Environment Variables
