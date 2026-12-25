@@ -21,11 +21,6 @@ def test_ports_are_only_published_to_this_machine(filename):
     assert [p for p in ports if not str(p[1]).startswith("127.0.0.1:")] == []
 
 
-def test_dashboard_dev_server_only_listens_on_this_machine():
-    """Without a host, Vite uses localhost, the only address the APIs accept calls from."""
-    assert "host:" not in (ROOT / "dashboard" / "vite.config.ts").read_text()
-
-
 def test_ml_api_key_reaches_the_api_and_its_client():
     services = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
 

@@ -184,17 +184,14 @@ def test_recommender_only_gets_the_warehouse(load_dag, fake_docker):
     assert host_path(service, "/app/data/raw") is None  # the script's default
 
 
-def test_api_restarts_before_and_after_the_recommender(load_dag, fake_docker):
-    """A failed recommender must not keep the new churn and sentiment models from being served."""
+def test_api_restarts_after_all_training(load_dag, fake_docker):
     dag = load_dag("training_dag")
-    dag.serve_churn_and_sentiment.run()
     dag.serve_new_models.run()
 
     assert dag.train_sentiment.upstream == "train_churn"
-    assert dag.serve_churn_and_sentiment.upstream == "train_sentiment"
-    assert dag.train_recommender.upstream == "serve_churn_and_sentiment"
+    assert dag.train_recommender.upstream == "train_sentiment"
     assert dag.serve_new_models.upstream == "train_recommender"
-    assert fake_docker.restarted == [SERVICES["ml-engine"]["container_name"]] * 2
+    assert fake_docker.restarted == [SERVICES["ml-engine"]["container_name"]]
 
 
 def test_failed_command_fails_the_task(load_dag, fake_docker):

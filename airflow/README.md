@@ -76,13 +76,13 @@ start → sync_user_segments → sync_recommendations → end
 **File**: `dags/training_dag.py`
 
 ```
-train_churn → train_sentiment → serve_churn_and_sentiment → train_recommender → serve_new_models
+train_churn → train_sentiment → train_recommender → serve_new_models
 ```
 
 - **Starts paused on a new installation**, because it replaces the models in `ml_engine/models`, including models trained by hand. Switch it on in the Airflow UI or with `airflow dags unpause searchflow_training`. The first run starts right away
 - Runs models via `docker exec` into ml-engine container
 - MLflow tracking for all training runs
-- Restarts ml-engine after churn and sentiment and again after the recommender, because the API only loads models at startup
+- Restarts ml-engine at the end, because the API only loads models at startup
 - SLA: 30 minutes per task
 
 ### 5. Monitoring DAG

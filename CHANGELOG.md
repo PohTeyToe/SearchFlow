@@ -15,11 +15,10 @@ All notable changes to SearchFlow are documented in this file.
 - The recommender no longer trains on made-up users when the warehouse is locked, unreadable or empty. It fails, and the scheduled task is retried. Hand runs without a warehouse now need `--synthetic`
 - The ML engine health check works, so the search assistant starts. It needed curl, which the image does not have
 - `ML_API_KEY` from `.env` reaches the ML engine in Docker, and the search assistant sends it. A key that was set but ignored until now takes effect. To upgrade, run `docker-compose build ml-engine search-assistant`
-- New churn and sentiment models are served even if the recommender fails
 - The Spark image builds again. It uses `bitnamilegacy/spark:3.5`, because `bitnami/spark` was removed from Docker Hub. The documented job commands now run as root, without which `spark-submit` fails
 
 ### Changed
-- All published ports and the dashboard dev server only accept connections from the machine that runs Docker. From elsewhere use an SSH tunnel, see `docs/DEPLOYMENT.md`
+- All published ports only accept connections from the machine that runs Docker. From elsewhere use an SSH tunnel, see `docs/DEPLOYMENT.md`
 
 ## [0.9.0] - 2025-04-02
 
