@@ -38,7 +38,7 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
                   textAlign: 'right',
                   paddingLeft: '12ch',
                   fontSize: 11,
-                  color: isIncrease ? 'var(--text-muted)' : 'var(--danger)',
+                  color: isIncrease ? 'var(--text-muted)' : 'var(--danger-text)',
                   marginBottom: 2,
                 }}
               >

@@ -206,7 +206,7 @@ export const MetricsPage: React.FC = () => {
                                                 {metric.testName}
                                             </span>
                                             {metric.message && (
-                                                <p className="text-xs mt-0.5" style={{ color: metric.status === 'fail' ? 'var(--danger)' : 'var(--text-muted)' }}>
+                                                <p className="text-xs mt-0.5" style={{ color: metric.status === 'fail' ? 'var(--danger-text)' : 'var(--text-muted)' }}>
                                                     {metric.message}
                                                 </p>
                                             )}
@@ -294,9 +294,9 @@ export const MetricsPage: React.FC = () => {
                                             className="text-xs font-medium tabular-nums"
                                             style={{
                                                 color: rc.deltaPercent > 0
-                                                    ? 'var(--success)'
+                                                    ? 'var(--success-text)'
                                                     : rc.deltaPercent < 0
-                                                        ? 'var(--danger)'
+                                                        ? 'var(--danger-text)'
                                                         : 'var(--text-muted)',
                                             }}
                                         >

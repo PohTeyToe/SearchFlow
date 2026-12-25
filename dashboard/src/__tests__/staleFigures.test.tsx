@@ -64,7 +64,7 @@ describe('figures that stop updating', () => {
         await screen.findByText('Showing 1 of 1 users');
         expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();
         act(() => onlineManager.setOnline(false));
-        expect(screen.getByText('You are offline. Figures may be missing or out of date.')).toBeInTheDocument();
+        expect(screen.getByText('You are offline. Figures may be missing or out of date.')).toHaveClass('text-[var(--warning-text)]');
         await act(async () => onlineManager.setOnline(true));
         await advance(100);
         expect(screen.queryByText(/out of date/)).not.toBeInTheDocument();

@@ -276,7 +276,7 @@ function ResponseView({
                     {toolsUsed.map((tool) => (
                         <span
                             key={tool}
-                            className="inline-flex px-2 py-0.5 rounded-full bg-purple-500/10 text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-500/15"
+                            className="inline-flex max-w-full break-all px-2 py-0.5 rounded-xl bg-purple-500/10 text-[10px] font-medium text-purple-700 dark:text-purple-300 border border-purple-500/15"
                         >
                             {toolLabels.get(tool) ?? tool}
                         </span>

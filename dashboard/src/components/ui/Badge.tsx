@@ -21,11 +21,11 @@ export const Badge: React.FC<BadgeProps> = ({
     const reduced = useReducedMotion();
 
     const variants = {
-        default: 'bg-gray-500/10 text-gray-500',
-        success: 'bg-emerald-500/10 text-emerald-500',
-        warning: 'bg-amber-500/10 text-amber-500',
-        error: 'bg-red-500/10 text-red-500',
-        info: 'bg-blue-500/10 text-blue-500',
+        default: 'bg-gray-500/10 text-gray-600 dark:text-gray-500',
+        success: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-500',
+        warning: 'bg-amber-500/10 text-amber-800 dark:text-amber-500',
+        error: 'bg-red-500/10 text-red-700 dark:text-red-500',
+        info: 'bg-blue-500/10 text-blue-700 dark:text-blue-500',
     };
 
     const sizes = {

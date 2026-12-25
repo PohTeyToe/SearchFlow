@@ -10,9 +10,9 @@ interface RiskGaugeProps {
 }
 
 const RISK_DISPLAY = {
-  low: { label: 'Low Risk', color: 'var(--success)' },
-  medium: { label: 'Medium Risk', color: 'var(--warning)' },
-  high: { label: 'High Risk', color: 'var(--danger)' },
+  low: { label: 'Low Risk', color: 'var(--success)', textColor: 'var(--success-text)' },
+  medium: { label: 'Medium Risk', color: 'var(--warning)', textColor: 'var(--warning-text)' },
+  high: { label: 'High Risk', color: 'var(--danger)', textColor: 'var(--danger-text)' },
 };
 
 function describeArc(cx: number, cy: number, r: number): string {
@@ -29,7 +29,7 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
   const inView = useInView(ref, { once: true });
   const reducedMotion = useReducedMotion();
 
-  const { label, color } = RISK_DISPLAY[churnRiskLevel(probability)];
+  const { label, color, textColor } = RISK_DISPLAY[churnRiskLevel(probability)];
 
   const cx = size / 2;
   const cy = size / 2;
@@ -102,7 +102,7 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
           className="text-2xl font-bold"
           duration={1.2}
         />
-        <span style={{ color, fontSize: 12, fontWeight: 600 }}>{label}</span>
+        <span style={{ color: textColor, fontSize: 12, fontWeight: 600 }}>{label}</span>
       </div>
     </div>
   );

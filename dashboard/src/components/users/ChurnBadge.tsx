@@ -15,9 +15,9 @@ export const ChurnBadge: React.FC<ChurnBadgeProps> = ({ probability, size = 'md'
     const isHighRisk = riskLevel === 'high';
 
     const colors = {
-        low: 'bg-emerald-500/10 text-emerald-500',
-        medium: 'bg-amber-500/10 text-amber-500',
-        high: 'bg-red-500/10 text-red-500',
+        low: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-500',
+        medium: 'bg-amber-500/10 text-amber-800 dark:text-amber-500',
+        high: 'bg-red-500/10 text-red-700 dark:text-red-500',
     };
 
     const dotColors = {

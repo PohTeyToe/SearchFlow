@@ -73,7 +73,7 @@ export const LiveEventsFeed: React.FC = () => {
                     Live Events
                 </span>
                 {isStalled ? (
-                    <span role="status" className="ml-auto text-xs" style={{ color: 'var(--warning)' }}>
+                    <span role="status" className="ml-auto text-xs" style={{ color: 'var(--warning-text)' }}>
                         {data ? 'Updates paused, events may be out of date' : 'Events could not be loaded'}
                     </span>
                 ) : (

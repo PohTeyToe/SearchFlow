@@ -28,8 +28,7 @@ export const DataStatusBanner: React.FC = () => {
     return (
         <div
             role="status"
-            className="sticky top-14 z-20 px-6 py-2 text-xs border-b border-[var(--border-subtle)]"
-            style={{ color: 'var(--warning)', backgroundColor: 'var(--bg-card)' }}
+            className="sticky top-14 z-20 px-6 py-2 text-xs border-b border-[var(--border-subtle)] bg-[var(--bg-card)] text-[var(--warning-text)]"
         >
             {problem} Figures may be missing or out of date.
         </div>

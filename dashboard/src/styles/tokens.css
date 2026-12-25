@@ -30,6 +30,11 @@
   --danger: #ef4444;
   --danger-glow: rgba(239, 68, 68, 0.15);
 
+  /* The same colors as text. The light theme darkens them so small text stays readable. */
+  --success-text: var(--success);
+  --warning-text: var(--warning);
+  --danger-text: var(--danger);
+
   /* Charts */
   --chart-1: #6366f1;
   --chart-2: #10b981;
@@ -88,7 +93,7 @@
 
   --text-primary: #111827;
   --text-secondary: #4b5563;
-  --text-muted: #9ca3af;
+  --text-muted: #636b78;
 
   --accent: #4f46e5;
   --accent-glow: rgba(79, 70, 229, 0.12);
@@ -98,6 +103,10 @@
   --warning: #d97706;
   --danger: #dc2626;
   --danger-glow: rgba(220, 38, 38, 0.12);
+
+  --success-text: #065f46;
+  --warning-text: #92400e;
+  --danger-text: #b91c1c;
 
   --chart-1: #4f46e5;
   --chart-2: #059669;

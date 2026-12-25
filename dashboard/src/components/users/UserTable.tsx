@@ -40,11 +40,12 @@ const SEGMENT_FILTERS: { value: string; label: string }[] = [
 ];
 
 const RISK_COLORS = {
-    low: { fg: 'var(--success)', bg: 'rgba(16, 185, 129, 0.1)' },
-    medium: { fg: 'var(--warning)', bg: 'rgba(245, 158, 11, 0.1)' },
-    high: { fg: 'var(--danger)', bg: 'rgba(239, 68, 68, 0.1)' },
+    low: { fg: 'var(--success)', text: 'var(--success-text)', bg: 'rgba(16, 185, 129, 0.1)' },
+    medium: { fg: 'var(--warning)', text: 'var(--warning-text)', bg: 'rgba(245, 158, 11, 0.1)' },
+    high: { fg: 'var(--danger)', text: 'var(--danger-text)', bg: 'rgba(239, 68, 68, 0.1)' },
 };
 const getRiskColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].fg;
+const getRiskTextColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].text;
 const getRiskBgColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].bg;
 
 interface SortHeaderProps {
@@ -130,7 +131,7 @@ const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }
                     </span>
                     <span
                         className="text-xs font-semibold"
-                        style={{ color: getRiskColor(prob) }}
+                        style={{ color: getRiskTextColor(prob) }}
                     >
                         {(prob * 100).toFixed(0)}%
                     </span>
@@ -182,7 +183,7 @@ const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }
                                         </span>
                                         <span
                                             className="text-xs font-mono"
-                                            style={{ color: barColor }}
+                                            style={{ color: factor.direction === 'increases' ? 'var(--danger-text)' : 'var(--success-text)' }}
                                         >
                                             {factor.direction === 'increases' ? '+' : '\u2212'}
                                             {Math.abs(factor.value).toFixed(2)}
@@ -295,7 +296,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Search users..."
-                        className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none transition-all duration-200"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg text-sm outline-none placeholder:text-[var(--text-muted)] dark:placeholder:text-gray-400 transition-all duration-200"
                         style={{
                             backgroundColor: 'var(--bg-card)',
                             border: '1px solid var(--border-subtle)',

@@ -124,12 +124,9 @@ export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
 
                                     {/* Value annotation */}
                                     <motion.span
-                                        className="w-16 flex-shrink-0 text-xs font-mono tabular-nums"
-                                        style={{
-                                            color: isPositive
-                                                ? 'rgba(239, 68, 68, 0.9)'
-                                                : 'rgba(16, 185, 129, 0.9)',
-                                        }}
+                                        className={`w-16 flex-shrink-0 text-xs font-mono tabular-nums ${isPositive
+                                            ? 'text-red-700 dark:text-red-500/90'
+                                            : 'text-emerald-800 dark:text-emerald-500/90'}`}
                                         initial={{ opacity: 0 }}
                                         animate={revealed ? { opacity: 1 } : { opacity: 0 }}
                                         transition={{ delay: i * 0.06 + 0.4, duration: 0.3 }}

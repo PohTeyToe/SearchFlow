@@ -15,6 +15,13 @@ const DOT_COLORS: Record<ActivityEvent['type'], string> = {
     booking: 'var(--chart-3, #f59e0b)',
 };
 
+const TEXT_COLORS: Record<ActivityEvent['type'], string> = {
+    search: 'text-[var(--accent)]',
+    click: 'text-[var(--success-text)]',
+    abandonment: 'text-[var(--danger-text)]',
+    booking: 'text-amber-800 dark:text-amber-500',
+};
+
 const TYPE_LABELS: Record<ActivityEvent['type'], string> = {
     search: 'Search',
     click: 'Click',
@@ -69,8 +76,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ events }) =>
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-2">
                                             <span
-                                                className="text-xs font-medium uppercase tracking-wide"
-                                                style={{ color: DOT_COLORS[event.type] }}
+                                                className={`text-xs font-medium uppercase tracking-wide ${TEXT_COLORS[event.type]}`}
                                             >
                                                 {TYPE_LABELS[event.type]}
                                             </span>
