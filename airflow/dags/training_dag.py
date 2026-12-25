@@ -57,9 +57,9 @@ with DAG(
         ],
     )
 
-    # Reads the warehouse, or made-up users if it cannot. Do not pass
-    # --data-dir /data/raw here: with the Booking.com download present, the
-    # model's dense user x city table needs tens of GB of memory.
+    # Fails, and is retried, if the warehouse is locked or unreadable. Do not
+    # pass --data-dir /data/raw here: with the Booking.com download present,
+    # the model's dense user x city table needs tens of GB of memory.
     train_recommender = PythonOperator(
         task_id="train_recommender",
         python_callable=run_in_ml_engine,
@@ -68,6 +68,8 @@ with DAG(
             "--duckdb-path", "/data/searchflow.duckdb",
             "--model-path", "/app/models/recommendation",
         ],
+        # Ingestion locks the warehouse every 5 minutes, so do not retry in step with it
+        retry_delay=timedelta(minutes=7),
     )
 
     serve_new_models = PythonOperator(

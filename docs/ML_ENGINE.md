@@ -264,8 +264,11 @@ cd ml_engine
 # Install dependencies
 pip install -r requirements.txt
 
-# Train recommendation model
+# Train recommendation model. Fails if the warehouse is locked, unreadable or empty
 python -m src.training.train_recommender
+
+# The same on made-up users, recorded as "synthetic" in MLflow and /model-metrics
+python -m src.training.train_recommender --synthetic
 
 # Train sentiment model (TF-IDF, fast)
 python -m src.training.train_sentiment

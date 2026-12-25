@@ -163,7 +163,7 @@ class TestMLflowRecommenderIntegration:
     def test_creates_experiment(self, mlflow_tmp, model_path):
         from src.training.train_recommender import train_recommender
 
-        train_recommender(model_path=model_path)
+        train_recommender(model_path=model_path, synthetic=True)
 
         experiment = mlflow.get_experiment_by_name("recommendations")
         assert experiment is not None
@@ -171,7 +171,7 @@ class TestMLflowRecommenderIntegration:
     def test_logs_metrics(self, mlflow_tmp, model_path):
         from src.training.train_recommender import train_recommender
 
-        train_recommender(model_path=model_path)
+        train_recommender(model_path=model_path, synthetic=True)
 
         runs = mlflow.search_runs(experiment_names=["recommendations"])
         assert len(runs) >= 1
@@ -181,7 +181,7 @@ class TestMLflowRecommenderIntegration:
     def test_logs_model_artifact(self, mlflow_tmp, model_path):
         from src.training.train_recommender import train_recommender
 
-        train_recommender(model_path=model_path)
+        train_recommender(model_path=model_path, synthetic=True)
 
         runs = mlflow.search_runs(experiment_names=["recommendations"])
         run_id = runs.iloc[0]["run_id"]

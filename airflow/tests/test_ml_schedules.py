@@ -171,12 +171,12 @@ def test_training_uses_mounted_paths_the_api_reads(load_dag, fake_docker, task, 
     assert host_path(service, results) == "ml_engine/training_results"
 
 
-def test_recommender_is_not_given_the_booking_com_data(load_dag, fake_docker):
-    """Its dense user x city table for that download needs tens of GB of memory."""
+def test_recommender_only_gets_the_warehouse(load_dag, fake_docker):
+    """The dense user x city table for the Booking.com download needs tens of GB of memory."""
     load_dag("training_dag").train_recommender.run()
 
     service, options = only_run(fake_docker)
-    assert "--data-dir" not in options
+    assert set(options) == {"--duckdb-path", "--model-path"}  # no --data-dir or --synthetic
     assert host_path(service, "/app/data/raw") is None  # the script's default
 
 

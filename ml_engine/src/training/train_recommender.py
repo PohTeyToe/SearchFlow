@@ -9,7 +9,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 import mlflow
 import mlflow.sklearn
@@ -93,7 +93,6 @@ def load_interaction_data(duckdb_path: str) -> pd.DataFrame:
     )
     """
 
-    # A failed query must raise: train_recommender then records its data as synthetic
     try:
         return conn.execute(query).fetchdf()
     finally:
@@ -134,6 +133,30 @@ def generate_synthetic_interactions(n_users: int = 5000, n_items: int = 50) -> p
     return pd.DataFrame(interactions)
 
 
+def load_training_data(
+    duckdb_path: str, data_dir: str, synthetic: bool = False
+) -> Tuple[pd.DataFrame, str]:
+    """Return the interactions to train on and the name of their source.
+
+    Made-up users are only used on request. A locked, unreadable or empty
+    warehouse raises, so the current model stays in place.
+    """
+    if synthetic:
+        return generate_synthetic_interactions(), "synthetic"
+
+    booking_data = load_booking_com_trips(data_dir)
+    if booking_data is not None:
+        return booking_data, "booking_com"
+
+    interactions_df = load_interaction_data(duckdb_path)
+    if interactions_df.empty:
+        raise ValueError(
+            f"No searches or clicks by known users in {duckdb_path}. "
+            "Run the pipeline first, or pass --synthetic to train on made-up users."
+        )
+    return interactions_df, "warehouse"
+
+
 def generate_item_features(items: list) -> pd.DataFrame:
     """Generate item feature matrix."""
     np.random.seed(42)
@@ -157,6 +180,7 @@ def train_recommender(
     duckdb_path: str = "/data/searchflow.duckdb",
     model_path: str = "./models/recommendation",
     data_dir: str = "data/raw",
+    synthetic: bool = False,
 ):
     """Train and save the recommendation model."""
     tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", "http://localhost:5000")
@@ -168,25 +192,10 @@ def train_recommender(
     print("Training Hybrid Recommendation Engine")
     print("=" * 50)
 
-    # Try real data sources in order, fall back to synthetic
     print("\n[1/4] Loading interaction data...")
-    data_source = "synthetic"
+    interactions_df, data_source = load_training_data(duckdb_path, data_dir, synthetic)
 
-    # Try Booking.com dataset first
-    booking_data = load_booking_com_trips(data_dir)
-    if booking_data is not None:
-        interactions_df = booking_data
-        data_source = "booking_com"
-        print(f"  Loaded Booking.com trip data ({len(interactions_df):,} interactions)")
-    else:
-        # Try DuckDB warehouse
-        try:
-            interactions_df = load_interaction_data(duckdb_path)
-            data_source = "warehouse"
-        except Exception as e:
-            print(f"  Using synthetic data (no real data available): {e}")
-            interactions_df = generate_synthetic_interactions()
-
+    print(f"  Source: {data_source}")
     print(f"  Loaded {len(interactions_df):,} interactions")
     print(f"  Users: {interactions_df['user_id'].nunique():,}")
     print(f"  Items: {interactions_df['item_id'].nunique():,}")
@@ -308,6 +317,7 @@ if __name__ == "__main__":
     parser.add_argument("--duckdb-path", default="/data/searchflow.duckdb")
     parser.add_argument("--model-path", default="./models/recommendation")
     parser.add_argument("--data-dir", default="data/raw")
+    parser.add_argument("--synthetic", action="store_true", help="train on made-up users")
     args = parser.parse_args()
 
-    train_recommender(args.duckdb_path, args.model_path, args.data_dir)
+    train_recommender(args.duckdb_path, args.model_path, args.data_dir, args.synthetic)
