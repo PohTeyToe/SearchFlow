@@ -63,7 +63,8 @@ def ingest_events(event_type: str, **context):
 
     # Read and insert events
     batch_id = context['run_id']
-    rows_ingested = 0
+    count_rows = f"SELECT COUNT(*) FROM raw.{event_type}_events"
+    rows_before = conn.execute(count_rows).fetchone()[0]
 
     with open(source_file, 'r') as f:
         for line in f:
@@ -78,15 +79,16 @@ def ingest_events(event_type: str, **context):
                         (event_id, payload, source_file, batch_id)
                         VALUES (?, ?, ?, ?)
                     """, [event_id, json.dumps(event), str(source_file), batch_id])
-                    rows_ingested += 1
 
             except json.JSONDecodeError:
                 print("Skipping invalid JSON line")
                 continue
 
+    # Every run reads the whole file again, so only the table says how many events are new
+    rows_ingested = conn.execute(count_rows).fetchone()[0] - rows_before
     conn.close()
 
-    print(f"Ingested {rows_ingested} {event_type} events")
+    print(f"Ingested {rows_ingested} new {event_type} events")
 
     # Push metrics to XCom for downstream tasks
     context['task_instance'].xcom_push(
