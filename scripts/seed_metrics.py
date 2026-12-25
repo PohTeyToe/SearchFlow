@@ -6,7 +6,6 @@ Usage: python scripts/seed_metrics.py [--duration 300] [--port 9999]
 import argparse
 import json
 import random
-import signal
 import time
 from pathlib import Path
 
@@ -18,12 +17,18 @@ from prometheus_client import (
     start_http_server,
 )
 
-# Prometheus watches this file (file_sd_configs). In Git it is [], which means no target
+# Write seed targets file for Prometheus file_sd_configs
 SEED_TARGETS_PATH = Path(__file__).parent.parent / "monitoring" / "prometheus" / "seed_targets.json"
 
 
-def write_seed_targets(targets: list):
-    SEED_TARGETS_PATH.write_text(json.dumps(targets) + "\n", newline="\n")
+def write_seed_targets(port: int):
+    targets = [{"targets": [f"host.docker.internal:{port}"]}]
+    SEED_TARGETS_PATH.write_text(json.dumps(targets))
+
+
+def clear_seed_targets():
+    # Git tracks this file with an empty list in it
+    SEED_TARGETS_PATH.write_text("[]\n")
 
 
 def main():
@@ -58,24 +63,17 @@ def main():
     kafka_brokers = Gauge("kafka_brokers", "Active brokers")
     kafka_partitions = Gauge("kafka_topic_partitions", "Topic partitions", ["topic"])
 
-    # Record stop signals instead of raising, so setup and cleanup always finish
-    stops = []
-    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
-        sig = getattr(signal, name, None)  # Windows has no SIGHUP
-        if sig and signal.getsignal(sig) != signal.SIG_IGN:  # keep nohup working
-            signal.signal(sig, lambda *_: stops.append(True))
-
     # Start server
     start_http_server(args.port)
+    write_seed_targets(args.port)
+    print(f"Metrics server running on :{args.port}, Prometheus targets written")
 
     endpoints = ["/health", "/churn/{user_id}", "/recommend/{user_id}", "/sentiment", "/model-metrics"]
     dag_ids = ["searchflow_ingestion", "searchflow_transformation", "searchflow_reverse_etl", "searchflow_training"]
 
     try:
-        write_seed_targets([{"targets": [f"host.docker.internal:{args.port}"]}])
-        print(f"Metrics server running on :{args.port}, targets written to {SEED_TARGETS_PATH.name}")
         start = time.time()
-        while not stops and time.time() - start < args.duration:
+        while time.time() - start < args.duration:
             # Simulate HTTP traffic
             for ep in endpoints:
                 n = random.randint(1, 20)
@@ -104,13 +102,12 @@ def main():
             kafka_brokers.set(1)
             kafka_partitions.labels(topic="search_events").set(3)
 
-            for _ in range(15):  # Match Prometheus scrape interval
-                if stops:
-                    break
-                time.sleep(1)
+            time.sleep(15)  # Match Prometheus scrape interval
+    except KeyboardInterrupt:
+        pass
     finally:
-        write_seed_targets([])
-        print(f"{SEED_TARGETS_PATH.name} emptied, shutting down")
+        clear_seed_targets()
+        print("Seed targets cleared, shutting down")
 
 
 if __name__ == "__main__":

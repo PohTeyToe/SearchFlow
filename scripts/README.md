@@ -14,6 +14,7 @@ Helper scripts for setup, data management, and verification.
 | `simulate_drift.py` | Run Evidently drift simulations (4 scenarios) |
 | `simulate_incident.py` | Data quality incident simulation and validation |
 | `load_to_duckdb.py` | Load JSONL files to DuckDB warehouse |
+| `load_hotel_bookings.py` | Load the hotel dataset into the DuckDB table that `mart_ml_features` reads |
 | `verify_data.py` | Verify data in raw tables |
 | `verify_marts.py` | Verify transformed mart data |
 

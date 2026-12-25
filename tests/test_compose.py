@@ -62,3 +62,15 @@ def test_env_file_is_copied_from_the_one_that_exists():
     for name in ("README.md", "scripts/setup_local.sh"):
         assert "cp .env.example .env" in (ROOT / name).read_text(), name
     assert (ROOT / ".env.example").is_file()
+
+
+def test_prometheus_can_read_the_seed_targets_and_reach_the_host():
+    """Without the folder mount, scripts/seed_metrics.py never reaches Prometheus."""
+    service = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]["prometheus"]
+    config = yaml.safe_load((ROOT / "monitoring" / "prometheus" / "prometheus.yml").read_text())
+    seed = next(job for job in config["scrape_configs"] if job["job_name"] == "seed-metrics")
+    watched = Path(seed["file_sd_configs"][0]["files"][0])
+
+    folders = {target: ROOT / source for source, target, *_ in (v.split(":") for v in service["volumes"])}
+    assert (folders[str(watched.parent)] / watched.name).read_text() == "[]\n"
+    assert "host.docker.internal:host-gateway" in service["extra_hosts"]
