@@ -12,7 +12,7 @@
 | Docker Services | 20 |
 | Python Tests (pytest) | 255 |
 | Dashboard Tests (vitest) | 64 |
-| dbt Tests | 71 |
+| dbt Tests | 117 |
 | Airflow DAGs | 5 |
 | Grafana Dashboards | 4 |
 | ML Models | 3 (churn, sentiment, recommendation) |

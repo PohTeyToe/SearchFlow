@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -12,6 +12,7 @@ const MetricsPage = React.lazy(() => import('./pages/MetricsPage').then(m => ({ 
 const SearchAnalyticsPage = React.lazy(() => import('./pages/SearchAnalyticsPage').then(m => ({ default: m.SearchAnalyticsPage })));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const UsersPage = React.lazy(() => import('./pages/UsersPage').then(m => ({ default: m.UsersPage })));
+const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const UserProfilePage = React.lazy(() => import('./pages/UserProfilePage').then(m => ({ default: m.UserProfilePage })));
 
 function LoadingFallback() {
@@ -56,7 +57,13 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function AnimatedRoutes() {
+/** Sits inside the keyed page wrapper, so it runs once for every page, after the previous one has faded out */
+function ScrollToTop() {
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
+  return null;
+}
+
+export function AnimatedRoutes() {
   const location = useLocation();
   return (
     <AnimatePresence mode="wait">
@@ -67,6 +74,7 @@ function AnimatedRoutes() {
         exit={{ opacity: 0, y: -6 }}
         transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
       >
+        <ScrollToTop />
         <PageErrorBoundary>
           <Suspense fallback={<LoadingFallback />}>
             <Routes location={location}>
@@ -77,6 +85,7 @@ function AnimatedRoutes() {
               <Route path="/users" element={<UsersPage />} />
               <Route path="/users/:userId" element={<UserProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </PageErrorBoundary>

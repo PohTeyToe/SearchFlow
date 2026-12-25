@@ -80,9 +80,9 @@ python scripts/verify_data.py
 
 Output:
 ```
-raw.search_events: 6,542 rows
-raw.click_events: 1,962 rows
-raw.conversion_events: 196 rows
+raw.search_events: 6,110 rows
+raw.click_events: 3,541 rows
+raw.conversion_events: 349 rows
 ```
 
 It opens `data/searchflow.duckdb` under the current folder read-only. An empty table shows 0 rows. If the database or a table cannot be read, the command exits with status 1. For a table, it prints only the DuckDB error type, because the full message can quote stored values. `CatalogException` usually means that the table is missing. Counting does not read every stored value, so a bad value can go unnoticed. `dbt run` and `dbt test` check more.
@@ -97,10 +97,10 @@ python scripts/verify_marts.py
 
 Output:
 ```
-main_analytics.fct_search_funnel: 170 rows
-main_analytics.dim_users: 1,607 rows
-main_marketing.mart_user_segments: 1,607 rows
-main_marketing.mart_recommendations: 67 rows
+main_analytics.fct_search_funnel: 634 rows
+main_analytics.dim_users: 1,221 rows
+main_marketing.mart_user_segments: 1,221 rows
+main_marketing.mart_recommendations: 11 rows
 ```
 
 Before these lines it prints the counts of the raw tables and of the staging and intermediate views, and after them one line of totals over the whole funnel table. It handles errors like `verify_data.py`, and exits with status 1 if any of these tables or views cannot be read. It does not check `main_ml.mart_ml_features`, which needs the hotel dataset.

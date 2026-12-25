@@ -30,6 +30,9 @@ const SEGMENT_VARIANTS: Record<UserSegment2, 'success' | 'error' | 'info' | 'def
     abandoned_search: 'warning',
 };
 
+/** Rows shown at first, and added by each "Show more" */
+const PAGE_SIZE = 25;
+
 const SEGMENT_FILTERS: { value: string; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'high_value', label: 'High Value' },
@@ -225,6 +228,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
     const [segmentFilter, setSegmentFilter] = useState<string>('all');
     const [sortField, setSortField] = useState<SortField>('churnProbability');
     const [sortDir, setSortDir] = useState<SortDirection>('desc');
+    const [limit, setLimit] = useState(PAGE_SIZE);
     const [hoveredUserId, setHoveredUserId] = useState<string | null>(null);
     const [hoveredRowY, setHoveredRowY] = useState(0);
     const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -267,6 +271,8 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
             return sortDir === 'asc' ? cmp : -cmp;
         });
     }, [matchingSearch, segmentFilter, sortField, sortDir]);
+
+    const shown = filtered.slice(0, limit);
 
     const segmentLabel = SEGMENT_FILTERS.find(seg => seg.value === segmentFilter)?.label;
     const emptyMessage = users.length === 0
@@ -342,7 +348,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
             </div>
 
             <p role="status" className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
-                Showing {filtered.length} of {users.length} users
+                {filtered.length} of {users.length} users{filtered.length > limit && `, first ${limit} shown`}
             </p>
 
             {/* Table container */}
@@ -377,14 +383,14 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         </thead>
                         <tbody>
                             <AnimatePresence mode="popLayout">
-                                {filtered.map((user, index) => (
+                                {shown.map((user, index) => (
                                     <motion.tr
                                         key={user.userId}
                                         initial={{ opacity: 0, y: 12 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, y: -8 }}
                                         transition={{
-                                            delay: index * 0.03,
+                                            delay: (index % PAGE_SIZE) * 0.02,
                                             duration: 0.3,
                                             ease: [0.2, 0, 0, 1],
                                         }}
@@ -429,7 +435,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                                         style={{ backgroundColor: getRiskColor(user.churnPrediction.probability) }}
                                                         initial={{ width: 0 }}
                                                         animate={{ width: `${user.churnPrediction.probability * 100}%` }}
-                                                        transition={{ delay: index * 0.03 + 0.2, duration: 0.6, ease: 'easeOut' }}
+                                                        transition={{ delay: (index % PAGE_SIZE) * 0.02 + 0.2, duration: 0.6, ease: 'easeOut' }}
                                                     />
                                                 </div>
                                                 <ChurnBadge probability={user.churnPrediction.probability} size="sm" />
@@ -458,6 +464,17 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         </tbody>
                     </table>
                 </div>
+
+                {filtered.length > limit && (
+                    <button
+                        type="button"
+                        className="w-full py-3 text-sm font-medium"
+                        style={{ color: 'var(--accent)' }}
+                        onClick={() => setLimit(limit + PAGE_SIZE)}
+                    >
+                        Show {Math.min(PAGE_SIZE, filtered.length - limit)} more
+                    </button>
+                )}
 
                 {/* Hover preview card */}
                 <AnimatePresence>

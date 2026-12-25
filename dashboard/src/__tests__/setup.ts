@@ -21,6 +21,9 @@ global.IntersectionObserver = class {
 // Mock Element.scrollIntoView (not available in jsdom, needed by cmdk)
 Element.prototype.scrollIntoView = function () {};
 
+// jsdom has no layout to scroll
+window.scrollTo = () => {};
+
 // Mock window.matchMedia (not available in jsdom)
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

@@ -47,13 +47,13 @@ export const SearchHistory: React.FC<SearchHistoryProps> = ({ searches }) => {
                                             : undefined,
                                     }}
                                 >
-                                    <td className="px-3 py-2.5 text-sm text-[var(--text-primary)] font-medium">
+                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-primary)] font-medium">
                                         {s.query}
                                     </td>
-                                    <td className="px-3 py-2.5 text-sm text-[var(--text-secondary)]">
+                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-secondary)]">
                                         {formatDate(s.timestamp)}
                                     </td>
-                                    <td className="px-3 py-2.5 text-sm text-[var(--text-secondary)] tabular-nums">
+                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-secondary)] tabular-nums">
                                         {s.resultsCount}
                                     </td>
                                     <td className="px-3 py-2.5">
@@ -61,7 +61,7 @@ export const SearchHistory: React.FC<SearchHistoryProps> = ({ searches }) => {
                                             {s.clicked ? 'Yes' : 'No'}
                                         </Badge>
                                     </td>
-                                    <td className="px-3 py-2.5 text-sm text-[var(--text-secondary)]">
+                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-secondary)]">
                                         {s.destination || '\u2014'}
                                     </td>
                                 </motion.tr>

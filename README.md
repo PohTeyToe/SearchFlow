@@ -80,7 +80,7 @@ flowchart LR
     K --> KC["Kafka Consumer\n(DuckDB)"]
     K --> AF["Airflow"]
     AF --> DBT["dbt\nstaging → marts"]
-    DBT --> DDB[("DuckDB\n1,607 users\n170 sessions")]
+    DBT --> DDB[("DuckDB\n10,000 events\n1,221 users")]
     DDB --> RETL["Reverse-ETL\nRedis · Postgres"]
     DDB --> ML["ML Engine\n(FastAPI)"]
     ML --> MLFLOW["MLflow 3.x\nExperiments"]
@@ -112,7 +112,7 @@ flowchart LR
 
 ## Dashboard Features
 
-The frontend is a standalone React app deployed on Vercel. It works entirely with mock data — no backend required for the live demo.
+The live demo is the React app on its own, on Vercel. No backend is connected, and every page says so: the traffic, users, churn scores and pipeline runs are simulated in the browser. All pages count from the same simulated events, so their figures agree. The dbt test list is the exception: it is the output of a real run of `dbt_transform`.
 
 | Feature | Details |
 |-|-|
@@ -121,11 +121,12 @@ The frontend is a standalone React app deployed on Vercel. It works entirely wit
 | Risk gauge | Semi-circular SVG arc with color-coded glow |
 | 3D globe | Cobe WebGL globe showing travel route markers |
 | AI command palette | `Cmd+K` opens cmdk-based LangChain assistant |
-| Live events feed | Real-time search/click/abandonment events every 5s |
-| Dynamic data | Funnel metrics drift, pipeline statuses cycle, counts grow |
+| Latest events feed | The newest simulated searches, clicks and bookings, the same ones the funnel counts |
+| Pipelines | The five DAGs from `airflow/dags` with their real schedules and simulated runs |
+| Data quality | The 117 dbt tests with the results of a real run on 10,000 generated events (114 pass, 3 warn) |
 | Code splitting | 27 lazy-loaded chunks via React.lazy + Vite |
-| Mobile responsive | Auto-collapsing sidebar, stacked layouts |
-| 160 tests | Vitest + React Testing Library |
+| Mobile responsive | Menu panel on small screens, stacked layouts |
+| 168 tests | Vitest + React Testing Library |
 
 ## Quick Start
 
@@ -202,8 +203,8 @@ cd dashboard && npm test
 | Suite | Count |
 |-|-|
 | Python tests (pytest) | 400+ |
-| dbt tests | 71 |
-| Frontend tests (Vitest) | 160 |
+| dbt tests | 117 (104 data tests, 13 unit tests) |
+| Frontend tests (Vitest) | 168 |
 | Docker services | 20 |
 
 ## Architecture Decisions

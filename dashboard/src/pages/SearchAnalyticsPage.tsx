@@ -79,12 +79,11 @@ export const SearchAnalyticsPage: React.FC = () => {
                     >
                         <ScrollReveal>
                             <div
-                                className="rounded-2xl p-8 noise-overlay"
+                                className="rounded-2xl p-5 sm:p-8 noise-overlay"
                                 style={{
                                     background: 'var(--glass-bg)',
                                     backdropFilter: 'blur(16px)',
                                     border: '1px solid var(--border-subtle)',
-                                    minHeight: 520,
                                 }}
                             >
                                 <div className="flex items-center gap-3 mb-2">
@@ -99,7 +98,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                                     </h2>
                                 </div>
                                 <p className="text-xs mb-6" style={{ color: 'var(--text-muted)' }}>
-                                    Search to Book conversion -- last 7 days (UTC), including today so far
+                                    Search → Click → Book, last 7 days (UTC), including today so far
                                 </p>
 
                                 {/* Summary stats */}
@@ -194,7 +193,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                                     Top Search Queries
                                 </h2>
                                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                    Ranked by search volume
+                                    Most searched in the last 7 days (UTC). Position is that of the clicked result.
                                 </p>
                             </div>
                             <div className="overflow-x-auto">
@@ -277,6 +276,9 @@ export const SearchAnalyticsPage: React.FC = () => {
                                 {emptyText('segments', userSegments)}
                             </p>
                         )}
+                        <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
+                            Last 60 days. Booked is the share of searches that ended in a booking.
+                        </p>
                         <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-4" staggerDelay={0.08} initialDelay={0.1}>
                             {(userSegments || []).map((segment) => (
                                 <motion.div
@@ -307,7 +309,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                                                 className="text-2xl font-bold tabular-nums block"
                                                 duration={1}
                                             />
-                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Avg Searches</p>
+                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Searches each</p>
                                         </div>
                                         <div>
                                             <AnimatedNumber
@@ -316,7 +318,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                                                 className="text-2xl font-bold tabular-nums block"
                                                 duration={1}
                                             />
-                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Conversion</p>
+                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Booked</p>
                                         </div>
                                     </div>
                                 </motion.div>

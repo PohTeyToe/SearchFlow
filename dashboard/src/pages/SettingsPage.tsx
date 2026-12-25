@@ -80,7 +80,7 @@ export const SettingsPage: React.FC = () => {
                             { value: '60000', label: '1 minute' },
                             { value: '0', label: 'Disabled' },
                         ]}
-                        helperText="Applies to pipelines, record counts and the search funnel. Live Events always updates."
+                        helperText="Applies to pipelines, record counts and the search funnel. Latest Events always updates."
                     />
                 </Card>
 
@@ -91,7 +91,7 @@ export const SettingsPage: React.FC = () => {
                         <p><strong>SearchFlow Dashboard</strong> v1.0.0</p>
                         <p>Built with React, TypeScript, Zustand, and Tailwind CSS</p>
                         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                            © 2024 SearchFlow Analytics
+                            A portfolio project. All data shown is simulated.
                         </p>
                     </div>
                 </Card>

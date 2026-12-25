@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { useThemeStore } from '../../stores';
 import { CommandPalette } from '../assistant/CommandPalette';
+import { useMediaQuery } from '../../hooks/useCustomHooks';
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -23,6 +24,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     fullWidth,
 }) => {
     const { sidebarCollapsed } = useThemeStore();
+    // On phones and small tablets the navigation is a panel that opens over the page
+    const isNarrow = useMediaQuery('(max-width: 1023px)');
+    const [menuOpen, setMenuOpen] = useState(false);
+    const closeMenu = useCallback(() => setMenuOpen(false), []);
 
     useEffect(() => {
         document.title = title
@@ -41,10 +46,11 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                 }}
             />
 
-            <Sidebar />
+            {(!isNarrow || menuOpen) && <Sidebar overlay={isNarrow} onClose={closeMenu} />}
             <motion.div
                 className="relative z-10"
-                animate={{ marginLeft: sidebarCollapsed ? 56 : 240 }}
+                initial={false}
+                animate={{ marginLeft: isNarrow ? 0 : sidebarCollapsed ? 56 : 240 }}
                 transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
             >
                 <Header
@@ -52,9 +58,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     subtitle={subtitle}
                     actions={headerActions}
                     breadcrumbs={breadcrumbs}
+                    onOpenMenu={isNarrow ? () => setMenuOpen(true) : undefined}
                 />
                 <motion.main
-                    className={fullWidth ? '' : 'p-6'}
+                    className={fullWidth ? '' : 'p-4 sm:p-6'}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}

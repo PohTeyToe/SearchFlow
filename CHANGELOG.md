@@ -18,6 +18,7 @@ All notable changes to SearchFlow are documented in this file.
 - The Spark image builds again. It uses `bitnamilegacy/spark:3.5`, because `bitnami/spark` was removed from Docker Hub. The documented job commands now run as root, without which `spark-submit` fails
 
 ### Changed
+- The dashboard demo counts every figure from one simulated list of events, and every page says that the data is simulated. The dbt test list shows a real run. Phones get a menu with names
 - All published ports only accept connections from the machine that runs Docker. From elsewhere use an SSH tunnel, see `docs/DEPLOYMENT.md`
 
 ## [0.9.0] - 2025-04-02

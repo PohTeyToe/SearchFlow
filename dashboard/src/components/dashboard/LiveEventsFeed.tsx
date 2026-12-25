@@ -25,6 +25,7 @@ const dotColor: Record<string, string> = {
     search: 'var(--accent)',
     click: 'var(--success)',
     abandonment: 'var(--danger)',
+    booking: 'var(--chart-3)',
 };
 
 export const LiveEventsFeed: React.FC = () => {
@@ -64,7 +65,7 @@ export const LiveEventsFeed: React.FC = () => {
                     className="text-xs font-medium tracking-[0.1em] uppercase"
                     style={{ color: 'var(--text-muted)' }}
                 >
-                    Live Events
+                    Latest Events
                 </span>
                 {/* Pulsing indicator */}
                 <span className="relative flex h-2 w-2 ml-auto">

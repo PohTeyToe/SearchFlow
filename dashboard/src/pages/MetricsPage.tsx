@@ -39,7 +39,7 @@ export const MetricsPage: React.FC = () => {
     return (
         <MainLayout
             title="Data Quality & Metrics"
-            subtitle="Test results, record counts, and pipeline health"
+            subtitle="dbt test results and record counts"
         >
             <motion.div
                 initial={{ opacity: 0, y: 16 }}
@@ -150,7 +150,7 @@ export const MetricsPage: React.FC = () => {
                                 Data Quality Tests
                             </h2>
                             <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                dbt test results from latest run
+                                A real dbt run on 10,000 events from the event generator, Dec 25, 2026. Warnings do not fail the run.
                             </p>
                         </div>
                         <Badge variant={allPassing ? 'success' : failCount > 0 ? 'error' : warnCount > 0 ? 'warning' : 'default'}>
@@ -196,7 +196,7 @@ export const MetricsPage: React.FC = () => {
                                         animate={{ opacity: 1, y: 0 }}
                                         transition={{
                                             duration: 0.25,
-                                            delay: i * 0.02,
+                                            delay: Math.min(i, 15) * 0.02,
                                             ease: [0.05, 0.7, 0.1, 1],
                                         }}
                                         whileHover={{ backgroundColor: 'var(--bg-card-hover)' }}
@@ -244,7 +244,7 @@ export const MetricsPage: React.FC = () => {
                         Record Counts
                     </h2>
                     <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-                        Row counts per table with change since last sync
+                        Rows per warehouse table in the simulated data, and growth since midnight UTC
                     </p>
                 </div>
 

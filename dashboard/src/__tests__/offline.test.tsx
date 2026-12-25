@@ -9,5 +9,5 @@ it('loads the sample data while the browser is offline', async () => {
     onlineManager.setOnline(false);
     window.history.pushState({}, '', '/users');
     render(<App />);
-    expect(await screen.findByText('user_1001', {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByText(/of 400 users/, {}, { timeout: 5000 })).toBeInTheDocument();
 });

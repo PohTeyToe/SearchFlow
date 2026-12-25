@@ -215,7 +215,7 @@ dbt tests enforce data quality at every layer:
 - **Model contracts** with `contract: {enforced: true}` on mart models
 - **SLA monitoring** on all DAG tasks (5-30 min thresholds)
 
-Total: 71 dbt tests + 12 unit tests + 3 custom generic tests.
+Total: 117 dbt tests (104 data tests and 13 unit tests). Three of the generic tests are custom.
 
 ---
 

@@ -69,23 +69,23 @@ beforeEach(() => {
 describe('Users page', () => {
     it('counts and labels the filtered rows', async () => {
         renderAt('/users');
-        expect(await screen.findByText('Showing 3 of 3 users')).toBeInTheDocument();
+        expect(await screen.findByText('3 of 3 users')).toBeInTheDocument();
         expect(screen.getByText('67% of total')).toBeInTheDocument(); // user_2 and user_3 at 0.7
 
         fireEvent.click(screen.getByRole('button', { name: 'At Risk' }));
-        expect(screen.getByText('Showing 2 of 3 users')).toBeInTheDocument();
+        expect(screen.getByText('2 of 3 users')).toBeInTheDocument();
 
         fireEvent.change(screen.getByPlaceholderText('Search users...'), { target: { value: ' user_1 ' } });
-        expect(screen.getByText('Showing 0 of 3 users')).toBeInTheDocument();
+        expect(screen.getByText('0 of 3 users')).toBeInTheDocument();
         expect(screen.getByText('No At Risk users match "user_1". Other segments have 1.')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-        expect(screen.getByText('Showing 3 of 3 users')).toBeInTheDocument();
+        expect(screen.getByText('3 of 3 users')).toBeInTheDocument();
     });
 
     it('shows the sort direction and sorts from the keyboard-reachable header', async () => {
         renderAt('/users');
-        await screen.findByText('Showing 3 of 3 users');
+        await screen.findByText('3 of 3 users');
         const header = () => screen.getByRole('columnheader', { name: 'Churn Risk' });
         const firstRow = () => screen.getAllByRole('row')[1];
         expect(header()).toHaveAttribute('aria-sort', 'descending');

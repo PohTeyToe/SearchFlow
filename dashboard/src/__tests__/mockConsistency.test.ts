@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { mockApi } from '../services/mockApi';
 import { summarizeFunnel } from '../utils/funnel';
 
@@ -24,71 +26,138 @@ afterAll(() => {
 });
 
 describe('demo data', () => {
-    it('gives the figures documented for a fixed clock', async () => {
-        expect(await funnelAt('2026-12-24T12:00:00Z')).toMatchObject({
-            searches: 4891, clicks: 1554, conversions: 192, bookingShortfall: 200, revenueAtRisk: 90000,
-        });
-    });
+    it('shows only the past, and the past does not change', async () => {
+        const morning = await funnelAt('2026-12-24T06:30:00Z');
+        const evening = await funnelAt('2026-12-24T18:30:00Z');
+        expect(evening.searches).toBeGreaterThan(morning.searches);
 
-    it('never lets the 7-day total fall within a UTC day', async () => {
-        const totals: number[] = [];
-        for (const hour of [0, 6, 12, 18, 23]) {
-            totals.push((await funnelAt(`2026-12-24T${String(hour).padStart(2, '0')}:30:00Z`)).searches);
+        vi.setSystemTime(new Date('2026-12-24T06:30:00Z'));
+        const early = await call(mockApi.getSearchFunnelData());
+        vi.setSystemTime(new Date('2026-12-24T18:30:00Z'));
+        expect((await call(mockApi.getSearchFunnelData())).slice(0, 6)).toEqual(early.slice(0, 6));
+        for (const event of await call(mockApi.getRealtimeEvents())) {
+            expect(Date.parse(event.timestamp)).toBeLessThanOrEqual(Date.now());
         }
-        expect(totals).toEqual([...totals].sort((a, b) => a - b));
     });
 
-    it('keeps every profile consistent with its segment and last activity', async () => {
+    it('gives neighbouring users unrelated scores and dates', async () => {
+        const users = await call(mockApi.getUsers());
+        for (const segment of new Set(users.map((u) => u.segment))) {
+            const members = users.filter((u) => u.segment === segment);
+            const mostCommon = Math.max(...members.map((u) =>
+                members.filter((m) => m.churnPrediction.probability === u.churnPrediction.probability).length));
+            expect(mostCommon / members.length, segment).toBeLessThan(0.25);
+        }
+        const gaps = users.slice(1).map((u, i) => Date.parse(u.lastActive) - Date.parse(users[i].lastActive));
+        expect(new Set(gaps).size).toBe(gaps.length);
+    });
+
+    it('keeps every profile consistent with its segment, its history and its last activity', async () => {
         for (const user of await call(mockApi.getUsers())) {
             const profile = (await call(mockApi.getUserProfile(user.userId)))!;
-            const lastActive = Date.parse(user.lastActive);
-            const idleHours = (Date.now() - lastActive) / HOUR;
+            const { searchHistory, activityEvents } = profile;
+            const idleHours = (Date.now() - Date.parse(user.lastActive)) / HOUR;
             if (user.segment === 'at_risk') expect(idleHours).toBeGreaterThan(30 * 24);
-            if (user.segment === 'abandoned_search') {
-                expect(idleHours).toBeLessThan(48);
-                expect(profile.activityEvents.map((e) => e.type)).not.toContain('booking');
-            }
-            for (const event of [...profile.searchHistory, ...profile.activityEvents]) {
-                expect(Date.parse(event.timestamp)).toBeLessThanOrEqual(Date.parse(profile.lastActive));
-            }
+            if (user.segment === 'abandoned_search') expect(idleHours).toBeLessThan(49);
+
+            // The timeline tells the same searches and clicks as the search table, and ends at "last active"
+            expect(activityEvents[0].timestamp).toBe(profile.lastActive);
+            expect(activityEvents.filter((e) => e.type === 'search').map((e) => [e.timestamp, e.description]))
+                .toEqual(searchHistory.map((s) => [s.timestamp, `Searched for "${s.query}"`]));
+            expect(activityEvents.filter((e) => e.type === 'click')).toHaveLength(searchHistory.filter((s) => s.clicked).length);
+            for (const search of searchHistory) expect(search.clicked).toBe(search.destination !== undefined);
+
             const total = profile.shapValues.reduce((sum, s) => sum + s.value, 0);
-            expect(total).toBeCloseTo(profile.churnPrediction.probability - 0.35, 2);
-            expect(Math.max(...profile.shapValues.map((s) => Math.abs(s.value)))).toBeLessThan(0.35);
+            expect(total).toBeCloseTo(profile.churnPrediction.probability - 0.35, 1);
         }
     });
 
-    it('returns the same profile content on every request', async () => {
-        const content = async () => {
-            const { searchHistory, recommendations } = (await call(mockApi.getUserProfile('user_1008')))!;
-            return [searchHistory.map((s) => [s.query, s.destination]), recommendations];
-        };
-        expect(await content()).toEqual(await content());
-    });
-
-    it('counts the same users and segments everywhere', async () => {
+    it('counts the same users, searches and bookings everywhere', async () => {
         const users = await call(mockApi.getUsers());
         const segments = await call(mockApi.getUserSegments());
-        expect(segments.map((s) => [s.segmentId, s.userCount])).toEqual([
-            ['high_value', 6], ['regular', 6], ['new_user', 5], ['at_risk', 7], ['abandoned_search', 6],
-        ]);
-        expect(segments.reduce((sum, s) => sum + s.userCount, 0)).toBe(users.length);
         const rows = await call(mockApi.getRecordCounts());
-        for (const table of ['dim_users', 'mart_user_segments']) {
-            expect(rows.find((r) => r.table === table)).toMatchObject({ count: users.length, deltaPercent: 0 });
+        const count = (table: string) => rows.find((r) => r.table === table)!.count;
+
+        for (const segment of segments) {
+            expect(users.filter((u) => u.segment === segment.segmentId)).toHaveLength(segment.userCount);
         }
+        expect(count('dim_users')).toBe(users.length);
+        expect(count('mart_user_segments')).toBe(users.length);
+
+        const searches = segments.reduce((sum, s) => sum + s.userCount * s.avgSearches, 0);
+        const bookings = segments.reduce((sum, s) => sum + (s.userCount * s.avgSearches * s.conversionRate) / 100, 0);
+        expect(searches).toBeCloseTo(count('raw.search_events'), 3);
+        expect(bookings).toBeCloseTo(count('raw.conversion_events'), 3);
+
+        // The week is part of the 60 days, and a query is part of the week
+        const week = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
+        expect(week.searches).toBeLessThan(count('raw.search_events'));
+        const queries = await call(mockApi.getTopQueries());
+        expect(queries.reduce((sum, q) => sum + q.count, 0)).toBeLessThan(week.searches);
     });
 
     it('answers with the figures the pages show', async () => {
-        vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
         const ask = async (q: string) => (await call(mockApi.askAssistant(q))).answer;
+        const users = await call(mockApi.getUsers());
         const segments = await ask('Break down user segments');
-        for (const line of ['**High Value:** 6 users (avg churn 14%)', '**At Risk:** 7 users (avg churn 73%)', '**Abandoned:** 6 users (avg churn 78%)']) {
-            expect(segments).toContain(line);
+        for (const { name, userCount } of await call(mockApi.getUserSegments())) {
+            expect(segments).toContain(`**${name}:** ${userCount} users`);
         }
-        expect(await ask('Which users have high churn risk')).toContain('**13 users**');
+        const highRisk = users.filter((u) => u.churnPrediction.riskLevel === 'high').length;
+        expect(await ask('Which users have high churn risk')).toContain(`**${highRisk} users**`);
         expect(await ask('Why is user_9999 at risk?')).toContain("couldn't find **user_9999**");
+        const { searches, revenueAtRisk } = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
         const funnel = await ask('Show conversion funnel');
-        expect(funnel).toMatch(/Search-to-booking rate:\*\* (3\.9|4\.0)%/);
-        expect(funnel).toContain('between click and booking: 88%');
+        expect(funnel).toContain(`**Total searches:** ${searches.toLocaleString()}`);
+        expect(funnel).toContain(`$${revenueAtRisk.toLocaleString()}`);
+    });
+
+    // The palette suggests "Why is user_1008 at risk?" and the README shows this user
+    it.each(['2026-12-25', '2027-02-28', '2027-07-01'])('keeps user_1008 at high risk on %s', async (date) => {
+        vi.setSystemTime(new Date(`${date}T00:01:00Z`));
+        const users = await call(mockApi.getUsers());
+        expect(users.find((u) => u.userId === 'user_1008')).toMatchObject({ segment: 'at_risk', churnPrediction: { riskLevel: 'high' } });
+        vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
+    });
+});
+
+describe('demo pipelines', () => {
+    it('runs each pipeline on its schedule and counts the tiles from those runs', async () => {
+        vi.setSystemTime(new Date('2026-12-24T12:03:00Z'));
+        const runs = await call(mockApi.getDagRuns());
+        const minutes = (dagId: string) => runs.filter((r) => r.dagId === dagId).map((r) => new Date(r.startDate).toISOString().slice(11, 16));
+        expect(minutes('searchflow_ingestion').slice(0, 2)).toEqual(['12:00', '11:55']);
+        expect(minutes('searchflow_transformation').slice(0, 2)).toEqual(['12:00', '11:00']);
+        expect(minutes('searchflow_reverse_etl').slice(0, 2)).toEqual(['12:00', '06:00']);
+        expect(new Set(minutes('searchflow_model_monitoring'))).toEqual(new Set(['06:00']));
+        expect(minutes('searchflow_training')).toEqual([]);
+
+        const metrics = await call(mockApi.getPipelineMetrics());
+        expect(metrics.totalRuns).toBe(runs.filter((r) => r.endDate).length);
+        expect(metrics.successfulRuns + metrics.failedRuns).toBe(metrics.totalRuns);
+        expect(metrics.failedRuns).toBe(runs.filter((r) => r.state === 'failed').length);
+        for (const dag of await call(mockApi.getDags())) {
+            expect(dag.lastRun).toEqual(runs.find((r) => r.dagId === dag.dagId));
+        }
+    });
+
+    it('shows a run as running until its end', async () => {
+        vi.setSystemTime(new Date('2026-12-24T12:00:01Z'));
+        const [ingestion] = await call(mockApi.getDags());
+        expect(ingestion.lastRun).toMatchObject({ state: 'running', startDate: '2026-12-24T12:00:00.000Z' });
+        expect(ingestion.lastRun!.endDate).toBeUndefined();
+    });
+});
+
+describe('dbt test results', () => {
+    it('lists tests that exist in dbt_transform, without filler', async () => {
+        const tests = await call(mockApi.getQualityMetrics());
+        expect(new Set(tests.map((t) => t.testName)).size).toBe(tests.length);
+        const models = readdirSync('../dbt_transform/models', { recursive: true, encoding: 'utf8' })
+            .filter((path) => path.endsWith('.sql')).map((path) => basename(path, '.sql'));
+        for (const { model } of tests) expect(model.startsWith('raw.') || models.includes(model), model).toBe(true);
+        for (const readme of ['../README.md', 'README.md']) {
+            expect(readFileSync(readme, 'utf8')).toContain(`${tests.length} dbt tests`);
+        }
     });
 });

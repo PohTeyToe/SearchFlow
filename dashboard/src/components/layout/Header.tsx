@@ -1,6 +1,6 @@
 import React from 'react';
 import { useThemeStore } from '../../stores';
-import { Moon, Sun } from 'lucide-react';
+import { Menu, Moon, Sun } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 interface HeaderProps {
@@ -8,14 +8,33 @@ interface HeaderProps {
     subtitle?: string;
     actions?: React.ReactNode;
     breadcrumbs?: { label: string; href?: string }[];
+    /** Set when the navigation is hidden behind a menu button */
+    onOpenMenu?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ title, subtitle, actions, breadcrumbs }) => {
+export const Header: React.FC<HeaderProps> = ({ title, subtitle, actions, breadcrumbs, onOpenMenu }) => {
     const { resolvedTheme, toggleTheme } = useThemeStore();
 
     return (
-        <header className="h-14 sticky top-0 z-30 flex items-center justify-between px-6 border-b border-[var(--border-subtle)]" style={{ backgroundColor: 'var(--header-bg)', backdropFilter: 'blur(12px)' }}>
-            <div className="min-w-0">
+        <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)]" style={{ backgroundColor: 'var(--header-bg)', backdropFilter: 'blur(12px)' }}>
+            <p
+                className="px-4 py-1.5 text-center text-xs border-b border-[var(--border-subtle)]"
+                style={{ backgroundColor: 'var(--accent-subtle)', color: 'var(--text-secondary)' }}
+            >
+                <strong className="font-semibold" style={{ color: 'var(--text-primary)' }}>Demo: simulated data.</strong>{' '}
+                No real travelers or bookings.
+            </p>
+            <div className="h-14 flex items-center gap-3 px-4 sm:px-6">
+            {onOpenMenu && (
+                <button
+                    onClick={onOpenMenu}
+                    className="p-2 -ml-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-card-hover)] transition-colors"
+                    aria-label="Open menu"
+                >
+                    <Menu className="w-5 h-5" />
+                </button>
+            )}
+            <div className="min-w-0 flex-1">
                 {breadcrumbs && breadcrumbs.length > 0 && (
                     <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] mb-0.5">
                         {breadcrumbs.map((crumb, i) => (
@@ -48,7 +67,9 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, actions, breadc
                     aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 >
                     <motion.div
-                        animate={{ rotate: resolvedTheme === 'dark' ? 0 : 180 }}
+                        key={resolvedTheme}
+                        initial={{ rotate: -90 }}
+                        animate={{ rotate: 0 }}
                         transition={{ duration: 0.3, ease: [0.2, 0, 0, 1] }}
                     >
                         {resolvedTheme === 'dark' ? (
@@ -58,6 +79,7 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle, actions, breadc
                         )}
                     </motion.div>
                 </button>
+            </div>
             </div>
         </header>
     );

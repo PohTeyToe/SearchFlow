@@ -28,9 +28,9 @@ function renderFeed() {
 }
 
 describe('LiveEventsFeed', () => {
-  it('renders the "Live Events" header', () => {
+  it('renders the "Latest Events" header', () => {
     renderFeed();
-    expect(screen.getByText('Live Events')).toBeInTheDocument();
+    expect(screen.getByText('Latest Events')).toBeInTheDocument();
   });
 
   it('renders event messages after data loads', async () => {

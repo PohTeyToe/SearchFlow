@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import createGlobe from 'cobe';
 import type { Marker } from 'cobe';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useThemeStore } from '../../stores';
 
 const MARKERS: Marker[] = [
   { location: [40.71, -74.01], size: 0.06 },   // NYC
@@ -14,6 +15,11 @@ const MARKERS: Marker[] = [
   { location: [48.86, 2.35], size: 0.05 },     // Paris
   { location: [43.65, -79.38], size: 0.06 },   // Toronto
   { location: [36.39, 25.46], size: 0.04 },    // Santorini
+  { location: [41.88, -87.63], size: 0.06 },   // Chicago
+  { location: [34.05, -118.24], size: 0.06 },  // Los Angeles
+  { location: [53.35, -6.26], size: 0.06 },    // Dublin
+  { location: [64.15, -21.94], size: 0.04 },   // Reykjavik
+  { location: [51.18, -115.57], size: 0.04 },  // Banff
 ];
 
 interface CityGlobeProps {
@@ -27,6 +33,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
   const pointerDown = useRef(false);
   const pointerX = useRef(0);
   const reducedMotion = useReducedMotion();
+  const dark = useThemeStore((state) => state.resolvedTheme === 'dark');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -40,13 +47,13 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       height: size * 2,
       phi: 0,
       theta: 0.25,
-      dark: 1,
+      dark: dark ? 1 : 0,
       diffuse: 1.2,
       mapSamples: 16000,
-      mapBrightness: 2,
-      baseColor: [0.15, 0.15, 0.2],
+      mapBrightness: dark ? 2 : 6,
+      baseColor: dark ? [0.15, 0.15, 0.2] : [0.95, 0.95, 1],
       markerColor: [0.4, 0.4, 1],
-      glowColor: [0.1, 0.1, 0.3],
+      glowColor: dark ? [0.1, 0.1, 0.3] : [0.9, 0.9, 1],
       markers: MARKERS,
     });
 
@@ -71,7 +78,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       cancelAnimationFrame(animationId);
       globe.destroy();
     };
-  }, [size, reducedMotion]);
+  }, [size, reducedMotion, dark]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     pointerDown.current = true;

@@ -27,7 +27,7 @@ export const PipelinesPage: React.FC = () => {
     if (runs) {
         for (const dag of dags || []) {
             dagSparklines[dag.dagId] = runs
-                .filter(r => r.dagId === dag.dagId)
+                .filter(r => r.dagId === dag.dagId && r.endDate)
                 .sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime())
                 .slice(-8)
                 .map(r => r.duration || 0);
@@ -54,8 +54,7 @@ export const PipelinesPage: React.FC = () => {
         return map[state || ''] || 'default';
     };
 
-    const formatRelativeTime = (isoDate: string | undefined) => {
-        if (!isoDate) return 'Never';
+    const formatRelativeTime = (isoDate: string) => {
         const diff = Date.now() - new Date(isoDate).getTime();
         const mins = Math.floor(diff / 60000);
         if (mins < 1) return 'Just now';
@@ -68,7 +67,7 @@ export const PipelinesPage: React.FC = () => {
     return (
         <MainLayout
             title="Pipelines"
-            subtitle="Airflow DAG health and run history"
+            subtitle="Airflow DAGs and their last 7 days of runs"
         >
             <StaggerContainer
                 className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-4 auto-rows-[minmax(140px,auto)]"
@@ -91,7 +90,7 @@ export const PipelinesPage: React.FC = () => {
                         </h2>
                     </div>
                     <p className="text-xs mb-6" style={{ color: 'var(--text-muted)' }}>
-                        Overall success rate across all DAG runs
+                        Success rate of all runs in the last 7 days
                     </p>
 
                     <div className="flex-1 flex items-center justify-center">
@@ -146,7 +145,7 @@ export const PipelinesPage: React.FC = () => {
 
                 {/* Medium cards: One per DAG */}
                 {(dags || []).map((dag) => {
-                    const state = dag.lastRun?.state || 'pending';
+                    const state = dag.isPaused ? 'paused' : dag.lastRun?.state || 'pending';
                     const isRunning = state === 'running';
                     const sparkData = dagSparklines[dag.dagId] ?? [];
 
@@ -176,7 +175,7 @@ export const PipelinesPage: React.FC = () => {
                                         />
                                     </span>
                                     <h3 className="text-sm font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
-                                        {dag.dagId.replace('searchflow_', '')}
+                                        {dag.dagId.replace('searchflow_', '').replace('_', ' ')}
                                     </h3>
                                 </div>
                                 <Badge variant={statusVariant(state)} size="sm">
@@ -196,7 +195,7 @@ export const PipelinesPage: React.FC = () => {
                                     </span>
                                 </div>
                                 <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                                    {formatRelativeTime(dag.lastRun?.startDate)}
+                                    {dag.lastRun ? formatRelativeTime(dag.lastRun.startDate) : dag.isPaused ? 'Waiting to be started' : 'Never'}
                                 </span>
                             </div>
 
@@ -215,7 +214,7 @@ export const PipelinesPage: React.FC = () => {
                                         />
                                     ) : (
                                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                                            {runs ? 'Not enough runs' : '—'}
+                                            {!runs ? '—' : dag.isPaused ? 'No runs' : 'Not enough runs'}
                                         </span>
                                     )}
                                 </div>
@@ -244,7 +243,7 @@ export const PipelinesPage: React.FC = () => {
                 >
                     <div className="flex items-center gap-2 mb-2">
                         <Activity className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Total Runs</span>
+                        <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Finished Runs</span>
                     </div>
                     <AnimatedNumber
                         value={metrics?.totalRuns}

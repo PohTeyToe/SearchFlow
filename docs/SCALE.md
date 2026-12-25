@@ -83,8 +83,8 @@ cost of up to 500ms additional latency (acceptable for analytics workloads).
 
 ### Current State
 
-DuckDB serves as the analytics warehouse. It handles the current dataset (~170 sessions,
-1,607 users, ~100K rows across staging/intermediate/mart tables) in single-digit
+DuckDB serves as the analytics warehouse. It handles the current dataset (~2,000 sessions,
+~1,200 users, ~100K rows across staging/intermediate/mart tables) in single-digit
 milliseconds. DuckDB is the correct choice at this scale: zero operational overhead,
 embedded in the Python process, columnar storage with vectorized execution.
 
@@ -248,7 +248,7 @@ At development load, the single instance handles all requests with sub-100ms p99
 
 ### Cache Hit Rate Analysis
 
-With 1,607 users and TTL of 3600 seconds:
+With 1,221 users and TTL of 3600 seconds:
 
 - If each user is queried once per hour: 100% hit rate after warmup
 - If user features change every 30 minutes: ~50% hit rate

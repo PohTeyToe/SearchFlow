@@ -16,8 +16,8 @@
 
   /* Text */
   --text-primary: #e8e8e8;
-  --text-secondary: #8b8b8b;
-  --text-muted: #555555;
+  --text-secondary: #a8a8a8;
+  --text-muted: #8a8a8a;
 
   /* Accent */
   --accent: #6366f1;
@@ -64,6 +64,8 @@
   --glass-border: rgba(255, 255, 255, 0.08);
   --header-bg: rgba(17, 17, 17, 0.8);
   --particle-alpha: 1;
+  /* The moving band in the headline figure. It must stay readable on the canvas. */
+  --shimmer: rgba(255, 255, 255, 0.6);
 
   /* Legacy compat */
   --color-primary: var(--accent);
@@ -118,6 +120,7 @@
   --glass-border: rgba(0, 0, 0, 0.08);
   --header-bg: rgba(248, 249, 251, 0.85);
   --particle-alpha: 0.6;
+  --shimmer: #4f46e5;
 }
 
 /* OKLCH upgrade for dark theme in supporting browsers */
@@ -129,8 +132,8 @@
     --bg-elevated: oklch(0.18 0.01 270);
     --bg-sidebar: oklch(0.08 0.005 270);
     --text-primary: oklch(0.93 0 0);
-    --text-secondary: oklch(0.65 0 0);
-    --text-muted: oklch(0.45 0 0);
+    --text-secondary: oklch(0.74 0 0);
+    --text-muted: oklch(0.62 0 0);
     --accent: oklch(0.65 0.25 270);
     --success: oklch(0.72 0.19 160);
     --warning: oklch(0.80 0.18 80);

@@ -2,7 +2,7 @@
 
 A modern React + TypeScript dashboard for monitoring the SearchFlow analytics platform.
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 # Install dependencies
@@ -17,7 +17,7 @@ npm run build
 
 The dashboard will be available at http://localhost:5173
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Technology | Purpose |
 |------------|---------|
@@ -31,7 +31,7 @@ The dashboard will be available at http://localhost:5173
 | **Lucide React** | Icons |
 | **Framer Motion** | Animations |
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 src/
@@ -43,50 +43,44 @@ src/
 │   ├── metrics/      # 4 metrics components (StatCard, DataQualityPanel)
 │   ├── search/       # 3 search components (SearchInput, ResultsTable)
 │   └── monitoring/   # 3 drift monitoring components + tests
-├── pages/            # 5 pages (Dashboard, Pipelines, Metrics, Search, Settings)
-├── stores/           # 4 Zustand stores (pipeline, metrics, search, theme)
+├── pages/            # One file per page
+├── stores/           # Zustand stores
 ├── hooks/            # React Query hooks for data fetching
-├── services/         # Mock API for development
+├── services/         # Simulated data and the API the pages call
 ├── types/            # TypeScript type definitions
 └── utils/            # Utility functions (formatting, styling)
 ```
 
-## 🎨 Features
+## Features
 
-- **38 Reusable Components**: Production-ready UI components
-- **Real-time Search**: 300ms debounced queries for optimal UX
-- **Dark/Light Mode**: System preference detection + manual toggle
-- **Responsive Design**: Works on desktop, tablet, and mobile
-- **Data Polling**: Pipelines, record counts, the search funnel and live events refresh every 5 to 30 seconds; Settings can change that or turn it off, except for live events
-- **Interactive Charts**: Funnels, area charts, line charts, bar charts
+The dashboard runs without a backend. `src/services/sampleData.ts` simulates 400 travelers and what they did in the last 60 days, and every page counts from that list. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events.
 
-## 📊 Pages
+- **Dark and light mode**: system preference or manual choice
+- **Phone and desktop**: the navigation becomes a menu panel on small screens
+- **Refresh**: pipelines, record counts, the search funnel and the latest events refresh every 5 to 30 seconds. Settings can change that or turn it off, except for the latest events
+- **Assistant**: `Cmd+K` or `Ctrl+K`. On your own computer it asks the search assistant on port 8001 if that is running. Otherwise it answers from the sample data and says so
+
+## Pages
 
 | Page | Description |
 |------|-------------|
-| **Dashboard** | Overview with stats, pipeline health, search funnel |
-| **Pipelines** | DAG cards with status, recent runs timeline |
-| **Metrics** | Data quality tests, record counts, trend charts |
-| **Search Analytics** | Funnel visualization, top queries, user segments |
-| **Settings** | Theme selection, refresh interval |
-| **Monitoring** | Drift status, model performance chart, feature drift table |
+| **Dashboard** | Headline figures, booking funnel, latest events, top routes, users at risk |
+| **Search Analytics** | Funnel, top queries, user segments |
+| **Users** | Churn scores with search and segment filters |
+| **User profile** | Churn factors, search history, recommendations, activity |
+| **Pipelines** | Schedule, latest run and run durations per DAG |
+| **Metrics** | dbt test results, rows per table |
+| **Settings** | Theme, refresh interval |
 
-## 🔧 Development
+## Development
 
 ```bash
 # Run linting
 npm run lint
 
-# Type checking
-npm run typecheck
+# Tests
+npm test
 
 # Build for production
 npm run build
 ```
-
-## 📈 Resume Claims Supported
-
-- ✅ **35+ reusable React components** → 38 components
-- ✅ **Real-time search with debounced queries** → 300ms debounce
-- ✅ **State management with Zustand** → 4 stores
-- ✅ **94% test coverage** → 64 tests passing (vitest + React Testing Library)

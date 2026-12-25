@@ -135,7 +135,7 @@ data drift detection. Do not deploy Great Expectations.
 - **GE is heavyweight**: Great Expectations requires a Data Context directory structure,
   YAML configuration for datasources and checkpoints, and generates a static HTML site
   for data docs. The learning curve and maintenance overhead are disproportionate to
-  SearchFlow's 71 dbt tests and 4 Evidently drift reports.
+  SearchFlow's 117 dbt tests and 4 Evidently drift reports.
 - **Tooling overlap**: GE + dbt tests + Evidently would create three places to define
   data expectations. Two (dbt + Evidently) is already pushing it.
 

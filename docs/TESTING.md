@@ -13,7 +13,7 @@ SearchFlow has a multi-layer testing strategy covering data quality, Python unit
 | Airflow SLA | pytest | 5 | `airflow/tests/` |
 | Documentation | pytest | 6 | `tests/` |
 | Dashboard | vitest | 64 | `dashboard/src/__tests__/` |
-| dbt tests | dbt test | 71 | `dbt_transform/` |
+| dbt tests | dbt test | 117 | `dbt_transform/` |
 | Load testing | Locust | -- | `benchmarks/locustfile.py` |
 
 ---

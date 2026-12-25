@@ -38,6 +38,11 @@ export const DashboardPage: React.FC = () => {
         queryFn: () => mockApi.getUsers(),
     });
 
+    const { data: routes } = useQuery({
+        queryKey: ['top-routes'],
+        queryFn: () => mockApi.getTopRoutes(),
+    });
+
     // Stats. `funnel` stays undefined until data arrives so "not loaded" never reads as zero.
     const funnel = funnelData && summarizeFunnel(funnelData);
 
@@ -86,7 +91,7 @@ export const DashboardPage: React.FC = () => {
             {/* ═══════════════════════════════════════════
                 SECTION 1 — HERO: REVENUE AT RISK
             ═══════════════════════════════════════════ */}
-            <section className="relative min-h-[520px] flex flex-col items-center justify-center px-6 overflow-hidden">
+            <section className="relative min-h-[520px] flex flex-col items-center justify-center px-4 sm:px-6 py-10 overflow-hidden">
                 {/* Particle background */}
                 <ParticleField
                     particleCount={60}
@@ -270,7 +275,7 @@ export const DashboardPage: React.FC = () => {
             </section>
 
             {/* ═══════════════════════════════════════════
-                LIVE EVENTS FEED
+                LATEST EVENTS
             ═══════════════════════════════════════════ */}
             <section className="px-6 py-8 max-w-5xl mx-auto">
                 <ScrollReveal>
@@ -296,25 +301,21 @@ export const DashboardPage: React.FC = () => {
                                     Where travelers are searching from
                                 </h2>
                                 <p className="text-sm leading-relaxed max-w-md" style={{ color: 'var(--text-secondary)' }}>
-                                    Example routes between major cities. These are illustrations, not live search data.
+                                    The most searched routes of the last 7 days.
                                 </p>
                             </BlurFade>
 
-                            {/* Example routes. No data source yet, so no counts. */}
                             <div className="mt-6 space-y-2">
-                                {[
-                                    { from: 'New York', to: 'Cancun' },
-                                    { from: 'London', to: 'Tokyo' },
-                                    { from: 'Toronto', to: 'Reykjavik' },
-                                ].map((route, i) => (
+                                {(routes || []).map((route) => (
                                     <div
-                                        key={i}
+                                        key={`${route.from}-${route.to}`}
                                         className="flex items-center gap-3 text-sm px-3 py-2 rounded-lg"
                                         style={{ backgroundColor: 'var(--bg-card)' }}
                                     >
                                         <span style={{ color: 'var(--text-secondary)' }}>{route.from}</span>
                                         <ArrowRight className="w-3 h-3" style={{ color: 'var(--text-muted)' }} />
                                         <span style={{ color: 'var(--text-primary)' }}>{route.to}</span>
+                                        <span className="ml-auto text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>{route.searches} searches</span>
                                     </div>
                                 ))}
                             </div>
@@ -413,7 +414,7 @@ export const DashboardPage: React.FC = () => {
             </section>
 
             {/* ═══════════════════════════════════════════
-                SECTION 5 — SYSTEM HEALTH BAR
+                SECTION 5 — PIPELINE BAR
             ═══════════════════════════════════════════ */}
             <section className="px-6 py-8 max-w-5xl mx-auto">
                 <ScrollReveal>
@@ -427,13 +428,13 @@ export const DashboardPage: React.FC = () => {
                         <div className="flex items-center gap-3">
                             <Activity className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
                             <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                System Health
+                                Pipelines
                             </span>
                         </div>
 
                         <div className="flex items-center gap-4">
                             {/* Pipeline status dots */}
-                            {(dags || []).map((dag) => {
+                            {(dags || []).filter((dag) => !dag.isPaused).map((dag) => {
                                 const state = dag.lastRun?.state || 'pending';
                                 const dotColors: Record<string, string> = {
                                     success: 'var(--success)',
@@ -458,7 +459,7 @@ export const DashboardPage: React.FC = () => {
                                             />
                                         </span>
                                         <span className="text-xs hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-                                            {dag.dagId.replace('searchflow_', '')}
+                                            {dag.dagId.replace('searchflow_', '').replace('_', ' ')}
                                         </span>
                                     </div>
                                 );

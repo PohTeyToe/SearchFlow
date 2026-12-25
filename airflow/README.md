@@ -57,7 +57,7 @@ start → dbt_deps → dbt_run_staging → dbt_run_marts → dbt_test → end
 ```
 
 - Runs dbt models in dependency order
-- Executes 78 data quality tests
+- Executes the dbt tests, except those of `mart_ml_features`
 - Tags: `transformation`, `dbt`
 
 ### 3. Reverse-ETL DAG
