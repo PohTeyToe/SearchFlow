@@ -1,5 +1,6 @@
 """Tests for documentation files."""
 
+import re
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -28,6 +29,18 @@ def test_incident_runbook_references_tooling():
     assert "grafana" in content.lower()
     assert "prometheus" in content.lower()
     assert "loki" in content.lower()
+
+
+def test_incident_runbook_names_exist():
+    content = (PROJECT_ROOT / "docs" / "INCIDENT_RUNBOOK.md").read_text()
+    code = "".join(p.read_text() for p in (PROJECT_ROOT / "airflow" / "dags").glob("*_dag.py"))
+
+    dag_ids = set(re.findall(r"with DAG\(\s*(?:dag_id=)?['\"](\w+)", code))
+    used = re.findall(r"`(\w+_dag|searchflow_\w+)`|airflow dags \w+ (\w+)|dag_id=\"(\w+)", content)
+    assert {name for names in used for name in names if name} <= dag_ids
+    # dbt prefixes its schemas with main_. Only raw is created without it
+    assert set(re.findall(r"\bFROM (\w+)\.", content)) <= {"raw", "main_staging", "main_marketing"}
+    assert "kafka_consumergroup_lag{group=" not in content  # the exporter says consumergroup
 
 
 def test_scale_doc_exists():

@@ -139,7 +139,7 @@ check_drift → evaluate_drift → [trigger_retrain | retrain_paused | skip_retr
 In addition to file-based ingestion, SearchFlow supports real-time streaming via Apache Kafka 4.0 (KRaft mode — no ZooKeeper).
 
 **Producer**: Event generator publishes to `search_events` topic via `confluent-kafka`.
-**Consumer**: `kafka_consumer/` reads from Kafka, batch-inserts into DuckDB with write-lock retry and exponential backoff.
+**Consumer**: `kafka_consumer/` reads from Kafka, batch-inserts into DuckDB and retries a failed write every 2 seconds, for example while another process holds the write lock.
 
 ```
 Event Generator → Kafka (search_events topic) → Kafka Consumer → DuckDB raw tables

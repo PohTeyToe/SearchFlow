@@ -27,9 +27,9 @@ This document covers the 5 most common failure modes in SearchFlow. Each scenari
 
 1. **Confirm the lag.** Open Grafana at http://localhost:3001 and navigate to the Kafka Metrics dashboard. Check the Consumer Lag panel. Alternatively, run the PromQL query:
    ```
-   kafka_consumergroup_lag{group="searchflow-consumers"}
+   kafka_consumergroup_lag{consumergroup="searchflow-consumers"}
    ```
-   `group` must match `KAFKA_GROUP_ID` (`searchflow-consumers` unless overridden). An empty result does not mean zero lag: check the group name and that the exporter is up. If the value is below 1000, the alert may have auto-resolved. Verify the alert history in Prometheus at http://localhost:9090/alerts.
+   `consumergroup` must match `KAFKA_GROUP_ID` (`searchflow-consumers` unless overridden). An empty result does not mean zero lag: check the group name and that the exporter is up. If the value is below 1000, the alert may have auto-resolved. Verify the alert history in Prometheus at http://localhost:9090/alerts.
 
 2. **Check consumer health.** Verify the Kafka consumer container is running:
    ```bash
@@ -124,7 +124,7 @@ Escalate if retraining does not recover accuracy above 0.80, if drift is caused 
 
 ### Prevention
 
-- Run the `monitoring_dag` on a regular schedule to detect drift early before it impacts predictions.
+- Run the `searchflow_model_monitoring` DAG on a regular schedule to detect drift early before it impacts predictions.
 - Maintain feature distribution baselines in MLflow artifacts for comparison.
 - Add data quality assertions in dbt intermediate models to catch upstream shifts before they reach training data.
 
@@ -144,12 +144,12 @@ Escalate if retraining does not recover accuracy above 0.80, if drift is caused 
 
 2. **Check task logs.** In the Airflow UI, navigate to the failed or delayed task instance and read the full log output. Look for connection timeouts, resource exhaustion, or dependency failures. Also query Loki:
    ```
-   {container="searchflow-airflow-worker"} |= "ERROR" | json dag_id="ingestion_dag"
+   {container="searchflow-airflow-scheduler"} |= "ERROR" | json dag_id="searchflow_ingestion"
    ```
 
 3. **Check resource availability.** Verify that Airflow workers have sufficient CPU and memory:
    ```bash
-   docker stats --no-stream searchflow-airflow-worker searchflow-airflow-scheduler
+   docker stats --no-stream searchflow-airflow-scheduler
    ```
    Check if the scheduler is running and processing queued tasks:
    ```bash
@@ -256,9 +256,9 @@ Escalate if error rate remains above 5% after container restart, if the root cau
    Check which sources are stale and by how much. Cross-reference with the Pipeline Health dashboard in Grafana.
 
 2. **Trace the pipeline backwards.** Identify where data flow stopped. Check in order:
-   - **Reverse-ETL:** Is the `reverse_etl_dag` running? Check Airflow UI.
-   - **dbt transformation:** Is the `transformation_dag` completing? Check the most recent run.
-   - **Ingestion:** Is the `ingestion_dag` loading new data? Check task logs.
+   - **Reverse-ETL:** Is the `searchflow_reverse_etl` DAG running? Check Airflow UI.
+   - **dbt transformation:** Is the `searchflow_transformation` DAG completing? Check the most recent run.
+   - **Ingestion:** Is the `searchflow_ingestion` DAG loading new data? Check task logs.
    - **Kafka consumer:** Is the consumer writing to DuckDB? Check `kafka_consumergroup_lag`.
    - **Event generator:** Is the generator producing events?
 
@@ -266,9 +266,9 @@ Escalate if error rate remains above 5% after container restart, if the root cau
    ```sql
    SELECT 'raw' as layer, max(ingested_at) as latest FROM raw.search_events
    UNION ALL
-   SELECT 'staging', max(event_timestamp) FROM staging.stg_search_events
+   SELECT 'staging', max(event_timestamp) FROM main_staging.stg_search_events
    UNION ALL
-   SELECT 'marts', max(created_at) FROM marts.mart_ml_features;
+   SELECT 'marts', max(segmented_at) FROM main_marketing.mart_user_segments;
    ```
 
 4. **Check connection strings.** Verify that services can reach DuckDB and PostgreSQL. Look for connection refused or timeout errors in Loki:
@@ -278,11 +278,11 @@ Escalate if error rate remains above 5% after container restart, if the root cau
 
 5. **Remediate.** Restart the stalled component. If ingestion is blocked, follow Scenario 1 for the Kafka consumer, or restart the event generator. If transformation is stuck, clear the failed dbt task in Airflow. If reverse-ETL is failing, check PostgreSQL connectivity.
 
-6. **Backfill if needed.** Events after the committed Kafka offset need no backfill: the consumer resumes there. Messages it logged as skipped are already behind that offset and will not be retried. For a gap in data loaded by `ingestion_dag`, trigger a backfill:
+6. **Backfill if needed.** Events after the committed Kafka offset need no backfill: the consumer resumes there. Messages it logged as skipped are already behind that offset and will not be retried. For a gap in data loaded by `searchflow_ingestion`, one run is enough, because every run reads the event files from the start:
    ```bash
-   docker exec searchflow-airflow-scheduler airflow dags backfill ingestion_dag -s <start_date> -e <end_date>
+   docker exec searchflow-airflow-scheduler airflow dags trigger searchflow_ingestion
    ```
-   After backfill, rerun dbt and verify freshness returns to normal.
+   After that run, rerun dbt and verify freshness returns to normal.
 
 ### Escalation
 
