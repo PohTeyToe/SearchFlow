@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://searchflow-app.vercel.app"><strong>Live Demo</strong></a> &nbsp;&middot;&nbsp;
-  <a href="https://searchflow-ml-api.onrender.com/docs">ML API</a>
+  <a href="https://searchflow-ml-api.onrender.com/docs">ML API</a> (free hosting: the first visit can take over a minute)
 </p>
 
 <p align="center">
