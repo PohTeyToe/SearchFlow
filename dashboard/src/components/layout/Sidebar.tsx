@@ -40,13 +40,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ overlay = false, onClose }) =>
 
     useEffect(() => {
         if (!overlay) return;
-        const opener = document.activeElement as HTMLElement | null;
         panelRef.current?.querySelector('button')?.focus();
         const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
         document.addEventListener('keydown', onKeyDown);
         return () => {
             document.removeEventListener('keydown', onKeyDown);
-            opener?.focus();
         };
     }, [overlay, onClose]);
 

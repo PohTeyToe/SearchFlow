@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
@@ -27,7 +27,18 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
     // On phones and small tablets the navigation is a panel that opens over the page
     const isNarrow = useMediaQuery('(max-width: 1023px)');
     const [menuOpen, setMenuOpen] = useState(false);
-    const closeMenu = useCallback(() => setMenuOpen(false), []);
+    const opener = useRef<HTMLElement | null>(null);
+    const openMenu = () => {
+        opener.current = document.activeElement as HTMLElement | null;
+        setMenuOpen(true);
+    };
+    const closeMenu = useCallback(() => {
+        setMenuOpen(false);
+        // A Strict Mode effect cleanup is not a close. Restore focus once.
+        const button = opener.current;
+        opener.current = null;
+        button?.focus();
+    }, []);
 
     useEffect(() => {
         document.title = title
@@ -58,7 +69,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
                     subtitle={subtitle}
                     actions={headerActions}
                     breadcrumbs={breadcrumbs}
-                    onOpenMenu={isNarrow ? () => setMenuOpen(true) : undefined}
+                    onOpenMenu={isNarrow ? openMenu : undefined}
                 />
                 <motion.main
                     className={fullWidth ? '' : 'p-4 sm:p-6'}
