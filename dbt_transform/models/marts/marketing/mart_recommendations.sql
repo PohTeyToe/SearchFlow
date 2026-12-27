@@ -28,7 +28,7 @@ WITH user_destinations AS (
         -- MAX ensures we use conversion weight (1.0) if user ever converted on this destination
         MAX(
             CASE 
-                WHEN c.conversion_event_id IS NOT NULL THEN 1.0 
+                WHEN c.conversion_event_id IS NOT NULL THEN 1.0
                 ELSE 0.5 
             END
         ) AS signal_strength

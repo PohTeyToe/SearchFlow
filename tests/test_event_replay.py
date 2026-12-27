@@ -117,7 +117,7 @@ def test_only_linked_bookings_end_abandonment(raw):
         load_jsonl_to_duckdb()
         with duckdb.connect("data/searchflow.duckdb") as db:
             create_models(db, "int_user_journeys", "mart_user_segments")
-            return db.sql("SELECT segment, lifetime_conversions FROM mart_user_segments").fetchone()
+            return db.execute("SELECT segment, lifetime_conversions FROM mart_user_segments").fetchone()
 
     assert segment() == ("abandoned_search", 0)
     append(raw, "conversion", "valid", click_event_id="hit", timestamp=now, booking_value=10)
