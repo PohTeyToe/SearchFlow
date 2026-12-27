@@ -43,7 +43,7 @@ describe('the sum', () => {
             const { base, chance, factors } = read(values);
             const { up, down } = pushes(factors);
             expect(factors).toHaveLength(14);
-            expect(logit(base) + up - down).toBeCloseTo(logit(chance), 3);
+            expect(1 / (1 + Math.exp(-(logit(base) + up - down)))).toBeCloseTo(chance, 5);
         }
     });
 

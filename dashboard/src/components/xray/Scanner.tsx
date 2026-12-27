@@ -263,6 +263,7 @@ export const Scanner: React.FC = () => {
     const chosen = picked ?? orders.current.get(booking.id)?.[0] ?? '';
     const chosenFactor = reading?.factors.find((f) => f.feature === chosen);
     const hoveredFactor = reading?.factors.find((f) => f.feature === hovered);
+    const push = pushes(reading?.factors ?? []);
     const raising = reading?.factors.filter((f) => f.value >= 0).length ?? 0;
     const score = reading ? showChance(reading.chance) : '';
 
@@ -424,8 +425,9 @@ export const Scanner: React.FC = () => {
                     <>
                         <Sum
                             start={logit(reading.base)}
-                            up={pushes(reading.factors).up}
-                            end={logit(reading.chance)}
+                            up={push.up}
+                            // Its own sum, not the logit of the chance: near 0 and 100% a rounded chance loses its place
+                            end={logit(reading.base) + push.up - push.down}
                             texts={[`${showChance(reading.base)}%`, '▲', '▼', `${score}%`]}
                             names={['Start', `${raising} raise it`, `${reading.factors.length - raising} lower it`, 'This booking']}
                         />
