@@ -7,7 +7,7 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { usePipelineMetrics, usePipelineRuns, usePipelineStatus, useRecordCounts, useSearchFunnel } from '../hooks';
 import { usePreferencesStore } from '../stores';
 import { mockApi } from '../services';
-import type { ShapFactor, User } from '../types';
+import type { ScoreFactor, User } from '../types';
 
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 vi.mock('../components/effects/ParticleField', () => ({ ParticleField: () => null }));
@@ -24,12 +24,12 @@ vi.mock('../services', () => ({
     },
 }));
 
-const factor = (featureLabel: string, value: number): ShapFactor => ({
+const factor = (featureLabel: string, value: number): ScoreFactor => ({
     feature: featureLabel, featureLabel, value, direction: value >= 0 ? 'increases' : 'decreases',
 });
 const USER: User = {
     userId: 'user_1', segment: 'at_risk', lastActive: '2026-11-01T00:00:00Z',
-    churnPrediction: { probability: 0.8, riskLevel: 'high', baseValue: 0.35, topFactors: [factor('Total stay nights', -0.129)] },
+    riskScore: { score: 0.8, riskLevel: 'high', baseValue: 0.35, topFactors: [factor('Total stay nights', -0.129)] },
 };
 
 function makeClient() {

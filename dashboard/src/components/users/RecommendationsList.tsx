@@ -2,7 +2,6 @@ import React from 'react';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { MapPin } from 'lucide-react';
 import { TiltCard } from '../effects/TiltCard';
-import { MetricNumber } from '../motion/MetricNumber';
 import type { UserRecommendation } from '../../types';
 
 interface RecommendationsListProps {
@@ -28,18 +27,9 @@ export const RecommendationsList: React.FC<RecommendationsListProps> = ({ recomm
                                     <MapPin className="w-4 h-4" style={{ color: 'var(--accent)' }} />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center justify-between">
-                                        <p className="text-sm font-medium text-[var(--text-primary)]">
-                                            {rec.destination}
-                                        </p>
-                                        <span className="text-xs font-mono ml-2" style={{ color: 'var(--accent)' }}>
-                                            <MetricNumber
-                                                value={Math.round(rec.score * 100)}
-                                                format={(n) => `${Math.round(n)}%`}
-                                            />{' '}
-                                            match
-                                        </span>
-                                    </div>
+                                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                                        {rec.destination}
+                                    </p>
                                     <p className="text-xs text-[var(--text-muted)] mt-0.5">
                                         {rec.reason}
                                     </p>

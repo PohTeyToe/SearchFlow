@@ -1,11 +1,11 @@
-import type { DAG, DAGRun, DataQualityMetric, RecordCount, PipelineMetrics, SearchFunnelData, SearchQuery, UserSegment, User, UserProfile, UserRecommendation, ShapFactor, UserSegment2 } from '../types';
+import type { DAG, DAGRun, DataQualityMetric, RecordCount, PipelineMetrics, SearchFunnelData, SearchQuery, UserSegment, User, UserProfile, UserRecommendation, ScoreFactor, UserSegment2 } from '../types';
 import { churnRiskLevel, sleep } from '../utils';
 import { AVERAGE_BOOKING_VALUE, summarizeFunnel, TARGET_BOOKING_PERCENT } from '../utils/funnel';
 import { runsLocally } from './runsLocally';
 import dbtTests from './dbtTests.json';
 import { dagRuns, dags, pipelineMetrics } from './samplePipelines';
 import {
-    DAY, funnelByDay, latestEvents, recentHistory, seededRandom, tableRows, topDestinations, topQueries, topRoutes,
+    DAY, funnelByDay, latestEvents, recentHistory, tableRows, topDestinations, topQueries, topRoutes,
     travelerActivity, type TravelerActivity,
 } from './sampleData';
 
@@ -16,7 +16,7 @@ const SEGMENT_NAMES: Record<UserSegment2, string> = {
     high_value: 'High Value',
     regular: 'Regular',
     new_user: 'New User',
-    at_risk: 'At Risk',
+    at_risk: 'Inactive',
     abandoned_search: 'Abandoned',
 };
 const SEGMENTS = Object.keys(SEGMENT_NAMES) as UserSegment2[];
@@ -49,85 +49,30 @@ function generateUserSegments(): UserSegment[] {
     });
 }
 
-// Feature definitions for SHAP values
-const FEATURE_LABELS: Record<string, string> = {
-    lead_time: 'Lead time (days)',
-    total_stay_nights: 'Total stay nights',
-    adr: 'Avg daily rate ($)',
-    is_repeated_guest: 'Repeated guest',
-    previous_cancellations: 'Previous cancellations',
-    previous_bookings_not_canceled: 'Previous completed',
-    booking_changes: 'Booking changes',
-    total_of_special_requests: 'Special requests',
-    days_in_waiting_list: 'Waiting list days',
-    guests_total: 'Total guests',
-    deposit_type_encoded: 'Deposit type',
-    market_segment_encoded: 'Market segment',
-    customer_type_encoded: 'Customer type',
-    weekend_stay_ratio: 'Weekend ratio',
+// A transparent engagement example. The browser has no hotel booking features.
+const SEGMENT_POINTS: Record<UserSegment2, number> = {
+    high_value: -18, regular: -6, new_user: -10, at_risk: 23, abandoned_search: 12,
 };
 
-const FEATURES = Object.keys(FEATURE_LABELS);
-
-// Segment-specific feature biases: which features matter most for each segment
-const SEGMENT_BIASES: Record<string, number[]> = {
-    high_value:       [0.5, 0.3, 0.8, 2.5, 1.2, 0.6, 1.5, 2.0, 0.4, 1.8, 0.7, 1.0, 1.3, 0.9],
-    at_risk:          [1.8, 2.5, 1.2, 0.5, 0.8, 1.5, 0.6, 0.3, 2.0, 0.4, 1.1, 0.7, 0.9, 1.6],
-    new_user:         [2.0, 0.8, 0.5, 0.3, 1.5, 2.2, 0.6, 0.4, 1.2, 1.8, 0.9, 1.4, 0.8, 1.0],
-    regular:          [0.6, 1.5, 2.0, 1.8, 0.4, 0.8, 1.2, 0.5, 0.3, 2.2, 1.0, 0.6, 1.1, 0.7],
-    abandoned_search: [1.2, 1.8, 2.5, 0.4, 0.6, 0.8, 0.3, 0.5, 2.2, 1.5, 1.3, 0.9, 0.7, 1.1],
-};
-
-function generateShapValues(probability: number, seed: number, segment?: string): ShapFactor[] {
-    const rng = seededRandom(seed * 7919);  // larger prime for more spread
-    const baseValue = 0.35;
-    const diff = probability - baseValue;
-    const biases = segment && SEGMENT_BIASES[segment] ? SEGMENT_BIASES[segment] : FEATURES.map(() => 1);
-
-    // Generate raw values with segment-specific biases for variety
-    const rawValues = FEATURES.map((_, i) => {
-        const base = (rng() - 0.5) * 0.1;
-        // Apply bias and per-user variation
-        return base * biases[i] * (0.5 + rng());
+function toUser({ userId, segment, lastActive, events, searches }: TravelerActivity): User {
+    const days = Math.floor((Date.now() - lastActive) / DAY);
+    const unclicked = searches - events.filter(e => e.type === 'click').length;
+    const factor = (feature: string, featureLabel: string, points: number): ScoreFactor => ({
+        feature, featureLabel, value: points / 100,
+        direction: points >= 0 ? 'increases' : 'decreases',
     });
-    // Spread the remainder evenly so contributions add up to probability - baseValue.
-    // Rescaling by diff / sum instead blows up whenever the raw sum is near zero.
-    const remainder = (diff - rawValues.reduce((a, b) => a + b, 0)) / FEATURES.length;
-    const contributions = rawValues.map(v => v + remainder);
-
-    return FEATURES.map((feature, i) => ({
-        feature,
-        featureLabel: FEATURE_LABELS[feature],
-        value: Math.round(contributions[i] * 1000) / 1000,
-        direction: (contributions[i] >= 0 ? 'increases' : 'decreases') as 'increases' | 'decreases',
-    })).sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
-}
-
-/** Demo score: a base range per segment, higher the longer someone has been away */
-const CHURN_RANGE: Record<UserSegment2, [number, number]> = {
-    high_value: [0.06, 0.38],
-    regular: [0.18, 0.62],
-    new_user: [0.24, 0.55],
-    at_risk: [0.6, 0.94],
-    abandoned_search: [0.4, 0.78],
-};
-
-function toUser({ userId, segment, lastActive }: TravelerActivity): User {
-    const id = parseInt(userId.split('_')[1]);
-    const [low, high] = CHURN_RANGE[segment];
-    const idleShare = Math.min(1, Math.floor((Date.now() - lastActive) / DAY) / 45);
-    const position = 0.75 * seededRandom(id * 37)() + 0.25 * idleShare;
-    const probability = Math.round((low + position * (high - low)) * 100) / 100;
+    const topFactors = [
+        factor('segment', SEGMENT_NAMES[segment] + ' segment', SEGMENT_POINTS[segment]),
+        factor('inactivity', days + ' days idle', Math.min(25, Math.round(days * 25 / 45))),
+        factor('unclicked', unclicked + ' of ' + searches + ' without a click', Math.round(20 * unclicked / searches) - 10),
+    ].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+    const baseValue = 0.35;
+    const score = Math.round(100 * topFactors.reduce((sum, f) => sum + f.value, baseValue)) / 100;
     return {
         userId,
         segment,
         lastActive: new Date(lastActive).toISOString(),
-        churnPrediction: {
-            probability,
-            riskLevel: churnRiskLevel(probability),
-            topFactors: generateShapValues(probability, id, segment).slice(0, 3),
-            baseValue: 0.35,
-        },
+        riskScore: { score, riskLevel: churnRiskLevel(score), topFactors, baseValue },
     };
 }
 
@@ -141,12 +86,10 @@ function recommend(traveler: TravelerActivity): UserRecommendation[] {
     }
     const own = [...searched].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([destination, times]) => ({
         destination,
-        score: 0.95 - 0.4 / (times + 1),
         reason: `Searched ${times === 1 ? 'once' : `${times} times`} in the last 60 days`,
     }));
-    const popular = topDestinations().filter((d) => !searched.has(d.destination)).slice(0, 2).map((d, i) => ({
+    const popular = topDestinations().filter((d) => !searched.has(d.destination)).slice(0, 2).map(d => ({
         destination: d.destination,
-        score: 0.62 - i * 0.05,
         reason: `${d.searches} searches by all travelers this week`,
     }));
     return [...own, ...popular];
@@ -158,7 +101,6 @@ function generateUserProfile(userId: string): UserProfile | null {
     const user = toUser(traveler);
     return {
         ...user,
-        shapValues: generateShapValues(user.churnPrediction.probability, parseInt(userId.split('_')[1]), user.segment),
         ...recentHistory(traveler),
         recommendations: recommend(traveler),
     };
@@ -182,23 +124,23 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
         if (userMatch) {
             const user = currentUsers().find(u => u.userId === `user_${userMatch[1]}`);
             if (!user) {
-                return { answer: `I couldn't find **user_${userMatch[1]}**. Check the ID on the Users page.`, toolsUsed: ['sql_query'] };
+                return { answer: `I couldn't find **user_${userMatch[1]}**. Check the ID on the Users page.`, toolsUsed: [] };
             }
-            const factors = user.churnPrediction.topFactors
-                .map(f => `• **${f.featureLabel}**: ${f.value > 0 ? '+' : ''}${f.value.toFixed(3)} (${f.direction} risk)`)
+            const factors = user.riskScore.topFactors
+                .map(f => `• **${f.featureLabel}** ${f.value > 0 ? '+' : ''}${Math.round(f.value * 100)} points`)
                 .join('\n');
             return {
-                answer: `**${user.userId}** has a cancellation probability of **${(user.churnPrediction.probability * 100).toFixed(0)}%** (${user.churnPrediction.riskLevel} risk).\n\nSegment: ${user.segment.replace('_', ' ')}\n\nTop contributing factors:\n${factors}\n\nRecommendation: ${user.churnPrediction.riskLevel === 'high' ? 'Trigger a personalized re-engagement campaign with destination deals matching their search history.' : 'Continue monitoring — no immediate action needed.'}`,
-                toolsUsed: ['churn_prediction', 'shap_explainer'],
+                answer: `**${user.userId}** has a demo score of **${Math.round(user.riskScore.score * 100)}%** (${user.riskScore.riskLevel} risk). The rules start at 35 points and use the last 60 days of activity.\n\n${factors}\n\nThe booking model is separate and does not run in this demo.`,
+                toolsUsed: [],
             };
         }
-        const highRisk = currentUsers().filter(u => u.churnPrediction.riskLevel === 'high');
-        const leadingFactors = highRisk.flatMap(u => u.churnPrediction.topFactors.find(f => f.direction === 'increases')?.featureLabel ?? []);
+        const highRisk = currentUsers().filter(u => u.riskScore.riskLevel === 'high');
+        const leadingFactors = highRisk.flatMap(u => u.riskScore.topFactors.find(f => f.direction === 'increases')?.featureLabel ?? []);
         const count = (label: string) => leadingFactors.filter(l => l === label).length;
         const [topFactor] = [...new Set(leadingFactors)].sort((a, b) => count(b) - count(a));
         return {
-            answer: `Currently **${highRisk.length} users** are classified as high cancellation risk (70% probability or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
-            toolsUsed: ['churn_prediction', 'sql_query'],
+            answer: `Currently **${highRisk.length} users** have a high demo score (70% or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
+            toolsUsed: [],
         };
     }
 
@@ -210,8 +152,8 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
             ? `between click and booking: ${(lostBeforeBooking * 100).toFixed(0)}% of clicks don't end in a booking`
             : `between search and click: ${(lostBeforeClick * 100).toFixed(0)}% of searches don't lead to a click`;
         return {
-            answer: `Over the last 7 days:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Revenue at risk:** $${revenueAtRisk.toLocaleString()} against an assumed ${TARGET_BOOKING_PERCENT}% booking target, at an assumed $${AVERAGE_BOOKING_VALUE} each\n\nThe biggest drop-off is ${biggest}.`,
-            toolsUsed: ['sql_query', 'funnel_analysis'],
+            answer: `Over the last 7 days:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Gap to booking target:** $${revenueAtRisk.toLocaleString()} against an assumed ${TARGET_BOOKING_PERCENT}% booking target, at an assumed $${AVERAGE_BOOKING_VALUE} each\n\nThe biggest drop-off is ${biggest}.`,
+            toolsUsed: [],
         };
     }
 
@@ -222,7 +164,7 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
         const fastest = [...top].sort((a, b) => (b.change ?? -Infinity) - (a.change ?? -Infinity))[0];
         return {
             answer: `Most searched destinations this week, compared with the week before:\n${lines.join('\n')}${fastest?.change && fastest.change > 0 ? `\n\n${fastest.destination.split(',')[0]} is growing fastest of these.` : ''}`,
-            toolsUsed: ['sql_query', 'recommendation_engine'],
+            toolsUsed: [],
         };
     }
 
@@ -230,20 +172,20 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
         const users = currentUsers();
         const segments = SEGMENTS.map((segment) => {
             const members = users.filter(u => u.segment === segment);
-            const avgChurn = members.reduce((sum, u) => sum + u.churnPrediction.probability, 0) / members.length;
+            const avgChurn = members.reduce((sum, u) => sum + u.riskScore.score, 0) / members.length;
             return { name: SEGMENT_NAMES[segment], count: members.length, avgChurn };
         }).filter(s => s.count > 0);
-        const lines = segments.map(s => `• **${s.name}:** ${s.count} users (avg cancellation risk ${(s.avgChurn * 100).toFixed(0)}%)`);
+        const lines = segments.map(s => `• **${s.name}:** ${s.count} users (avg demo score ${(s.avgChurn * 100).toFixed(0)}%)`);
         const [first, second] = [...segments].sort((a, b) => b.avgChurn - a.avgChurn);
         const urgent = first.count + second.count;
         return {
-            answer: `User segment breakdown:\n${lines.join('\n')}\n\n${first.name} and ${second.name} have the highest average cancellation risk. Together they are ${(urgent / users.length * 100).toFixed(0)}% of users.`,
-            toolsUsed: ['sql_query', 'churn_prediction'],
+            answer: `User segment breakdown:\n${lines.join('\n')}\n\n${first.name} and ${second.name} have the highest average demo scores. Together they are ${(urgent / users.length * 100).toFixed(0)}% of users.`,
+            toolsUsed: [],
         };
     }
 
     return {
-        answer: `I can help with cancellation risk, funnel metrics, destination trends, and user segments. Try asking:\n• "Why is user_1008 at risk of canceling?"\n• "What's the conversion rate this week?"\n• "Which destinations are trending?"\n• "Break down the user segments"`,
+        answer: `I can help with demo scores, funnel metrics, destination trends, and user segments. Try asking:\n• "Why is user_1008 at risk?"\n• "What's the conversion rate this week?"\n• "Which destinations are trending?"\n• "Break down the user segments"`,
         toolsUsed: [],
     };
 }

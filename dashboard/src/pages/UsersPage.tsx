@@ -16,17 +16,19 @@ export const UsersPage: React.FC = () => {
     });
 
     const totalUsers = users?.length || 0;
-    const highRiskCount = users?.filter(u => u.churnPrediction.riskLevel === 'high').length || 0;
+    const highRiskCount = users?.filter(u => u.riskScore.riskLevel === 'high').length || 0;
     const avgChurn = users && totalUsers > 0
-        ? users.reduce((sum, u) => sum + u.churnPrediction.probability, 0) / totalUsers
+        ? users.reduce((sum, u) => sum + u.riskScore.score, 0) / totalUsers
         : 0;
 
     return (
         <MainLayout
             title="Users"
-            subtitle="Monitor cancellation risk and user segments"
+            subtitle="Activity over the last 60 days"
         >
-            {/* Stat cards */}
+            <p className="mb-4 text-sm text-[var(--text-secondary)]">
+                High scores start at 70% and use activity rules. Inactive means a past booking and over 30 days away.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <GradientBorder className="rounded-xl">
                     <div
@@ -105,7 +107,7 @@ export const UsersPage: React.FC = () => {
                                     className="text-sm font-medium"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    Avg Cancellation Risk
+                                    Avg Demo Score
                                 </p>
                                 <div className="mt-1 flex items-baseline gap-0.5">
                                     {totalUsers > 0 ? (

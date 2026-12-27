@@ -37,7 +37,7 @@ describe('figures below the fold', () => {
             const row = (await screen.findByText(label)).parentElement!;
             expect(within(row).getByText(value.toLocaleString())).toBeInTheDocument();
         }
-        expect(screen.getByText('users at high cancellation risk')).toBeInTheDocument();
+        expect(screen.getByText('users with a high demo score')).toBeInTheDocument();
     });
 
     it('draws the funnel bars without scrolling when motion is reduced', async () => {

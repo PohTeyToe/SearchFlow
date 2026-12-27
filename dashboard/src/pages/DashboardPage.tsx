@@ -58,11 +58,11 @@ export const DashboardPage: React.FC = () => {
     }
 
     const atRiskUsers = (users || [])
-        .filter(u => u.churnPrediction.riskLevel === 'high')
-        .sort((a, b) => b.churnPrediction.probability - a.churnPrediction.probability)
+        .filter(u => u.riskScore.riskLevel === 'high')
+        .sort((a, b) => b.riskScore.score - a.riskScore.score)
         .slice(0, 5);
 
-    const atRiskCount = users?.filter(u => u.churnPrediction.riskLevel === 'high').length;
+    const atRiskCount = users?.filter(u => u.riskScore.riskLevel === 'high').length;
 
     // 7-day trends. Same definition as the headline rate: bookings per search.
     const searchTrend = funnelData?.map(d => d.searches) ?? [];
@@ -73,7 +73,7 @@ export const DashboardPage: React.FC = () => {
 
     // Segment labels
     const segmentLabels: Record<string, string> = {
-        high_value: 'High Value', at_risk: 'At Risk', new_user: 'New User',
+        high_value: 'High Value', at_risk: 'Inactive', new_user: 'New User',
         regular: 'Regular', abandoned_search: 'Abandoned',
     };
     const segmentVariants: Record<string, 'success' | 'error' | 'info' | 'default' | 'warning'> = {
@@ -89,7 +89,7 @@ export const DashboardPage: React.FC = () => {
     return (
         <MainLayout fullWidth title="Dashboard">
             {/* ═══════════════════════════════════════════
-                SECTION 1 — HERO: REVENUE AT RISK
+                SECTION 1 — HERO: BOOKING TARGET
             ═══════════════════════════════════════════ */}
             <section className="relative min-h-[520px] flex flex-col items-center justify-center px-4 sm:px-6 py-10 overflow-hidden">
                 {/* Particle background */}
@@ -116,7 +116,7 @@ export const DashboardPage: React.FC = () => {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2, duration: 0.5, ease: [0.05, 0.7, 0.1, 1] }}
                     >
-                        Travel Booking Intelligence
+                        Travel search and booking funnel
                     </motion.p>
 
                     {/* Hero number */}
@@ -132,7 +132,7 @@ export const DashboardPage: React.FC = () => {
                             />
                         </TextShimmer>
                         <p className="text-lg mt-2" style={{ color: 'var(--text-secondary)', letterSpacing: '-0.01em' }}>
-                            revenue at risk
+                            gap to booking target
                         </p>
                     </motion.div>
 
@@ -217,7 +217,7 @@ export const DashboardPage: React.FC = () => {
                                         className="text-2xl font-bold tabular-nums block"
                                     />
                                     <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                        users at high cancellation risk
+                                        users with a high demo score
                                     </p>
                                 </div>
                             </BorderBeam>
@@ -337,7 +337,7 @@ export const DashboardPage: React.FC = () => {
                             <div className="flex items-center gap-2 mb-1">
                                 <AlertTriangle className="w-4 h-4" style={{ color: 'var(--danger)' }} />
                                 <span className="text-xs font-medium tracking-[0.1em] uppercase" style={{ color: 'var(--text-muted)' }}>
-                                    Cancellation Risk
+                                    Demo Risk Score
                                 </span>
                             </div>
                             <h2 className="text-2xl font-bold tracking-tight" style={{ letterSpacing: '-0.02em' }}>
@@ -362,7 +362,7 @@ export const DashboardPage: React.FC = () => {
 
                 {atRiskUsers.length === 0 && (
                     <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                        {users ? 'No users are at high cancellation risk' : 'Loading users…'}
+                        {users ? 'No users have a high demo score' : 'Loading users…'}
                     </p>
                 )}
                 <StaggerContainer className="space-y-3" staggerDelay={0.06} initialDelay={0.2}>
@@ -389,11 +389,11 @@ export const DashboardPage: React.FC = () => {
                                     </span>
 
                                     {/* Churn badge */}
-                                    <ChurnBadge probability={user.churnPrediction.probability} />
+                                    <ChurnBadge probability={user.riskScore.score} />
 
-                                    {/* Top SHAP factor */}
+                                    {/* Top score factor */}
                                     <span className="text-xs flex-1 hidden md:block" style={{ color: 'var(--text-secondary)' }}>
-                                        {describeFactor(user.churnPrediction.topFactors[0])}
+                                        {describeFactor(user.riskScore.topFactors[0])}
                                     </span>
 
                                     {/* Segment */}

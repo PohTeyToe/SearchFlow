@@ -88,10 +88,10 @@ export const SettingsPage: React.FC = () => {
                 <Card>
                     <h3 className="font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>About</h3>
                     <div className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                        <p><strong>SearchFlow Dashboard</strong> v1.0.0</p>
+                        <p><strong>SearchFlow Dashboard</strong></p>
                         <p>Built with React, TypeScript, Zustand, and Tailwind CSS</p>
                         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                            A portfolio project. All data shown is simulated.
+                            The demo uses simulated traffic and saved dbt test results.
                         </p>
                     </div>
                 </Card>

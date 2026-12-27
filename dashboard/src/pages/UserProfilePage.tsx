@@ -5,8 +5,8 @@ import { motion } from 'framer-motion';
 import { Search, MousePointerClick, CalendarDays, Plane } from 'lucide-react';
 import { MainLayout } from '../components/layout';
 import { UserHeader } from '../components/users/UserHeader';
-import { ShapWaterfall } from '../components/users/ShapWaterfall';
-import { ShapExplainer } from '../components/users/ShapExplainer';
+import { ScoreBreakdown } from '../components/users/ScoreBreakdown';
+import { ScoreExplanation } from '../components/users/ScoreExplanation';
 import { SearchHistory } from '../components/users/SearchHistory';
 import { RecommendationsList } from '../components/users/RecommendationsList';
 import { ActivityTimeline } from '../components/users/ActivityTimeline';
@@ -83,7 +83,7 @@ export const UserProfilePage: React.FC = () => {
     return (
         <MainLayout
             title={profile.userId}
-            subtitle={`${profile.segment.replace('_', ' ')} segment`}
+            subtitle="Up to 8 latest searches and related activity"
         >
             <motion.div
                 className="space-y-6"
@@ -123,17 +123,14 @@ export const UserProfilePage: React.FC = () => {
                     />
                 </div>
 
-                {/* SHAP Waterfall + Explainer */}
+                {/* Activity score */}
                 <div>
-                    <ShapWaterfall
-                        shapValues={profile.shapValues}
-                        baseValue={profile.churnPrediction.baseValue}
-                        finalPrediction={profile.churnPrediction.probability}
+                    <ScoreBreakdown
+                        factors={profile.riskScore.topFactors}
+                        baseValue={profile.riskScore.baseValue}
+                        finalScore={profile.riskScore.score}
                     />
-                    <ShapExplainer
-                        shapValues={profile.shapValues}
-                        riskLevel={profile.churnPrediction.riskLevel}
-                    />
+                    <ScoreExplanation factors={profile.riskScore.topFactors} />
                 </div>
 
                 {/* Two-column: Search History + Recommendations */}

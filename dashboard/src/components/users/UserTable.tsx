@@ -16,7 +16,7 @@ type SortDirection = 'asc' | 'desc';
 
 const SEGMENT_LABELS: Record<UserSegment2, string> = {
     high_value: 'High Value',
-    at_risk: 'At Risk',
+    at_risk: 'Inactive',
     new_user: 'New User',
     regular: 'Regular',
     abandoned_search: 'Abandoned',
@@ -36,7 +36,7 @@ const PAGE_SIZE = 25;
 const SEGMENT_FILTERS: { value: string; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'high_value', label: 'High Value' },
-    { value: 'at_risk', label: 'At Risk' },
+    { value: 'at_risk', label: 'Inactive' },
     { value: 'new_user', label: 'New User' },
     { value: 'regular', label: 'Regular' },
     { value: 'abandoned_search', label: 'Abandoned' },
@@ -85,8 +85,8 @@ const SortHeader: React.FC<SortHeaderProps> = ({ field, sortField, sortDir, onSo
 };
 
 const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }) => {
-    const prob = user.churnPrediction.probability;
-    const topFactors = user.churnPrediction.topFactors.slice(0, 3);
+    const prob = user.riskScore.score;
+    const topFactors = user.riskScore.topFactors.slice(0, 3);
     const maxAbsValue = Math.max(...topFactors.map(f => Math.abs(f.value)), 0.01);
 
     return (
@@ -130,7 +130,7 @@ const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }
                         className="text-xs"
                         style={{ color: 'var(--text-muted)' }}
                     >
-                        Cancellation Probability
+                        Demo Risk Score
                     </span>
                     <span
                         className="text-xs font-semibold"
@@ -153,7 +153,7 @@ const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }
                 </div>
             </div>
 
-            {/* Top SHAP factors */}
+            {/* Top factors */}
             {topFactors.length > 0 && (
                 <div className="mb-3">
                     <span
@@ -259,7 +259,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                     cmp = a.userId.localeCompare(b.userId);
                     break;
                 case 'churnProbability':
-                    cmp = a.churnPrediction.probability - b.churnPrediction.probability;
+                    cmp = a.riskScore.score - b.riskScore.score;
                     break;
                 case 'lastActive':
                     cmp = new Date(a.lastActive).getTime() - new Date(b.lastActive).getTime();
@@ -370,7 +370,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                 }}
                             >
                                 <SortHeader field="userId" sortField={sortField} sortDir={sortDir} onSort={handleSort}>User ID</SortHeader>
-                                <SortHeader field="churnProbability" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Cancellation Risk</SortHeader>
+                                <SortHeader field="churnProbability" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Demo Risk Score</SortHeader>
                                 <th
                                     className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider"
                                     style={{ color: 'var(--text-muted)' }}
@@ -426,24 +426,24 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                             {/* Mini progress bar */}
                                             <div
                                                 className="w-16 h-1.5 rounded-full overflow-hidden flex-shrink-0"
-                                                style={{ backgroundColor: getRiskBgColor(user.churnPrediction.probability) }}
+                                                style={{ backgroundColor: getRiskBgColor(user.riskScore.score) }}
                                             >
                                                 <motion.div
                                                     className="h-full rounded-full"
-                                                    style={{ backgroundColor: getRiskColor(user.churnPrediction.probability) }}
+                                                    style={{ backgroundColor: getRiskColor(user.riskScore.score) }}
                                                     initial={{ width: 0 }}
-                                                    animate={{ width: `${user.churnPrediction.probability * 100}%` }}
+                                                    animate={{ width: `${user.riskScore.score * 100}%` }}
                                                     transition={{ delay: (index % PAGE_SIZE) * 0.02 + 0.2, duration: 0.6, ease: 'easeOut' }}
                                                 />
                                             </div>
-                                            <ChurnBadge probability={user.churnPrediction.probability} size="sm" />
+                                            <ChurnBadge probability={user.riskScore.score} size="sm" />
                                         </div>
                                     </td>
                                     <td
                                         className="px-4 py-3 text-sm max-sm:whitespace-nowrap"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        {describeFactor(user.churnPrediction.topFactors[0])}
+                                        {describeFactor(user.riskScore.topFactors[0])}
                                     </td>
                                     <td
                                         className="px-4 py-3 text-sm"

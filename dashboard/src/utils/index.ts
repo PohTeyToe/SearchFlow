@@ -1,4 +1,4 @@
-import type { ShapFactor } from '../types';
+import type { ScoreFactor } from '../types';
 
 /**
  * Debounce function - delays execution until after wait milliseconds
@@ -78,7 +78,7 @@ export function churnRiskLevel(probability: number): RiskLevel {
 }
 
 /** A factor can also lower the risk, so its name alone does not explain why a user is at risk */
-export function describeFactor(factor: ShapFactor | undefined): string {
+export function describeFactor(factor: ScoreFactor | undefined): string {
     return factor ? `${factor.featureLabel}: ${factor.direction} risk` : '—';
 }
 

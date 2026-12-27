@@ -22,7 +22,7 @@ const user = (userId: string, segment: UserSegment2, probability: number, hoursI
     userId,
     segment,
     lastActive: ago(hoursIdle),
-    churnPrediction: { probability, riskLevel: churnRiskLevel(probability), topFactors: [], baseValue: 0.35 },
+    riskScore: { score: probability, riskLevel: churnRiskLevel(probability), topFactors: [], baseValue: 0.35 },
 });
 
 const USERS = [
@@ -33,7 +33,8 @@ const USERS = [
 
 const PROFILE: UserProfile = {
     ...user('user_2', 'at_risk', 0.8, 24 * 40 + 1),
-    shapValues: [{ feature: 'lead_time', featureLabel: 'Lead time (days)', value: 0.45, direction: 'increases' }],
+    riskScore: { score: 0.8, riskLevel: 'high', baseValue: 0.35,
+        topFactors: [{ feature: 'segment', featureLabel: 'Inactive segment', value: 0.45, direction: 'increases' }] },
     searchHistory: [
         { query: 'older search', timestamp: ago(24 * 41), resultsCount: 9, clicked: false },
         { query: 'newer search', timestamp: ago(24 * 40 + 1), resultsCount: 9, clicked: true },
@@ -72,12 +73,12 @@ describe('Users page', () => {
         expect(await screen.findByText('3 of 3 users')).toBeInTheDocument();
         expect(screen.getByText('67% of total')).toBeInTheDocument(); // user_2 and user_3 at 0.7
 
-        fireEvent.click(screen.getByRole('button', { name: 'At Risk' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Inactive' }));
         expect(screen.getByText('2 of 3 users')).toBeInTheDocument();
 
         fireEvent.change(screen.getByPlaceholderText('Search users...'), { target: { value: ' user_1 ' } });
         expect(screen.getByText('0 of 3 users')).toBeInTheDocument();
-        expect(screen.getByText('No At Risk users match "user_1". Other segments have 1.')).toBeInTheDocument();
+        expect(screen.getByText('No Inactive users match "user_1". Other segments have 1.')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
         expect(screen.getByText('3 of 3 users')).toBeInTheDocument();
@@ -86,7 +87,7 @@ describe('Users page', () => {
     it('shows the sort direction and sorts from the keyboard-reachable header', async () => {
         renderAt('/users');
         await screen.findByText('3 of 3 users');
-        const header = () => screen.getByRole('columnheader', { name: 'Cancellation Risk' });
+        const header = () => screen.getByRole('columnheader', { name: 'Demo Risk Score' });
         const firstRow = () => screen.getAllByRole('row')[1];
         expect(header()).toHaveAttribute('aria-sort', 'descending');
         expect(within(firstRow()).getByRole('link')).toHaveTextContent('user_2');
@@ -130,13 +131,13 @@ describe('User profile', () => {
         }
     });
 
-    it('shows SHAP values with reduced motion and explains them in points', async () => {
+    it('shows demo points with reduced motion and explains them in points', async () => {
         renderAt('/users/user_2');
-        await screen.findByText('+0.450');
+        await screen.findByText('+45 pts');
         expect(screen.getByText(/rules.*not a prediction/i)).toBeInTheDocument();
-        await waitFor(() => expect(screen.getByText('+0.450')).not.toHaveStyle({ opacity: '0' }));
+        await waitFor(() => expect(screen.getByText('+45 pts')).not.toHaveStyle({ opacity: '0' }));
         fireEvent.click(screen.getByRole('button', { name: /What does this mean/ }));
-        expect(await screen.findByText(/cancellation risk by 45\.0 percentage points/)).toBeInTheDocument();
+        expect(await screen.findByText(/adds 45\.0 percentage points/)).toBeInTheDocument();
     });
 
     it('says when a user does not exist', async () => {

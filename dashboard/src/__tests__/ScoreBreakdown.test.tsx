@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { ShapWaterfall } from '../components/users/ShapWaterfall';
+import { ScoreBreakdown } from '../components/users/ScoreBreakdown';
 
-const mockShapValues = [
+const mockFactors = [
     { feature: 'lead_time', featureLabel: 'Lead time (days)', value: 0.23, direction: 'increases' as const },
     { feature: 'adr', featureLabel: 'Avg daily rate ($)', value: -0.15, direction: 'decreases' as const },
     { feature: 'deposit_type_encoded', featureLabel: 'Deposit type', value: -0.08, direction: 'decreases' as const },
@@ -10,24 +10,24 @@ const mockShapValues = [
     { feature: 'weekend_stay_ratio', featureLabel: 'Weekend ratio', value: -0.05, direction: 'decreases' as const },
 ];
 
-describe('ShapWaterfall', () => {
+describe('ScoreBreakdown', () => {
     it('renders the chart title', () => {
         render(
-            <ShapWaterfall
-                shapValues={mockShapValues}
+            <ScoreBreakdown
+                factors={mockFactors}
                 baseValue={0.35}
-                finalPrediction={0.42}
+                finalScore={0.42}
             />
         );
-        expect(screen.getByText('What drives this cancellation score?')).toBeInTheDocument();
+        expect(screen.getByText('How the demo score works')).toBeInTheDocument();
     });
 
     it('shows base value and final prediction', () => {
         render(
-            <ShapWaterfall
-                shapValues={mockShapValues}
+            <ScoreBreakdown
+                factors={mockFactors}
                 baseValue={0.35}
-                finalPrediction={0.42}
+                finalScore={0.42}
             />
         );
         expect(screen.getByText(/Base: 35%/)).toBeInTheDocument();
@@ -36,10 +36,10 @@ describe('ShapWaterfall', () => {
 
     it('shows the legend', () => {
         render(
-            <ShapWaterfall
-                shapValues={mockShapValues}
+            <ScoreBreakdown
+                factors={mockFactors}
                 baseValue={0.35}
-                finalPrediction={0.42}
+                finalScore={0.42}
             />
         );
         expect(screen.getByText('Decreases risk')).toBeInTheDocument();
@@ -48,10 +48,10 @@ describe('ShapWaterfall', () => {
 
     it('renders feature labels', () => {
         render(
-            <ShapWaterfall
-                shapValues={mockShapValues}
+            <ScoreBreakdown
+                factors={mockFactors}
                 baseValue={0.35}
-                finalPrediction={0.42}
+                finalScore={0.42}
             />
         );
         expect(screen.getByText('Lead time (days)')).toBeInTheDocument();

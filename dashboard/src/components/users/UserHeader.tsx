@@ -8,7 +8,7 @@ import type { UserProfile } from '../../types';
 
 const SEGMENT_LABELS: Record<string, string> = {
     high_value: 'High Value',
-    at_risk: 'At Risk',
+    at_risk: 'Inactive',
     new_user: 'New User',
     regular: 'Regular',
     abandoned_search: 'Abandoned Search',
@@ -42,6 +42,7 @@ export const UserHeader: React.FC<UserHeaderProps> = ({ user }) => {
                 {/* Left side */}
                 <div className="flex items-center gap-4">
                     <button
+                        aria-label="Back to users"
                         onClick={() => navigate('/users')}
                         className="p-2 rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-card-hover)] hover:text-[var(--text-primary)] transition-colors"
                     >
@@ -63,7 +64,7 @@ export const UserHeader: React.FC<UserHeaderProps> = ({ user }) => {
                 </div>
 
                 {/* Right side: RiskGauge */}
-                <RiskGauge probability={user.churnPrediction.probability} size={140} />
+                <RiskGauge probability={user.riskScore.score} size={140} />
             </div>
         </div>
     );

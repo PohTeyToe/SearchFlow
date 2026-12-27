@@ -3,19 +3,18 @@ import { motion, useInView } from 'framer-motion';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { ScanLine } from '../effects/ScanLine';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { ChevronDown } from 'lucide-react';
-import type { ShapFactor } from '../../types';
+import type { ScoreFactor } from '../../types';
 
-interface ShapWaterfallProps {
-    shapValues: ShapFactor[];
+interface ScoreBreakdownProps {
+    factors: ScoreFactor[];
     baseValue: number;
-    finalPrediction: number;
+    finalScore: number;
 }
 
-export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
-    shapValues,
+export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({
+    factors,
     baseValue,
-    finalPrediction,
+    finalScore,
 }) => {
     const ref = useRef<HTMLDivElement>(null);
     const inView = useInView(ref, { once: true, margin: '-40px' });
@@ -23,12 +22,11 @@ export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
     const reducedMotion = useReducedMotion();
     // The scan line never runs, so never finishes, with reduced motion
     const revealed = scanDone || reducedMotion;
-    const [showAll, setShowAll] = useState(false);
 
-    const sorted = [...shapValues].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
+
+    const sorted = [...factors].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     const maxAbsValue = Math.max(...sorted.map(s => Math.abs(s.value)), 0.01);
-    const visible = showAll ? sorted : sorted.slice(0, 7);
-    const hasMore = sorted.length > 7;
+
 
     return (
         <Card className="noise-overlay">
@@ -36,10 +34,13 @@ export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full">
                     <div>
                         <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                            What drives this cancellation score?
+                            How the demo score works
                         </h3>
+                        <p className="text-sm text-[var(--text-secondary)] mt-1">
+                            The score uses activity rules for the last 60 days. It is not a prediction of booking cancellation.
+                        </p>
                         <p className="text-sm text-[var(--text-muted)] mt-1">
-                            Base: {(baseValue * 100).toFixed(0)}% &rarr; Final: {(finalPrediction * 100).toFixed(0)}%
+                            Base: {(baseValue * 100).toFixed(0)}% &rarr; Final: {(finalScore * 100).toFixed(0)}%
                         </p>
                     </div>
                     <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
@@ -59,7 +60,7 @@ export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
                     <ScanLine isActive={inView && !scanDone} onComplete={() => setScanDone(true)} />
 
                     <div className="space-y-2">
-                        {visible.map((sv, i) => {
+                        {sorted.map((sv, i) => {
                             const pct = (Math.abs(sv.value) / maxAbsValue) * 100;
                             const isPositive = sv.value >= 0;
 
@@ -131,25 +132,13 @@ export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
                                         animate={revealed ? { opacity: 1 } : { opacity: 0 }}
                                         transition={{ delay: i * 0.06 + 0.4, duration: 0.3 }}
                                     >
-                                        {sv.value >= 0 ? '+' : ''}{sv.value.toFixed(3)}
+                                        {sv.value > 0 ? '+' : ''}{Math.round(sv.value * 100)} pts
                                     </motion.span>
                                 </div>
                             );
                         })}
                     </div>
 
-                    {hasMore && (
-                        <button
-                            onClick={() => setShowAll(prev => !prev)}
-                            className="mt-3 flex items-center gap-1 text-xs text-[var(--accent)] hover:underline mx-auto"
-                        >
-                            {showAll ? 'Show less' : `Show ${sorted.length - 7} more features`}
-                            <ChevronDown
-                                className="w-3 h-3 transition-transform"
-                                style={{ transform: showAll ? 'rotate(180deg)' : undefined }}
-                            />
-                        </button>
-                    )}
                 </div>
             </CardContent>
         </Card>
