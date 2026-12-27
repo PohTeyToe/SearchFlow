@@ -12,7 +12,7 @@ const name = (text: string, y: number, fill: string, size = 14) => (
 );
 
 /** The two hotels in the data: one in Lisbon, one at the Algarve coast */
-export const HotelSticker: React.FC<{ hotel: string }> = ({ hotel }) => hotel === 'Lisbon' ? (
+export const HotelSticker: React.FC<{ hotel: string }> = ({ hotel }) => hotel.includes('Lisbon') ? (
     <>
         <rect x="-50" y="-33" width="100" height="66" rx="6" fill={SUN} stroke={PAPER} strokeWidth="4" />
         <path d="M-10-20 0-29l10 9" fill="none" stroke={INK} strokeWidth="2.5" />

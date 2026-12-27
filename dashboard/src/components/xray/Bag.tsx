@@ -1,9 +1,11 @@
 import React from 'react';
 import { objectFor } from './objects';
-import { BAG, idNumber, type Placed } from './pack';
+import { BAG, type Placed } from './pack';
 import { GuestsSticker, HotelSticker, NightsSticker } from './stickers';
 
-/** Main, shade, trim. No orange, blue or yellow: those mean something here. */
+const idNumber = (id: string) => parseInt(id.replace(/\D/g, ''), 10) || 1;
+
+/** Main, shade, trim. No orange or blue: those mean something here. */
 const COLORS = [
     ['#1F6350', '#164A3C', '#F2E4C3'],
     ['#EFE3C8', '#D6C6A2', '#7A3B2E'],
@@ -29,7 +31,7 @@ export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
     /** Written on the case once it has been through the scanner */
     score?: string;
 }) => {
-    const [main, shade, trim] = COLORS[(idNumber(id) + 1) % COLORS.length];
+    const [main, shade, trim] = COLORS[(idNumber(id) >> 1) % COLORS.length];
     const style = styleOf(id);
 
     return (
@@ -103,7 +105,7 @@ export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
             <g transform="translate(158 54) rotate(-5)">
                 <rect width="96" height="38" rx="5" fill="#fff" />
                 <circle cx="10" cy="10" r="3.5" fill="#17191E" />
-                <text x="52" y="17" textAnchor="middle" className="mono" fontSize="12.5" fill="#17191E">{id.slice(0, 11)}</text>
+                <text x="52" y="17" textAnchor="middle" className="mono" fontSize="15" fill="#17191E">{idNumber(id)}</text>
                 <path d="M14 24v9M18 24v9M20 24v9M26 24v9M30 24v9M32 24v9M38 24v9M41 24v9M47 24v9M50 24v9M56 24v9M58 24v9M63 24v9M69 24v9M72 24v9M78 24v9M81 24v9" stroke="#17191E" strokeWidth="1.8" />
             </g>
         </svg>
@@ -113,13 +115,15 @@ export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
 interface BagInsideProps {
     id: string;
     packed: Placed[];
+    /** The biggest few are drawn in full, the rest faint until touched */
+    named?: number;
     active?: string;
     onActive?: (feature: string | undefined) => void;
     onPick?: (feature: string) => void;
 }
 
 /** What the scanner sees: the same case, and in it the reasons for the score */
-export const BagInside = React.memo(({ id, packed, active, onActive, onPick }: BagInsideProps) => {
+export const BagInside = React.memo(({ id, packed, named = 4, active, onActive, onPick }: BagInsideProps) => {
     const style = styleOf(id);
     return (
         <svg className="bag" viewBox={`0 0 ${BAG.w} ${BAG.h}`} aria-hidden="true">
@@ -147,27 +151,30 @@ export const BagInside = React.memo(({ id, packed, active, onActive, onPick }: B
                 {/* Name tag, seen edge on */}
                 <g transform="translate(158 54) rotate(-5)"><rect className="d0" width="96" height="38" rx="5" /></g>
             </g>
-            {packed.map(({ factor, x, y, w, angle, loose }) => {
-                const object = objectFor(factor.feature);
-                const on = active === factor.feature;
-                return (
-                    <g
-                        key={factor.feature}
-                        data-feature={factor.feature}
-                        className={`xo item ${factor.value >= 0 ? 'up' : 'down'} ${on ? 'on' : active ? 'off' : ''}`}
-                        style={{ '--loose': loose } as React.CSSProperties}
-                        // Not on enter: things that slide under a resting pointer were not pointed at
-                        onPointerMove={onActive && ((e) => e.pointerType === 'mouse' && (e.movementX || e.movementY) && onActive(factor.feature))}
-                        onPointerLeave={onActive && ((e) => e.pointerType === 'mouse' && onActive(undefined))}
-                        onClick={() => { onActive?.(factor.feature); onPick?.(factor.feature); }}
-                    >
-                        <g className="thing" style={{ transform: `translate(${x}px, ${y}px) rotate(${angle}deg) scale(${w / object.w}) translate(${-object.w / 2}px, ${-object.h / 2}px)` }}>
-                            <rect width={object.w} height={object.h} fill="transparent" />
-                            {object.draw}
+            <g className="contents">
+                {packed.map(({ factor, x, y, w, h }, i) => {
+                    const { feature, value } = factor;
+                    const object = objectFor(feature);
+                    const on = active === feature;
+                    return (
+                        <g
+                            key={feature}
+                            data-feature={feature}
+                            className={`xo item ${value >= 0 ? 'up' : 'down'} ${on ? 'on' : i < named ? '' : 'faint'}`}
+                            // Not on enter: things that slide under a resting pointer were not pointed at
+                            onPointerMove={onActive && ((e) => e.pointerType === 'mouse' && (e.movementX || e.movementY) && onActive(feature))}
+                            onPointerLeave={onActive && ((e) => e.pointerType === 'mouse' && onActive(undefined))}
+                            onClick={onPick && (() => onPick(feature))}
+                        >
+                            <g className="thing" style={{ transform: `translate(${x - w / 2}px, ${y - h / 2}px) scale(${w / object.w})` }}>
+                                <rect className="touch" x="-4" y="-4" width={object.w + 8} height={object.h + 8} />
+                                {object.draw}
+                            </g>
+                            {on && <rect className="mark" x={x - w / 2 - 4} y={y - h / 2 - 4} width={w + 8} height={h + 8} rx="4" />}
                         </g>
-                    </g>
-                );
-            })}
+                    );
+                })}
+            </g>
         </svg>
     );
 });

@@ -9,15 +9,17 @@ import { NAV_ITEMS } from './nav';
 interface HeaderProps {
     /** Set when the navigation is hidden behind a menu button */
     onOpenMenu?: () => void;
+    /** Where this page's data comes from */
+    origin?: React.ReactNode;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
+export const Header: React.FC<HeaderProps> = ({ onOpenMenu, origin }) => {
     const { resolvedTheme, toggleTheme } = useThemeStore();
     const { toggleCommand } = useAssistantStore();
 
     return (
         <>
-            <p className="demo"><strong>Demo: simulated data.</strong> No real travelers or bookings.</p>
+            <p className="origin">{origin ?? <><strong>Demo: simulated data.</strong> No real travelers or bookings.</>}</p>
             <header className="bar">
                 {onOpenMenu && (
                     <button type="button" className="bar-icon" onClick={onOpenMenu} aria-label="Open menu"><Menu /></button>

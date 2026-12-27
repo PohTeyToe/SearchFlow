@@ -3,32 +3,32 @@
    ═══════════════════════════════════════ */
 :root {
   /* Surfaces */
-  --bg-canvas: #121418;
-  --bg-card: #1b1e24;
-  --bg-card-hover: #24282f;
-  --bg-elevated: #262a32;
+  --bg-canvas: #15171b;
+  --bg-card: #1f2227;
+  --bg-card-hover: #292d33;
+  --bg-elevated: #292d33;
   --bg-sidebar: #17191e;
 
   /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-hover: rgba(255, 255, 255, 0.15);
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-default: rgba(255, 255, 255, 0.20);
+  --border-hover: rgba(255, 255, 255, 0.36);
 
   /* Text */
-  --text-primary: #f1f2f0;
-  --text-secondary: #b9bdc4;
-  --text-muted: #989da6;
+  --text-primary: #f4f3ef;
+  --text-secondary: #c3c6ca;
+  --text-muted: #a0a4aa;
 
   /* Accent */
-  --accent: #7db0ff;
-  --accent-glow: rgba(125, 176, 255, 0.15);
-  --accent-subtle: rgba(125, 176, 255, 0.10);
+  --accent: #f4f3ef;
+  --accent-glow: rgba(244, 243, 239, 0.12);
+  --accent-subtle: rgba(244, 243, 239, 0.09);
 
   /* Semantic */
-  --success: #3fbf8a;
-  --warning: #f2b33d;
-  --danger: #ff8a47;
-  --danger-glow: rgba(255, 138, 71, 0.15);
+  --success: #4fbf92;
+  --warning: #d9b45b;
+  --danger: #ff6f7d;
+  --danger-glow: rgba(255, 111, 125, 0.14);
 
   /* The same colors as text. The light theme darkens them so small text stays readable. */
   --success-text: var(--success);
@@ -60,33 +60,33 @@
   --duration-slow: 350ms;
 
   /* Glass overlay for dark */
-  --glass-bg: rgba(27, 30, 36, 0.96);
+  --glass-bg: rgba(31, 34, 39, 0.98);
   --glass-border: rgba(255, 255, 255, 0.08);
-  --header-bg: #121418;
+  --header-bg: #25282d;
   --particle-alpha: 1;
   /* The moving band in the headline figure. It must stay readable on the canvas. */
-  --shimmer: rgba(255, 255, 255, 0.6);
+  --shimmer: #f4f3ef;
 
-  /* The scanner. Orange pushes the risk up, blue pulls it down, and neither colour means anything else.
+  /* The scanner. Orange raises a score, blue lowers it, and neither colour means anything else.
      Dark mode is the negative picture real scanners can switch to. */
-  --wall: #1e2127;
-  --floor: #16181d;
-  --on-wall: #ffc91f;
-  --on-wall-soft: #c9cdd4;
-  --sign: #ffc91f;
-  --machine: #3a3f49;
-  --machine-shade: #2b2f37;
-  --console: #17191e;
+  --wall: #25282d;
+  --wall-shade: #1a1c20;
+  --on-wall: #f4f3ef;
+  --on-wall-soft: #c3c6ca;
+  --sign: #f4f3ef;
+  --on-sign: #15171b;
+  --steel: #3a3f46;
+  --steel-light: #474d55;
+  --steel-edge: #15171a;
   --belt: #0b0c0e;
-  --belt-line: #2b2f37;
+  --belt-line: #2e3238;
   --screen: #07090c;
-  --screen-line: rgba(160, 200, 190, 0.09);
+  --screen-line: rgba(160, 200, 190, 0.08);
   --xr-up: #ff8a3c;
   --xr-down: #5c9dff;
-  --xr-shell: #a9c9c1;
-  --xr-blend: screen;
-  --up-text: #ff9a57;
-  --down-text: #82b4ff;
+  --xr-shell: #9fc0b8;
+  --up-text: #ff9f61;
+  --down-text: #8dbaff;
 
   /* Legacy compat */
   --color-primary: var(--accent);
@@ -104,9 +104,9 @@
    LIGHT THEME
    ═══════════════════════════════════════ */
 :root:not(.dark) {
-  --bg-canvas: #f3f5f3;
+  --bg-canvas: #f4f2ed;
   --bg-card: #ffffff;
-  --bg-card-hover: #ecefec;
+  --bg-card-hover: #ebe8e1;
   --bg-elevated: #ffffff;
   --bg-sidebar: #ffffff;
 
@@ -114,22 +114,22 @@
   --border-default: rgba(23, 25, 30, 0.18);
   --border-hover: rgba(23, 25, 30, 0.34);
 
-  --text-primary: #17191e;
-  --text-secondary: #454a53;
-  --text-muted: #5f656f;
+  --text-primary: #1b1e23;
+  --text-secondary: #474b52;
+  --text-muted: #5f6369;
 
-  --accent: #1c55c4;
-  --accent-glow: rgba(28, 85, 196, 0.12);
-  --accent-subtle: rgba(28, 85, 196, 0.08);
+  --accent: #1b1e23;
+  --accent-glow: rgba(27, 30, 35, 0.12);
+  --accent-subtle: rgba(27, 30, 35, 0.07);
 
   --success: #1f7a5c;
-  --warning: #b97400;
-  --danger: #d24e0a;
-  --danger-glow: rgba(210, 78, 10, 0.12);
+  --warning: #8a6410;
+  --danger: #b3162f;
+  --danger-glow: rgba(179, 22, 47, 0.10);
 
   --success-text: #17604a;
-  --warning-text: #7f4f00;
-  --danger-text: #a93d05;
+  --warning-text: #6b4c08;
+  --danger-text: #a01229;
 
   --chart-1: #1c55c4;
   --chart-2: #1f7a5c;
@@ -139,25 +139,30 @@
 
   --glass-bg: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(0, 0, 0, 0.08);
-  --header-bg: #ffc91f;
+  --header-bg: #e6e2da;
   --particle-alpha: 0.6;
-  --shimmer: #1c55c4;
+  --shimmer: #1b1e23;
 
-  --wall: #ffc91f;
-  --floor: #f0b400;
-  --on-wall: #17191e;
-  --on-wall-soft: #3b3108;
-  --machine: #ffffff;
-  --machine-shade: #dde2df;
-  --console: #17191e;
-  --belt: #23262d;
-  --belt-line: #3c414b;
-  --screen: #f6faf8;
-  --screen-line: rgba(60, 100, 90, 0.08);
-  --xr-up: #e2560b;
-  --xr-down: #1c5cd6;
-  --xr-shell: #4e6e68;
-  --xr-blend: multiply;
-  --up-text: #a93d05;
-  --down-text: #1c55c4;
+  --wall: #e6e2da;
+  --wall-shade: #cbc5b9;
+  --on-wall: #1b1e23;
+  --on-wall-soft: #4b4f56;
+  --sign: #1b1e23;
+  --on-sign: #ffffff;
+  --steel: #d3d7da;
+  --steel-light: #eceeef;
+  --steel-edge: #848b92;
+  --belt: #1b1e23;
+  --belt-line: #3a3f47;
+  --screen: #fcfdfd;
+  --screen-line: rgba(60, 90, 90, 0.07);
+  --xr-up: #e8540a;
+  --xr-down: #155fe0;
+  --xr-shell: #64807a;
+  --up-text: #a83c04;
+  --down-text: #1450bd;
 }
+
+/* Trying the bolder wall. Remove once one is chosen. */
+:root[data-world=b]:not(.dark) { --wall: #14493d; --wall-shade: #0d352c; --on-wall: #ffffff; --on-wall-soft: #c9ddd6; --sign: #ffffff; --on-sign: #14332b; --belt: #101316; }
+:root[data-world=c]:not(.dark) { --wall: #5a1f3f; --wall-shade: #42132c; --on-wall: #ffffff; --on-wall-soft: #e6cdd9; --sign: #ffffff; --on-sign: #42132c; --belt: #17131a; }

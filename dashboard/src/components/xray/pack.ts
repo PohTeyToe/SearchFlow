@@ -1,90 +1,84 @@
 import type { ScoreFactor } from '../../types';
-import { seededRandom } from '../../services/sampleData';
 import { objectFor } from './objects';
 
 /** The drawing board of one suitcase, in its own units */
 export const BAG = { w: 460, h: 312 };
 /** Where things can lie inside it */
-const INSIDE = { left: 40, right: 420, top: 64, bottom: 282 };
+export const INSIDE = { left: 38, right: 422, top: 66, bottom: 284 };
 
-/** Area per unit of contribution. The same for every bag, so a thing twice the size always counts twice as much. */
-const AREA = 94000;
-/** The smallest reasons would be specks, so they stop shrinking here */
-const MIN_AREA = 420;
+/** Area per unit of contribution. The same for every bag, so a thing twice the size counts twice as much. */
+const AREA = 62000;
+/** Beyond these a thing would hide the rest, or be too small to touch */
+const MAX_AREA = 17500;
+const MIN_AREA = 900;
+/** Free space around every thing. Leaves room for the mark around the chosen one. */
+const GAP = 9;
 
 export interface Placed {
     factor: ScoreFactor;
-    /** Middle of the object */
+    /** Middle of the thing */
     x: number;
     y: number;
     w: number;
     h: number;
-    angle: number;
-    /** How far it slides when the belt jerks */
-    loose: number;
 }
 
-export const idNumber = (id: string) => parseInt(id.replace(/\D/g, ''), 10) || 1;
+interface Box { factor: ScoreFactor; w: number; h: number }
 
-function sizeOf(factor: ScoreFactor) {
-    const { w, h } = objectFor(factor.feature);
-    const scale = Math.sqrt(Math.max(MIN_AREA, Math.abs(factor.value) * AREA) / (w * h));
-    return { w: w * scale, h: h * scale };
-}
-
-/** The same things in the same places, at the sizes of a changed booking */
-export function resize(packed: Placed[], factors: ScoreFactor[]): Placed[] {
-    return factors
-        .map((factor) => ({ ...packed.find((p) => p.factor.feature === factor.feature)!, factor, ...sizeOf(factor) }))
-        .sort((a, b) => Math.abs(b.factor.value) - Math.abs(a.factor.value));
-}
-
-/** Lets the reasons settle inside the case. The same person always gets the same bag. */
-export function packBag(id: string, factors: ScoreFactor[]): Placed[] {
-    const rng = seededRandom(idNumber(id) * 104729);
-    const items = [...factors]
-        .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
-        .map((factor) => {
-            const angle = (rng() - 0.5) * 30;
-            const tilt = Math.abs(Math.sin((angle * Math.PI) / 180));
-            const item = { factor, ...sizeOf(factor), angle, loose: 0.4 + rng() * 0.8 };
-            return {
-                ...item,
-                // Room it needs once tilted
-                rw: item.w + item.h * tilt * 0.6,
-                rh: item.h + item.w * tilt * 0.6,
-                x: INSIDE.left + 50 + rng() * (INSIDE.right - INSIDE.left - 100),
-                y: INSIDE.top + 40 + rng() * (INSIDE.bottom - INSIDE.top - 80),
-            };
-        });
-
-    for (let step = 0; step < 420; step++) {
-        const settle = step > 300 ? 0 : 0.5;
-        for (const a of items) a.y += settle;
-        for (let i = 0; i < items.length; i++) {
-            for (let j = i + 1; j < items.length; j++) {
-                const a = items[i];
-                const b = items[j];
-                // Things in a real bag overlap a little on the screen
-                const dx = (a.rw + b.rw) * 0.5 - Math.abs(a.x - b.x);
-                const dy = (a.rh + b.rh) * 0.5 - Math.abs(a.y - b.y);
-                if (dx <= 0 || dy <= 0) continue;
-                const heavier = (a.w * a.h) / (a.w * a.h + b.w * b.h);
-                if (dx < dy) {
-                    const push = (a.x < b.x ? -dx : dx) * 0.4;
-                    a.x += push * (1 - heavier);
-                    b.x -= push * heavier;
-                } else {
-                    const push = (a.y < b.y ? -dy : dy) * 0.4;
-                    a.y += push * (1 - heavier);
-                    b.y -= push * heavier;
-                }
-            }
+/** Puts boxes on the lowest free spot, one after the other. Returns nothing when they do not fit. */
+function fill(boxes: Box[], left: number, right: number, scale: number): Placed[] | undefined {
+    // The outline of what is already there: from x on, everything below y is taken
+    let line = [{ x: left, y: INSIDE.bottom }];
+    const placed: Placed[] = [];
+    for (const { factor, ...box } of boxes) {
+        const w = box.w * scale;
+        const h = box.h * scale;
+        const need = w + GAP;
+        let best: { x: number; y: number } | undefined;
+        for (const { x } of line) {
+            if (x + need > right + GAP + 0.01) continue;
+            const y = Math.min(...line.filter((s, i) => s.x < x + need - 0.01 && (line[i + 1]?.x ?? right + GAP) > x + 0.01).map((s) => s.y));
+            if (y - h < INSIDE.top) continue;
+            if (!best || y - h > best.y - h + 0.01) best = { x, y };
         }
-        for (const a of items) {
-            a.x = Math.min(INSIDE.right - a.rw / 2, Math.max(INSIDE.left + a.rw / 2, a.x));
-            a.y = Math.min(INSIDE.bottom - a.rh / 2, Math.max(INSIDE.top + a.rh / 2, a.y));
+        if (!best) return undefined;
+        const { x, y } = best;
+        placed.push({ factor, x: x + w / 2, y: y - h / 2, w, h });
+        const end = x + need;
+        const after = line.filter((s) => s.x <= end).at(-1)!;
+        line = [...line.filter((s) => s.x < x), { x, y: y - h - GAP }, ...(end < right ? [{ x: end, y: after.y }] : []), ...line.filter((s) => s.x > end)];
+    }
+    return placed;
+}
+
+const boxOf = (factor: ScoreFactor): Box => {
+    const { w, h } = objectFor(factor.feature);
+    const area = Math.min(MAX_AREA, Math.max(MIN_AREA, Math.abs(factor.value) * AREA));
+    const scale = Math.sqrt(area / (w * h));
+    return { factor, w: w * scale, h: h * scale };
+};
+
+/**
+ * Packs the reasons without letting any two touch: what raises the risk on the left, what lowers it on the right.
+ * `order` is the order of the untouched booking, so changing one thing moves the others as little as possible.
+ */
+export function packBag(factors: ScoreFactor[], order: string[] = []): Placed[] {
+    const rank = (f: ScoreFactor) => (order.includes(f.feature) ? order.indexOf(f.feature) : 0);
+    const sorted = [...factors].sort((a, b) => rank(a) - rank(b) || Math.abs(b.value) - Math.abs(a.value));
+    const up = sorted.filter((f) => f.value >= 0).map(boxOf);
+    const down = sorted.filter((f) => f.value < 0).map(boxOf);
+    const area = (boxes: Box[]) => boxes.reduce((sum, b) => sum + (b.w + GAP) * (b.h + GAP), 0);
+    const width = INSIDE.right - INSIDE.left;
+    const fair = area(up) / Math.max(1, area(up) + area(down));
+
+    for (let scale = 1; scale > 0.2; scale *= 0.95) {
+        for (const lean of [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16, 0.24, -0.24]) {
+            const share = down.length === 0 ? 1 : up.length === 0 ? 0 : Math.min(0.88, Math.max(0.12, fair + lean));
+            const middle = INSIDE.left + width * share;
+            const left = fill(up, INSIDE.left, middle - (down.length ? GAP : 0), scale);
+            const right = left && fill(down, middle + (up.length ? GAP : 0), INSIDE.right, scale);
+            if (left && right) return [...left, ...right].sort((a, b) => Math.abs(b.factor.value) - Math.abs(a.factor.value));
         }
     }
-    return items.map(({ factor, x, y, w, h, angle, loose }) => ({ factor, x, y, w, h, angle, loose }));
+    return [];
 }

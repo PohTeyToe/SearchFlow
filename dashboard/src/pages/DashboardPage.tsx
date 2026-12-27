@@ -2,6 +2,7 @@ import React, { Suspense, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MainLayout } from '../components/layout';
+import { SignMark } from '../components/layout/pictograms';
 import { MetricNumber } from '../components/motion/MetricNumber';
 import { AnimatedSparkline } from '../components/charts/AnimatedSparkline';
 import { BagTag } from '../components/dashboard/BagTag';
@@ -64,34 +65,19 @@ export const DashboardPage: React.FC = () => {
         .map(d => (d.conversions / d.searches) * 100);
 
     return (
-        <MainLayout fullWidth title="Dashboard">
+        <MainLayout
+            fullWidth
+            title="Dashboard"
+            origin={<><strong>On the belt: real bookings</strong> from two hotels in Portugal. <strong>Below it: simulated</strong> search traffic.</>}
+        >
             <section className="hero">
-                <h1>
-                    <span>Some guests book, then cancel.</span>{' '}
-                    <span>X-ray a bag to see why.</span>
-                </h1>
-                <p className="risk">
-                    <MetricMoney value={funnel && funnel.searches > 0 ? funnel.revenueAtRisk : undefined} />
-                    <b>gap to booking target</b><br />
-                    <span>{heroDetail}</span>
-                </p>
-                <Scanner />
-                <div className="figures wide">
-                    <div>
-                        <strong><MetricNumber value={funnel?.searches} /></strong>
-                        <AnimatedSparkline data={searchTrend} color="var(--sign)" />
-                        <span className="label">flight & hotel searches</span>
+                <div className="hero-sign">
+                    <div className="sign">
+                        <SignMark picture="bag" />
+                        <h1><span>Some guests book, then cancel.</span> <span>X-ray a bag to see why.</span></h1>
                     </div>
-                    <div>
-                        <strong><MetricNumber value={funnel?.bookingRate} format={(n) => formatShare(n, 100)} /></strong>
-                        <AnimatedSparkline data={conversionTrend} color="var(--sign)" />
-                        <span className="label">search-to-booking rate</span>
-                    </div>
-                    <Link to="/users">
-                        <strong><MetricNumber value={atRisk?.length} /></strong>
-                        <span className="label">users with a high demo score</span>
-                    </Link>
                 </div>
+                <Scanner />
             </section>
 
             <div className="page sections">

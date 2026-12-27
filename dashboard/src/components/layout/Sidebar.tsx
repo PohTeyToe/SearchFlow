@@ -10,13 +10,11 @@ export const Sidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const panelRef = useRef<HTMLElement>(null);
 
     useEffect(() => {
-        const opener = document.activeElement as HTMLElement | null;
         panelRef.current?.querySelector('button')?.focus();
         const onKeyDown = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
         document.addEventListener('keydown', onKeyDown);
         return () => {
             document.removeEventListener('keydown', onKeyDown);
-            opener?.focus();
         };
     }, [onClose]);
 
