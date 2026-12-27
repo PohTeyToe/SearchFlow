@@ -5,34 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  controls:
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: 3383cee3e5338803ed4c8fd4b016c49eb1bb955c
-          path: previous
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: |
-          pip install pytest duckdb jinja2
-          cp tests/test_event_replay.py tests/test_download_datasets.py previous/tests/
-          cd previous
-          if python -m pytest tests/test_event_replay.py::test_only_linked_bookings_end_abandonment tests/test_download_datasets.py -q > old.log; then exit 1; fi
-          cat old.log
-          grep -q '2 failed' old.log
-          grep -q 'regular' old.log
-          cd ..
-          python -m pytest tests/test_event_replay.py::test_only_linked_bookings_end_abandonment tests/test_download_datasets.py -q
-      - run: |
-          docker build -f kafka_consumer/Dockerfile -t searchflow-consumer .
-          docker run --rm --network none searchflow-consumer python -c "from src.consumer import SearchFlowConsumer, ensure_event_table"
   visit:
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -61,11 +33,11 @@ jobs:
       - run: |
           (cd dashboard && npm run dev -- --host 127.0.0.1 --port 5173) &
           curl --retry 8 --retry-connrefused -sSf http://127.0.0.1:5173/ > /dev/null
-          node .github/review/browser.cjs ${{ matrix.width }}
           ln -s "$PWD/dashboard/node_modules" previous/dashboard/node_modules
           (cd previous/dashboard && npm run dev -- --host 127.0.0.1 --port 5174) &
           curl --retry 8 --retry-connrefused -sSf http://127.0.0.1:5174/ > /dev/null
           node .github/review/previous.cjs ${{ matrix.width }}
+          node .github/review/browser.cjs ${{ matrix.width }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

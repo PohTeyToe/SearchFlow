@@ -1,5 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{
+  require('fs').mkdirSync('images',{recursive:true});
   const width=Number(process.argv[2]), mobile=width===390, browser=await chromium.launch();
   const p=await browser.newPage({viewport:{width,height:mobile?844:900},isMobile:mobile,hasTouch:mobile});
   try{
