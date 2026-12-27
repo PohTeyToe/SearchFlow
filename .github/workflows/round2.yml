@@ -1,0 +1,45 @@
+name: Check review cases
+on:
+  push:
+    branches: [audit/searchflow-consistency]
+permissions:
+  contents: read
+jobs:
+  regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [events, web, warehouse, ranking]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - if: matrix.suite == 'events'
+        run: |
+          pip install pytest duckdb jinja2 confluent-kafka python-dotenv
+          python -m pytest tests/test_warehouse_upgrade.py tests/test_event_replay.py airflow/tests/test_ingestion_counts.py -q
+      - if: matrix.suite == 'warehouse'
+        run: |
+          pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
+          python -m scripts.check_warehouse --snapshot dbtTests.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.suite == 'warehouse' && success()
+        with:
+          name: snapshot
+          path: dbtTests.json
+          retention-days: 2
+      - if: matrix.suite == 'ranking'
+        working-directory: ml_engine
+        run: |
+          pip install pytest duckdb numpy 'pandas<3' scikit-learn 'mlflow>=3.10.0' xgboost shap
+          python -m pytest tests/test_recommender_data.py tests/test_recommendation_eval.py tests/test_booking_holdout.py -q
+      - if: matrix.suite == 'web'
+        working-directory: dashboard
+        run: |
+          npm ci
+          npm test -- mockConsistency userViews navigation

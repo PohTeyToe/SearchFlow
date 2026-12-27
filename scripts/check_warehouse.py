@@ -35,8 +35,21 @@ def seed(data: Path) -> None:
             name: stack.enter_context((raw / f"{name}_events.jsonl").open("w"))
             for name in ("search", "click", "conversion")
         }
+        # Keep this case in its own funnel slice so dbt tests see two
+        # bookings on one click, even when thousands of other rows are present.
+        common = dict(timestamp="2024-01-01T12:00:00", session_id="repeat", user_id="repeat")
+        repeat = [
+            dict(event_type="search", event_id="s", query="Rome", platform="web",
+                 device_type="desktop", utm_campaign="repeat-booking-fixture"),
+            dict(event_type="click", event_id="c", search_event_id="s", result_position=1,
+                 result_type="hotel", result_destination="Rome"),
+            *(dict(event_type="conversion", event_id=key, click_event_id="c",
+                   booking_value=25, commission=2, product_type="hotel") for key in ("a", "b")),
+        ]
+        for row in repeat:
+            print(json.dumps({**common, **row}), file=files[row["event_type"]])
         sessions = (generator.generate_session() for _ in range(EVENT_COUNT))
-        for event in islice(chain.from_iterable(sessions), EVENT_COUNT):
+        for event in islice(chain.from_iterable(sessions), EVENT_COUNT - len(repeat)):
             print(json.dumps(event), file=files[event["event_type"]])
     counts = load_jsonl_to_duckdb(data)
     if sum(counts.values()) != EVENT_COUNT:

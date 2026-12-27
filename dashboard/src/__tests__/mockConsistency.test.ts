@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { DAY, latestEvents, travelerActivity, recentHistory } from '../services/sampleData';
+import { DAY, funnelByDay, latestEvents, travelerActivity, recentHistory } from '../services/sampleData';
 import { mockApi } from '../services/mockApi';
 import { summarizeFunnel } from '../utils/funnel';
 
@@ -44,8 +44,8 @@ describe('demo data', () => {
     it('shows the actual demo calculation without implying a model or tool ran', async () => {
         const profile = (await call(mockApi.getUserProfile('user_1008')))!;
         const factors = profile.riskScore.topFactors;
-        expect(factors.map(f => f.feature).sort()).toEqual(['inactivity', 'segment', 'unclicked']);
-        expect(factors.reduce((total, f) => total + f.value, 0.35)).toBeCloseTo(profile.riskScore.score, 8);
+        expect(factors.map(f => f.feature).sort()).toEqual(['inactivity', 'unclicked']);
+        expect(factors.reduce((total, f) => total + f.value, profile.riskScore.baseValue)).toBeCloseTo(profile.riskScore.score, 8);
         expect(profile.recommendations.every(r => !('score' in r))).toBe(true);
         const reply = await call(mockApi.askAssistant('Why is user_1008 at risk?'));
         expect(reply.toolsUsed).toEqual([]);
@@ -67,26 +67,47 @@ describe('demo data', () => {
         }
     });
 
-    it('derives each score from observed activity and segment alone', async () => {
-        const users = await call(mockApi.getUsers());
-        const adjustment = { high_value: -18, regular: -6, new_user: -10, at_risk: 23, abandoned_search: 12 };
-        const travelers = travelerActivity();
-        for (const user of users) {
-            const t = travelers.find(t => t.userId === user.userId)!;
-            const missed = t.events.filter(e => e.search && !e.search.clickedPosition).length;
-            const days = Math.floor((Date.now() - t.lastActive) / DAY);
-            const expected = 35 + adjustment[t.segment] + Math.min(25, Math.round(days * 25 / 45))
-                + Math.round(20 * missed / t.searches) - 10;
-            expect(user.riskScore.score).toBe(expected / 100);
-        }
-        const gaps = users.slice(1).map((u, i) => Date.parse(u.lastActive) - Date.parse(users[i].lastActive));
-        expect(new Set(gaps).size).toBe(gaps.length);
+    it('keeps every finished UTC date unchanged across midnight', () => {
+        const next = Date.parse('2027-01-01T00:00:00Z');
+        expect(funnelByDay(next).slice(0, 6)).toEqual(funnelByDay(next - 1).slice(1));
+        expect(latestEvents(100, next)).toEqual(latestEvents(100, next - 1));
+    });
+
+    it('answers from the displayed snapshot even when a booking arrives during the delay', async () => {
+        const end = Date.parse('2026-12-27T23:59:59Z');
+        const booking = latestEvents(500, end).find(e => e.type === 'booking' && e.time > end - DAY)!;
+        vi.setSystemTime(booking.time - 500);
+        const first = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
+        vi.setSystemTime(booking.time + 2500);
+        const ask = async () => (await call(mockApi.askAssistant('Show conversion funnel'))).answer;
+        const reply = await ask();
+        expect(reply).toContain('$' + first.revenueAtRisk.toLocaleString());
+        expect(reply).toContain(first.bookingRate!.toFixed(1) + '%');
+        const second = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
+        expect(second.conversions).toBeGreaterThan(first.conversions);
+        expect(await ask()).toContain(second.bookingRate!.toFixed(1) + '%');
+        vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
     });
 
     it('keeps every profile consistent with its segment, its history and its last activity', async () => {
-        for (const user of await call(mockApi.getUsers())) {
+        const now = Date.parse('2026-12-24T12:00:00Z');
+        vi.setSystemTime(now);
+        const activity = new Map(travelerActivity(now).map(t => [t.userId, t]));
+        const users = await call(mockApi.getUsers());
+        expect(users.some(u => u.riskScore.riskLevel === 'high' && u.segment !== 'at_risk')).toBe(true);
+        for (const user of users) {
+            vi.setSystemTime(now);
             const profile = (await call(mockApi.getUserProfile(user.userId)))!;
-            const { searchHistory, activityEvents } = profile;
+            const { searchHistory, activityEvents, totals, riskScore } = profile;
+            const t = activity.get(user.userId)!;
+            const clicks = t.events.filter(e => e.type === 'click').length;
+            expect(totals).toMatchObject({ searches: t.searches, clicks, bookings: t.bookings });
+            expect(riskScore.topFactors.find(f => f.feature === 'unclicked')?.featureLabel)
+                .toContain(`${t.searches - clicks} of ${t.searches}`);
+            expect(riskScore.score).toBeGreaterThanOrEqual(0);
+            expect(riskScore.score).toBeLessThanOrEqual(1);
+            if (user.segment === 'at_risk') expect(totals.bookings).toBeGreaterThan(0);
+            if (user.segment === 'high_value') expect(totals.bookings).toBeGreaterThanOrEqual(2);
             const idleHours = (Date.now() - Date.parse(user.lastActive)) / HOUR;
             if (user.segment === 'at_risk') expect(idleHours).toBeGreaterThan(30 * 24);
             if (user.segment === 'abandoned_search') expect(idleHours).toBeLessThan(49);
@@ -99,7 +120,7 @@ describe('demo data', () => {
             for (const search of searchHistory) expect(search.clicked).toBe(search.destination !== undefined);
 
             const total = profile.riskScore.topFactors.reduce((sum, s) => sum + s.value, 0);
-            expect(total).toBeCloseTo(profile.riskScore.score - 0.35, 8);
+            expect(total).toBeCloseTo(profile.riskScore.score - profile.riskScore.baseValue, 8);
         }
     });
 
@@ -143,13 +164,6 @@ describe('demo data', () => {
         expect(funnel).toContain(`$${revenueAtRisk.toLocaleString()}`);
     });
 
-    // The palette suggests "Why is user_1008 at risk?"
-    it.each(['2026-12-25', '2027-02-28', '2027-07-01'])('keeps user_1008 at high risk on %s', async (date) => {
-        vi.setSystemTime(new Date(`${date}T00:01:00Z`));
-        const users = await call(mockApi.getUsers());
-        expect(users.find((u) => u.userId === 'user_1008')).toMatchObject({ segment: 'at_risk', riskScore: { riskLevel: 'high' } });
-        vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
-    });
 });
 
 describe('demo pipelines', () => {

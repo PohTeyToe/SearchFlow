@@ -1,5 +1,7 @@
 """Synthetic interactions for ranking evaluation and serving."""
 
+from math import log2
+
 import pandas as pd
 from src.models.recommendation import HybridRecommender
 from src.training import train_recommender as trainer
@@ -61,3 +63,16 @@ def test_metrics_distinguish_no_examples_from_zero_hits():
     assert trainer.evaluate_ranking(model, ratings().iloc[[-1]]) == {
         "precision_at_10": 0.0, "recall_at_10": 0.0, "ndcg_at_10": 0.0
     }
+
+
+def test_popularity_baseline_excludes_seen_items_and_holdout_labels():
+    pairs = pd.DataFrame([
+        ("x", "known", 3), ("y", "known", 5), ("y", "B", 3), ("z", "B", 1),
+        ("z", "A", 5), ("u", "A", 1), ("v", "C", 3),
+    ], columns=["user_id", "item_id", "rating"])
+    # Popularity counts distinct training users. A and B tie, so sort by item ID.
+    held = pd.DataFrame([("x", "B", 3)], columns=pairs.columns)
+    baseline = trainer.popularity_baseline(pairs, held)
+    assert baseline["popular_recall_at_10"] == 1
+    assert baseline["popular_ndcg_at_10"] == 1 / log2(3)
+    assert trainer.popularity_baseline(pairs, held.iloc[:0]) == {}

@@ -50,20 +50,24 @@ def test_replay_keeps_earlier_batches_and_ignores_missing_ids(raw):
         assert db.execute("SELECT count(*) FROM raw.conversion_events").fetchone() == (0,)
 
 
+def create_models(db, *extra):
+    for name in (
+        "stg_search_events", "stg_click_events", "stg_conversion_events",
+        "int_search_sessions", "fct_search_funnel", "dim_users", *extra,
+    ):
+        template = jinja2.Template(next(MODELS.rglob(name + ".sql")).read_text())
+        sql = template.render(
+            config=lambda **kwargs: "", ref=lambda model: model,
+            source=lambda schema, table: f"{schema}.{table}",
+        )
+        db.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS {sql}")
+
+
 def funnel():
     load_jsonl_to_duckdb()
     # Only these three dbt directives occur in this path. Run the SQL unchanged.
     with duckdb.connect("data/searchflow.duckdb") as db:
-        for name in (
-            "stg_search_events", "stg_click_events", "stg_conversion_events",
-            "int_search_sessions", "fct_search_funnel", "dim_users",
-        ):
-            template = jinja2.Template(next(MODELS.rglob(name + ".sql")).read_text())
-            sql = template.render(
-                config=lambda **kwargs: "", ref=lambda model: model,
-                source=lambda schema, table: f"{schema}.{table}",
-            )
-            db.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS {sql}")
+        create_models(db)
         return db.sql("""
             SELECT total_searches, total_clicks, total_conversions, total_revenue,
                    click_through_rate, conversion_rate, search_to_conversion_rate,
@@ -89,3 +93,32 @@ def test_search_grain_and_late_parents(raw):
     expected = [(3, 3, 3, 70, 2/3, 1, 2/3, 2/3, 2/3, 1)]
     assert funnel() == expected
     assert funnel() == expected
+
+
+def test_two_bookings_advance_one_click_once(raw):
+    append(raw, "search", "s")
+    append(raw, "click", "c", search_event_id="s")
+    append(raw, "conversion", "a", click_event_id="c", booking_value=10)
+    append(raw, "conversion", "b", click_event_id="c", booking_value=25)
+    assert funnel() == [(1, 1, 2, 35, 1, 1, 1, 1, 1, 1)]
+
+
+def test_only_linked_bookings_end_abandonment(raw):
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).isoformat()
+    append(raw, "search", "old", timestamp="2020-01-01T00:00:00", session_id="first")
+    append(raw, "search", "recent", timestamp=now)
+    append(raw, "click", "hit", search_event_id="recent", timestamp=now)
+    append(raw, "conversion", "orphan", click_event_id="missing", timestamp=now)
+    append(raw, "conversion", "wrong", click_event_id="hit", session_id="different", timestamp=now)
+
+    def segment():
+        load_jsonl_to_duckdb()
+        with duckdb.connect("data/searchflow.duckdb") as db:
+            create_models(db, "int_user_journeys", "mart_user_segments")
+            return db.sql("SELECT segment, lifetime_conversions FROM mart_user_segments").fetchone()
+
+    assert segment() == ("abandoned_search", 0)
+    append(raw, "conversion", "valid", click_event_id="hit", timestamp=now, booking_value=10)
+    assert segment() == ("regular", 1)

@@ -35,6 +35,7 @@ const PROFILE: UserProfile = {
     ...user('user_2', 'at_risk', 0.8, 24 * 40 + 1),
     riskScore: { score: 0.8, riskLevel: 'high', baseValue: 0.35,
         topFactors: [{ feature: 'segment', featureLabel: 'Inactive segment', value: 0.45, direction: 'increases' }] },
+    totals: { searches: 12, clicks: 2, bookings: 3, daysIdle: 40 },
     searchHistory: [
         { query: 'older search', timestamp: ago(24 * 41), resultsCount: 9, clicked: false },
         { query: 'newer search', timestamp: ago(24 * 40 + 1), resultsCount: 9, clicked: true },
@@ -109,13 +110,13 @@ describe('Users page', () => {
 });
 
 describe('User profile', () => {
-    it('labels idle time as idle time and recent counts as recent', async () => {
+    it('uses the whole activity window even when history only shows a few searches', async () => {
         renderAt('/users/user_2');
         await screen.findByText('Days Since Active');
         expect(stat('Days Since Active')).toHaveTextContent('40');
-        expect(stat('Recent Searches')).toHaveTextContent('3');
-        expect(stat('Click Rate')).toHaveTextContent('33%');
-        expect(stat('Recent Bookings')).toHaveTextContent('1');
+        expect(stat('Searches')).toHaveTextContent('12');
+        expect(stat('Click Rate')).toHaveTextContent('17%');
+        expect(stat('Bookings')).toHaveTextContent('3');
         expect(screen.queryByText('Days Active')).not.toBeInTheDocument();
         expect(screen.queryByText('Avg Session')).not.toBeInTheDocument();
     });

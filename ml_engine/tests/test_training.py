@@ -105,6 +105,11 @@ class TestLoadInteractionData:
         path = str(tmp_path / "warehouse.duckdb")
         with duckdb.connect(path) as conn:
             conn.execute("CREATE SCHEMA main_staging")
+            conn.execute("CREATE SCHEMA main_intermediate")
+            conn.execute("""
+                CREATE TABLE main_intermediate.int_user_journeys AS
+                SELECT 'ada' AS user_id, 'click' AS click_event_id, 'Rome' AS result_destination
+            """)
             conn.execute(
                 f"CREATE TABLE main_staging.stg_search_events AS "
                 f"SELECT 'ada' AS user_id, 'hotels in rome' AS {search_column} "
