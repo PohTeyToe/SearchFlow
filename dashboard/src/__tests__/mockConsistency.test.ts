@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { DAY, latestEvents, travelerActivity, recentHistory } from '../services/sampleData';
 import { mockApi } from '../services/mockApi';
 import { summarizeFunnel } from '../utils/funnel';
 
@@ -26,6 +27,32 @@ afterAll(() => {
 });
 
 describe('demo data', () => {
+    it('never reveals a planned click before it happens', () => {
+        const midnight = Date.parse('2026-12-24T00:00:00Z');
+        const clicks = latestEvents(1000, midnight + DAY - 1)
+            .filter(e => e.time > midnight && e.type === 'click');
+        expect(clicks.length).toBeGreaterThan(0);
+        for (const click of clicks.slice(0, 8)) {
+            for (const time of [click.time - 1, click.time]) {
+                const traveler = travelerActivity(time).find(t => t.userId === click.userId)!;
+                const { activityEvents, searchHistory } = recentHistory(traveler);
+                expect(searchHistory.filter(s => s.clicked)).toHaveLength(activityEvents.filter(e => e.type === 'click').length);
+            }
+        }
+    });
+
+    it('shows the actual demo calculation without implying a model or tool ran', async () => {
+        const profile = (await call(mockApi.getUserProfile('user_1008')))!;
+        const factors = profile.shapValues;
+        expect(factors.map(f => f.feature).sort()).toEqual(['inactivity', 'segment', 'unclicked']);
+        expect(factors).toEqual(profile.churnPrediction.topFactors);
+        expect(profile.recommendations.every(r => !('score' in r))).toBe(true);
+        const reply = await call(mockApi.askAssistant('Why is user_1008 at risk?'));
+        expect(reply.toolsUsed).toEqual([]);
+        expect(reply.answer).toMatch(/demo score/i);
+        expect(reply.answer).not.toMatch(/probability|campaign/i);
+    });
+
     it('shows only the past, and the past does not change', async () => {
         const morning = await funnelAt('2026-12-24T06:30:00Z');
         const evening = await funnelAt('2026-12-24T18:30:00Z');

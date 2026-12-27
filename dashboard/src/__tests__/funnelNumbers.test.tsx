@@ -123,6 +123,7 @@ describe('Dashboard headline', () => {
         renderPage(<DashboardPage />);
         // 8% of 750 = 60 bookings, 60 - 28 = 32, 32 x $450 = $14,400
         expect(await screen.findByText('$14,400')).toBeInTheDocument();
+        expect(screen.getByText('gap to booking target')).toBeInTheDocument();
         expect(screen.getByText('32 bookings short of an assumed 8% search-to-booking target over the last 7 days, at an assumed $450 each')).toBeInTheDocument();
         expect(pageText()).not.toContain('abandoned searches');
     });

@@ -133,6 +133,7 @@ describe('User profile', () => {
     it('shows SHAP values with reduced motion and explains them in points', async () => {
         renderAt('/users/user_2');
         await screen.findByText('+0.450');
+        expect(screen.getByText(/rules.*not a prediction/i)).toBeInTheDocument();
         await waitFor(() => expect(screen.getByText('+0.450')).not.toHaveStyle({ opacity: '0' }));
         fireEvent.click(screen.getByRole('button', { name: /What does this mean/ }));
         expect(await screen.findByText(/cancellation risk by 45\.0 percentage points/)).toBeInTheDocument();

@@ -2,17 +2,16 @@ name: Check SearchFlow
 on:
   push:
     branches: [audit/searchflow-consistency]
-    paths: ['.github/audit/**', '.github/workflows/visit.yml']
 permissions:
   contents: read
 jobs:
-  visit:
+  regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        width: [390, 1440]
+        suite: [dashboard, ml, replay]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,14 +19,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: |
-          cd .github/audit
-          npm i --no-save playwright
-          npx playwright install chromium --only-shell
-          node visit.cjs ${{ matrix.width }}
-      - if: always()
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: visit-${{ matrix.width }}
-          path: .github/audit/images
-          retention-days: 3
+          python-version: '3.11'
+      - if: matrix.suite == 'dashboard'
+        working-directory: dashboard
+        run: |
+          npm ci
+          npm test -- mockConsistency userViews funnelNumbers
+          npm run build
+      - if: matrix.suite == 'ml'
+        working-directory: ml_engine
+        run: |
+          pip install pytest numpy 'pandas<3' scikit-learn xgboost shap joblib
+          python -m pytest tests/test_booking_holdout.py -q
+      - if: matrix.suite == 'replay'
+        run: |
+          pip install pytest duckdb jinja2
+          python -m pytest tests/test_event_replay.py -q
