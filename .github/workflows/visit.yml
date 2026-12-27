@@ -1,0 +1,33 @@
+name: Check SearchFlow
+on:
+  push:
+    branches: [audit/searchflow-consistency]
+    paths: ['.github/audit/**', '.github/workflows/visit.yml']
+permissions:
+  contents: read
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 1440]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cd .github/audit
+          npm i --no-save playwright
+          npx playwright install chromium --only-shell
+          node visit.cjs ${{ matrix.width }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visit-${{ matrix.width }}
+          path: .github/audit/images
+          retention-days: 3
