@@ -8,7 +8,7 @@ import { BlurFade } from '../effects/BlurFade';
 import { WidgetResponse } from './WidgetResponse';
 
 const suggestions = [
-    { label: 'Why is user_1008 at risk?', icon: AlertTriangle },
+    { label: 'Explain the demo score for user_1008', icon: AlertTriangle },
     { label: 'Show conversion funnel', icon: BarChart3 },
     { label: 'Which destinations are trending?', icon: MapPin },
     { label: 'Break down user segments', icon: Users },

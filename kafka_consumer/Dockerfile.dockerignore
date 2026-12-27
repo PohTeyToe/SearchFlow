@@ -1,0 +1,4 @@
+**
+!kafka_consumer/requirements.txt
+!kafka_consumer/src/**
+!warehouse/*.py

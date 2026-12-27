@@ -101,17 +101,17 @@ export interface ApiResponse<T> {
 }
 
 // User & Churn Types
-export interface ShapFactor {
+export interface ScoreFactor {
     feature: string;
     featureLabel: string;
     value: number;
     direction: 'increases' | 'decreases';
 }
 
-export interface ChurnPrediction {
-    probability: number;
+export interface DemoRiskScore {
+    score: number;
     riskLevel: 'low' | 'medium' | 'high';
-    topFactors: ShapFactor[];
+    topFactors: ScoreFactor[];
     baseValue: number;
 }
 
@@ -121,7 +121,7 @@ export interface User {
     userId: string;
     segment: UserSegment2;
     lastActive: string;
-    churnPrediction: ChurnPrediction;
+    riskScore: DemoRiskScore;
 }
 
 export interface UserSearchEvent {
@@ -134,7 +134,6 @@ export interface UserSearchEvent {
 
 export interface UserRecommendation {
     destination: string;
-    score: number;
     reason: string;
 }
 
@@ -145,7 +144,7 @@ export interface ActivityEvent {
 }
 
 export interface UserProfile extends User {
-    shapValues: ShapFactor[];
+    totals: { searches: number; clicks: number; bookings: number; daysIdle: number };
     searchHistory: UserSearchEvent[];
     recommendations: UserRecommendation[];
     activityEvents: ActivityEvent[];

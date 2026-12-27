@@ -1,6 +1,6 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { ChurnBadge } from './ChurnBadge';
 import { Badge } from '../ui/Badge';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
@@ -11,12 +11,12 @@ interface UserTableProps {
     users: User[];
 }
 
-type SortField = 'userId' | 'churnProbability' | 'lastActive' | 'segment';
+type SortField = 'userId' | 'riskScore' | 'lastActive' | 'segment';
 type SortDirection = 'asc' | 'desc';
 
 const SEGMENT_LABELS: Record<UserSegment2, string> = {
     high_value: 'High Value',
-    at_risk: 'At Risk',
+    at_risk: 'Inactive',
     new_user: 'New User',
     regular: 'Regular',
     abandoned_search: 'Abandoned',
@@ -36,7 +36,7 @@ const PAGE_SIZE = 25;
 const SEGMENT_FILTERS: { value: string; label: string }[] = [
     { value: 'all', label: 'All' },
     { value: 'high_value', label: 'High Value' },
-    { value: 'at_risk', label: 'At Risk' },
+    { value: 'at_risk', label: 'Inactive' },
     { value: 'new_user', label: 'New User' },
     { value: 'regular', label: 'Regular' },
     { value: 'abandoned_search', label: 'Abandoned' },
@@ -48,7 +48,6 @@ const RISK_COLORS = {
     high: { fg: 'var(--danger)', text: 'var(--danger-text)', bg: 'rgba(239, 68, 68, 0.1)' },
 };
 const getRiskColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].fg;
-const getRiskTextColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].text;
 const getRiskBgColor = (probability: number) => RISK_COLORS[churnRiskLevel(probability)].bg;
 
 interface SortHeaderProps {
@@ -65,12 +64,12 @@ const SortHeader: React.FC<SortHeaderProps> = ({ field, sortField, sortDir, onSo
 
     return (
         <th
-            className="px-4 py-3 text-left"
+            className="px-1 sm:px-4 py-3 text-left"
             aria-sort={!active ? 'none' : sortDir === 'asc' ? 'ascending' : 'descending'}
         >
             <button
                 type="button"
-                className="inline-flex items-center gap-1 text-xs font-medium uppercase tracking-wider transition-colors"
+                className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider transition-colors"
                 style={{ color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}
                 onClick={() => onSort(field)}
             >
@@ -84,155 +83,13 @@ const SortHeader: React.FC<SortHeaderProps> = ({ field, sortField, sortDir, onSo
     );
 };
 
-const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }) => {
-    const prob = user.churnPrediction.probability;
-    const topFactors = user.churnPrediction.topFactors.slice(0, 3);
-    const maxAbsValue = Math.max(...topFactors.map(f => Math.abs(f.value)), 0.01);
-
-    return (
-        <motion.div
-            key="preview-card"
-            initial={{ opacity: 0, x: -8, scale: 0.95 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: -8, scale: 0.95 }}
-            transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-            style={{
-                position: 'absolute',
-                right: -296,
-                top: topY - 80,
-                width: 280,
-                padding: 16,
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border-default)',
-                borderRadius: 12,
-                boxShadow: '0 12px 40px rgba(0,0,0,0.3)',
-                zIndex: 50,
-                pointerEvents: 'none',
-            }}
-        >
-            {/* User ID + Segment badge */}
-            <div className="flex items-center justify-between mb-3">
-                <span
-                    className="text-sm font-mono font-semibold"
-                    style={{ color: 'var(--text-primary)' }}
-                >
-                    {user.userId}
-                </span>
-                <Badge variant={SEGMENT_VARIANTS[user.segment]} size="sm">
-                    {SEGMENT_LABELS[user.segment]}
-                </Badge>
-            </div>
-
-            {/* Churn probability bar */}
-            <div className="mb-3">
-                <div className="flex items-center justify-between mb-1">
-                    <span
-                        className="text-xs"
-                        style={{ color: 'var(--text-muted)' }}
-                    >
-                        Cancellation Probability
-                    </span>
-                    <span
-                        className="text-xs font-semibold"
-                        style={{ color: getRiskTextColor(prob) }}
-                    >
-                        {(prob * 100).toFixed(0)}%
-                    </span>
-                </div>
-                <div
-                    className="w-full h-2 rounded-full overflow-hidden"
-                    style={{ backgroundColor: getRiskBgColor(prob) }}
-                >
-                    <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{
-                            width: `${prob * 100}%`,
-                            backgroundColor: getRiskColor(prob),
-                        }}
-                    />
-                </div>
-            </div>
-
-            {/* Top SHAP factors */}
-            {topFactors.length > 0 && (
-                <div className="mb-3">
-                    <span
-                        className="text-xs font-medium block mb-2"
-                        style={{ color: 'var(--text-muted)' }}
-                    >
-                        Top Factors
-                    </span>
-                    <div className="flex flex-col gap-1.5">
-                        {topFactors.map((factor) => {
-                            const barWidth = (Math.abs(factor.value) / maxAbsValue) * 100;
-                            const barColor = factor.direction === 'increases'
-                                ? 'var(--danger)'
-                                : 'var(--success)';
-                            const barBg = factor.direction === 'increases'
-                                ? 'rgba(239, 68, 68, 0.15)'
-                                : 'rgba(16, 185, 129, 0.15)';
-
-                            return (
-                                <div key={factor.feature}>
-                                    <div className="flex items-center justify-between mb-0.5">
-                                        <span
-                                            className="text-xs truncate"
-                                            style={{
-                                                color: 'var(--text-secondary)',
-                                                maxWidth: 180,
-                                            }}
-                                        >
-                                            {factor.featureLabel}
-                                        </span>
-                                        <span
-                                            className="text-xs font-mono"
-                                            style={{ color: factor.direction === 'increases' ? 'var(--danger-text)' : 'var(--success-text)' }}
-                                        >
-                                            {factor.direction === 'increases' ? '+' : '\u2212'}
-                                            {Math.abs(factor.value).toFixed(2)}
-                                        </span>
-                                    </div>
-                                    <div
-                                        className="w-full h-1 rounded-full overflow-hidden"
-                                        style={{ backgroundColor: barBg }}
-                                    >
-                                        <div
-                                            className="h-full rounded-full"
-                                            style={{
-                                                width: `${barWidth}%`,
-                                                backgroundColor: barColor,
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            )}
-
-            {/* CTA */}
-            <span
-                className="text-xs font-medium"
-                style={{ color: 'var(--accent)' }}
-            >
-                Click to explore &rarr;
-            </span>
-        </motion.div>
-    );
-};
-
 export const UserTable: React.FC<UserTableProps> = ({ users }) => {
     const navigate = useNavigate();
     const [search, setSearch] = useState('');
     const [segmentFilter, setSegmentFilter] = useState<string>('all');
-    const [sortField, setSortField] = useState<SortField>('churnProbability');
+    const [sortField, setSortField] = useState<SortField>('riskScore');
     const [sortDir, setSortDir] = useState<SortDirection>('desc');
     const [limit, setLimit] = useState(PAGE_SIZE);
-    const [hoveredUserId, setHoveredUserId] = useState<string | null>(null);
-    const [hoveredRowY, setHoveredRowY] = useState(0);
-    const tableContainerRef = useRef<HTMLDivElement>(null);
-
     const handleSort = (field: SortField) => {
         if (sortField === field) {
             setSortDir(d => d === 'asc' ? 'desc' : 'asc');
@@ -258,8 +115,8 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                 case 'userId':
                     cmp = a.userId.localeCompare(b.userId);
                     break;
-                case 'churnProbability':
-                    cmp = a.churnPrediction.probability - b.churnPrediction.probability;
+                case 'riskScore':
+                    cmp = a.riskScore.score - b.riskScore.score;
                     break;
                 case 'lastActive':
                     cmp = new Date(a.lastActive).getTime() - new Date(b.lastActive).getTime();
@@ -282,11 +139,6 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
             : query
                 ? `No ${segmentLabel} users match "${query}". Other segments have ${matchingSearch.length}.`
                 : `No users in the ${segmentLabel} segment`;
-
-    const hoveredUser = useMemo(
-        () => (hoveredUserId ? filtered.find(u => u.userId === hoveredUserId) ?? null : null),
-        [hoveredUserId, filtered],
-    );
 
     return (
         <div>
@@ -321,7 +173,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
 
                 {/* Animated segment filter tabs */}
                 <div
-                    className="flex items-center gap-1 p-1 rounded-lg overflow-x-auto"
+                    className="flex flex-wrap items-center gap-1 p-1 rounded-lg"
                     style={{ backgroundColor: 'var(--bg-card)' }}
                 >
                     {SEGMENT_FILTERS.map((seg) => (
@@ -353,7 +205,6 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
 
             {/* Table container */}
             <div
-                ref={tableContainerRef}
                 className="rounded-xl overflow-hidden"
                 style={{
                     backgroundColor: 'var(--bg-card)',
@@ -362,17 +213,17 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                 }}
             >
                 <div className="overflow-x-auto">
-                    <table className="w-full">
+                    <table className="w-full max-sm:table-fixed">
                         <thead>
-                            <tr
+                            <tr className="max-sm:grid max-sm:grid-cols-4 max-sm:items-center"
                                 style={{
                                     borderBottom: '1px solid var(--border-subtle)',
                                 }}
                             >
                                 <SortHeader field="userId" sortField={sortField} sortDir={sortDir} onSort={handleSort}>User ID</SortHeader>
-                                <SortHeader field="churnProbability" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Cancellation Risk</SortHeader>
+                                <SortHeader field="riskScore" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Demo score</SortHeader>
                                 <th
-                                    className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider"
+                                    className="hidden sm:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider"
                                     style={{ color: 'var(--text-muted)' }}
                                 >
                                     Top Factor
@@ -394,26 +245,13 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                     }}
                                     whileHover={{ y: -2 }}
                                     onClick={() => navigate(`/users/${user.userId}`)}
-                                    className="cursor-pointer transition-colors"
+                                    className="cursor-pointer transition-colors hover:bg-[var(--bg-card-hover)] max-sm:grid max-sm:grid-cols-4 max-sm:items-center"
                                     style={{
                                         borderBottom: '1px solid var(--border-subtle)',
                                     }}
-                                    onMouseEnter={(e) => {
-                                        (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--bg-card-hover)';
-                                        setHoveredUserId(user.userId);
-                                        if (tableContainerRef.current) {
-                                            const rowRect = e.currentTarget.getBoundingClientRect();
-                                            const containerRect = tableContainerRef.current.getBoundingClientRect();
-                                            setHoveredRowY(rowRect.top - containerRect.top + rowRect.height / 2);
-                                        }
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent';
-                                        setHoveredUserId(null);
-                                    }}
                                 >
                                     <td
-                                        className="px-4 py-3 text-sm font-mono"
+                                        className="px-1 sm:px-4 py-3 text-xs sm:text-sm font-mono"
                                         style={{ color: 'var(--text-primary)' }}
                                     >
                                         {/* The row click is mouse only; the link serves keyboard users */}
@@ -421,37 +259,37 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                             {user.userId}
                                         </Link>
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td className="px-1 sm:px-4 py-3">
                                         <div className="flex items-center gap-3">
                                             {/* Mini progress bar */}
                                             <div
-                                                className="w-16 h-1.5 rounded-full overflow-hidden flex-shrink-0"
-                                                style={{ backgroundColor: getRiskBgColor(user.churnPrediction.probability) }}
+                                                className="hidden sm:block w-16 h-1.5 rounded-full overflow-hidden flex-shrink-0"
+                                                style={{ backgroundColor: getRiskBgColor(user.riskScore.score) }}
                                             >
                                                 <motion.div
                                                     className="h-full rounded-full"
-                                                    style={{ backgroundColor: getRiskColor(user.churnPrediction.probability) }}
+                                                    style={{ backgroundColor: getRiskColor(user.riskScore.score) }}
                                                     initial={{ width: 0 }}
-                                                    animate={{ width: `${user.churnPrediction.probability * 100}%` }}
+                                                    animate={{ width: `${user.riskScore.score * 100}%` }}
                                                     transition={{ delay: (index % PAGE_SIZE) * 0.02 + 0.2, duration: 0.6, ease: 'easeOut' }}
                                                 />
                                             </div>
-                                            <ChurnBadge probability={user.churnPrediction.probability} size="sm" />
+                                            <ChurnBadge probability={user.riskScore.score} size="sm" />
                                         </div>
                                     </td>
                                     <td
-                                        className="px-4 py-3 text-sm max-sm:whitespace-nowrap"
+                                        className="px-1 sm:px-4 py-3 text-xs sm:text-sm max-sm:order-last max-sm:col-span-4 max-sm:px-2 max-sm:pt-0 max-sm:text-xs"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        {describeFactor(user.churnPrediction.topFactors[0])}
+                                        {describeFactor(user.riskScore.topFactors[0])}
                                     </td>
                                     <td
-                                        className="px-4 py-3 text-sm"
+                                        className="px-1 sm:px-4 py-3 text-xs sm:text-sm"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
                                         {formatRelativeTime(user.lastActive)}
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td className="px-1 sm:px-4 py-3">
                                         <Badge variant={SEGMENT_VARIANTS[user.segment]} size="sm">
                                             {SEGMENT_LABELS[user.segment]}
                                         </Badge>
@@ -472,16 +310,6 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         Show {Math.min(PAGE_SIZE, filtered.length - limit)} more
                     </button>
                 )}
-
-                {/* Hover preview card */}
-                <AnimatePresence>
-                    {hoveredUser && (
-                        <HoverPreviewCard
-                            user={hoveredUser}
-                            topY={hoveredRowY}
-                        />
-                    )}
-                </AnimatePresence>
 
                 {filtered.length === 0 && (
                     <div

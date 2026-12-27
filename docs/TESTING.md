@@ -11,7 +11,8 @@ SearchFlow has a multi-layer testing strategy covering data quality, Python unit
 | Search assistant | pytest | `search_assistant/tests/` |
 | Kafka consumer | pytest | `kafka_consumer/tests/` |
 | Airflow SLA | pytest | `airflow/tests/` |
-| Documentation | pytest | `tests/` |
+| Reverse ETL | pytest | `reverse_etl/tests/` |
+| Scripts, documentation and replay | pytest | `tests/` |
 | Dashboard | vitest | `dashboard/src/__tests__/` |
 | dbt tests | dbt test | `dbt_transform/` |
 | Load testing | Locust | `benchmarks/locustfile.py` |
@@ -23,12 +24,11 @@ SearchFlow has a multi-layer testing strategy covering data quality, Python unit
 ### Python Tests
 
 ```bash
-cd ml_engine && python -m pytest tests/ -v
-cd event_generator && python -m pytest tests/ -v
-cd kafka_consumer && python -m pytest tests/ -v
-cd search_assistant && python -m pytest tests/ -v
-python -m pytest airflow/tests/ -v
-python -m pytest tests/ -v
+# Run from the repository root with each component's dependencies installed.
+for component in ml_engine event_generator kafka_consumer search_assistant reverse_etl; do
+    (cd "$component" && python -m pytest tests/ -v) || break
+done
+python -m pytest airflow/tests/ tests/ -v -rs
 ```
 
 ### Dashboard Tests
@@ -40,18 +40,19 @@ cd dashboard && npx vitest run
 ### dbt Tests
 
 ```bash
-cd dbt_transform && dbt test --profiles-dir .
+python -m pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
+python -m scripts.check_warehouse
 ```
 
 ## CI Pipeline
 
-GitHub Actions (`.github/workflows/ci.yml`) runs 5 jobs on every push to `main`:
+GitHub Actions (`.github/workflows/ci.yml`) runs five jobs on pull requests targeting `main` and pushes to `main`:
 
-1. **lint**: Ruff (Python) + SQLFluff (SQL)
+1. **lint**: Ruff and an advisory SQLFluff check
 2. **dbt-build**: dbt deps, build, and test
 3. **python-tests**: All 5 component test suites (ml_engine, event_generator, kafka_consumer, search_assistant, reverse_etl), then the Airflow and root tests. The DAG integrity tests are skipped because Airflow is not installed there
 4. **model-eval**: Trains churn model from scratch on hotel bookings data, fails if AUC-ROC < 0.83 (depends on python-tests)
-5. **dashboard-tests**: `npm ci && npm test`
+5. **dashboard-tests**: `npm ci && npm run build && npm test`
 
 ### Pre-commit Hooks
 
@@ -94,10 +95,4 @@ Add schema tests in YAML files or custom SQL tests in `dbt_transform/tests/`.
 
 ## Test Configuration
 
-pytest settings are in `pyproject.toml`:
-
-```toml
-[tool.pytest.ini_options]
-testpaths = ["ml_engine/tests", "event_generator/tests", "kafka_consumer/tests", "search_assistant/tests", "airflow/tests", "tests"]
-addopts = "-v --tb=short"
-```
+See [pyproject.toml](../pyproject.toml) for the default pytest paths. CI runs the components separately because several of them use the package name `src`.

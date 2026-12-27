@@ -79,8 +79,8 @@ class EmailTriggersSync:
             ),
             recent_conversions AS (
                 SELECT DISTINCT user_id
-                FROM main_staging.stg_conversion_events
-                WHERE event_timestamp >= CURRENT_TIMESTAMP - INTERVAL '48 hours'
+                FROM main_intermediate.int_user_journeys
+                WHERE conversion_timestamp >= CURRENT_TIMESTAMP - INTERVAL '48 hours'
                   AND user_id IS NOT NULL
             ),
             abandoned AS (

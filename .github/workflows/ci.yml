@@ -10,6 +10,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,29 +19,39 @@ jobs:
       - run: pip install ruff sqlfluff 'dbt-duckdb>=1.8.0' sqlfluff-templater-dbt
       - name: Ruff check
         run: ruff check .
+      - name: Install dbt packages for the SQLFluff templater
+        working-directory: dbt_transform
+        run: dbt deps --profiles-dir .
       - name: SQLFluff lint
-        run: sqlfluff lint dbt_transform/models/ --dialect duckdb
-        continue-on-error: true
+        env:
+          DUCKDB_PATH: ':memory:'
+        run: |
+          # Style findings are advisory. A broken linter must fail the job.
+          status=0
+          sqlfluff lint dbt_transform/models/ --dialect duckdb || status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::warning::SQLFluff reported violations. See the lint output."
+          else
+            exit "$status"
+          fi
 
   dbt-build:
-    name: dbt Compile
+    name: dbt Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install 'dbt-duckdb>=1.8.0'
-      - name: dbt deps
-        working-directory: ./dbt_transform
-        run: dbt deps
-      - name: dbt compile
-        working-directory: ./dbt_transform
-        run: dbt compile --profiles-dir .
+      - run: pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
+      - name: Build and test on generated events
+        run: python -m scripts.check_warehouse
 
   python-tests:
     name: Python Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -96,6 +107,7 @@ jobs:
   model-eval:
     name: Model Evaluation Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [python-tests]
     steps:
       - uses: actions/checkout@v4
@@ -110,17 +122,15 @@ jobs:
         with:
           path: data/raw/hotel_bookings.csv
           key: dataset-${{ hashFiles('scripts/download_datasets.sh') }}
-      - name: Download datasets
-        run: |
-          if [ ! -f data/raw/hotel_bookings.csv ]; then
-            bash scripts/download_datasets.sh
-          fi
+      - name: Download the booking benchmark
+        run: bash scripts/download_datasets.sh --hotel-only
       - name: Evaluate model
         run: python scripts/evaluate_model.py
 
   dashboard-tests:
     name: Dashboard Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -129,6 +139,9 @@ jobs:
       - name: Install dependencies
         working-directory: ./dashboard
         run: npm ci
+      - name: Production build
+        working-directory: ./dashboard
+        run: npm run build
       - name: Run tests
         working-directory: ./dashboard
         run: npm test

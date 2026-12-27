@@ -43,7 +43,7 @@ export const ChurnBadge: React.FC<ChurnBadgeProps> = ({ probability, size = 'md'
             transition={isHighRisk && !reduced ? { repeat: Infinity, duration: 2 } : undefined}
         >
             <span className={cn('w-1.5 h-1.5 rounded-full', dotColors[riskLevel])} />
-            {pct}%
+            {pct} pts
         </motion.span>
     );
 };

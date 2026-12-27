@@ -61,6 +61,18 @@ models:
           - dbt_utils.accepted_range:
               min_value: 0
 
+      - name: total_clicked_searches
+        data_type: BIGINT
+        description: "Searches with at least one linked click"
+
+      - name: total_converted_clicks
+        data_type: BIGINT
+        description: "Clicks with at least one linked booking"
+
+      - name: total_converted_searches
+        data_type: BIGINT
+        description: "Searches with at least one linked booking"
+
       - name: total_revenue
         data_type: DOUBLE
 
@@ -69,7 +81,7 @@ models:
 
       - name: click_through_rate
         data_type: DOUBLE
-        description: "Clicks / Searches"
+        description: "Share of searches with a linked click"
         tests:
           - dbt_utils.accepted_range:
               min_value: 0
@@ -77,13 +89,14 @@ models:
 
       - name: conversion_rate
         data_type: DOUBLE
-        description: "Conversions / Clicks"
+        description: "Share of clicks with a linked conversion"
         tests:
           - dbt_utils.accepted_range:
               min_value: 0
               max_value: 1
 
       - name: search_to_conversion_rate
+        description: "Share of searches with at least one linked booking"
         data_type: DOUBLE
 
       - name: avg_session_duration_minutes
@@ -113,9 +126,9 @@ models:
 
     tests:
       - dbt_utils.expression_is_true:
-          expression: "total_clicks <= total_searches * 5"
+          expression: "total_clicked_searches <= total_searches"
       - dbt_utils.expression_is_true:
-          expression: "total_conversions <= total_clicks"
+          expression: "total_converted_clicks <= total_clicks AND total_converted_searches <= total_clicked_searches"
 
   - name: dim_users
     description: |
@@ -189,7 +202,7 @@ models:
 
       - name: avg_ctr
         data_type: DOUBLE
-        description: "Lifetime click-through rate"
+        description: "Mean of session click-through rates"
         tests:
           - dbt_utils.accepted_range:
               min_value: 0

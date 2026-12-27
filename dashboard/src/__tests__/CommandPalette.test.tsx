@@ -55,7 +55,7 @@ describe('CommandPalette', () => {
     useAssistantStore.setState({ isCommandOpen: true });
     renderPalette();
 
-    expect(screen.getByText('Why is user_1008 at risk?')).toBeInTheDocument();
+    expect(screen.getByText('Explain the demo score for user_1008')).toBeInTheDocument();
     expect(screen.getByText('Show conversion funnel')).toBeInTheDocument();
     expect(screen.getByText('Which destinations are trending?')).toBeInTheDocument();
     expect(screen.getByText('Break down user segments')).toBeInTheDocument();

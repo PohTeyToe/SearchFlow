@@ -252,6 +252,17 @@ class TestRunAnalyticsQuery:
                 len(call_kwargs[0]) > 1 and call_kwargs[0][1] is True
             )
 
+    def test_queries_the_schemas_created_by_dbt(self, tmp_path):
+        warehouse = str(tmp_path / "searchflow.duckdb")
+        with duckdb.connect(warehouse) as db:
+            db.execute("CREATE SCHEMA main_analytics")
+            db.execute("CREATE SCHEMA main_marketing")
+            db.execute("CREATE TABLE main_analytics.dim_users AS SELECT 'sample' AS user_id")
+            db.execute("CREATE TABLE main_marketing.mart_user_segments AS SELECT 'regular' AS segment")
+        with patch("src.tools.sql_tools.DUCKDB_PATH", warehouse):
+            assert "sample" in run_analytics_query.invoke("SELECT user_id FROM main_analytics.dim_users")
+            assert "regular" in run_analytics_query.invoke("SELECT segment FROM main_marketing.mart_user_segments")
+
     def test_marketing_schema_allowed(self, test_duckdb):
         with patch("src.tools.sql_tools.DUCKDB_PATH", test_duckdb):
             result = run_analytics_query.invoke(
@@ -265,7 +276,7 @@ class TestRunAnalyticsQuery:
 # ============================================
 
 class TestGetShapExplanation:
-    def test_formats_shap_with_percentages(self, mock_churn_response):
+    def test_shap_keeps_signed_model_units(self, mock_churn_response):
         mock_resp = MagicMock()
         mock_resp.json.return_value = mock_churn_response
         mock_resp.raise_for_status = MagicMock()
@@ -279,7 +290,8 @@ class TestGetShapExplanation:
             result = get_shap_explanation.invoke("user_123")
 
         assert "user_123" in result
-        assert "%" in result
+        assert "+0.150 log-odds" in result
+        assert "-0.080 log-odds" in result
         assert "lead_time" in result
         assert "increases" in result
 

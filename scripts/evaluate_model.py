@@ -8,11 +8,10 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from sklearn.model_selection import train_test_split
 
 # Add ml_engine/src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent / "ml_engine" / "src"))
-from models.churn import ChurnPredictor, engineer_features
+from models.churn import ChurnPredictor, engineer_features, split_bookings
 
 THRESHOLD = 0.83
 DATA_PATH = Path(__file__).parent.parent / "data" / "raw" / "hotel_bookings.csv"
@@ -28,17 +27,12 @@ def main():
     raw = pd.read_csv(DATA_PATH)
     df = engineer_features(raw)
 
-    X = df.drop(columns=["is_canceled"])
-    y = df["is_canceled"]
-
-    # Stratified train/test split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, stratify=y, random_state=42
-    )
-
-    # Train model with same hyperparameters as train_churn.py
+    X_train, X_test, y_train, y_test = split_bookings(df)
+    print(f"Rows: {len(raw):,} raw, {len(X_train):,} train, {len(X_test):,} test")
+    print("Held out 20% of distinct booking feature vectors (seed 42).")
+    print(f"Test cancellation rate: {y_test.mean():.4f}")
     predictor = ChurnPredictor()
-    predictor.fit(X_train, y_train, eval_set=(X_test, y_test))
+    predictor.fit(X_train, y_train)
 
     # Evaluate using the predictor's built-in method (handles scaling)
     metrics = predictor.evaluate(X_test, y_test)

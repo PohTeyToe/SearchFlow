@@ -35,6 +35,11 @@ SELECT
     SUM(click_count)::BIGINT AS total_clicks,
     SUM(conversion_count)::BIGINT AS total_conversions,
     
+    -- A parent advances only once even when it has several children.
+    SUM(clicked_searches)::BIGINT AS total_clicked_searches,
+    SUM(converted_clicks)::BIGINT AS total_converted_clicks,
+    SUM(converted_searches)::BIGINT AS total_converted_searches,
+
     -- Revenue metrics
     SUM(total_booking_value)::DOUBLE AS total_revenue,
     SUM(total_commission)::DOUBLE AS total_commission,
@@ -42,19 +47,19 @@ SELECT
     -- Funnel rates
     CASE 
         WHEN SUM(search_count) > 0 
-        THEN CAST(SUM(click_count) AS DOUBLE) / SUM(search_count)
+        THEN SUM(clicked_searches)::DOUBLE / SUM(search_count)
         ELSE 0 
     END AS click_through_rate,
     
     CASE 
         WHEN SUM(click_count) > 0 
-        THEN CAST(SUM(conversion_count) AS DOUBLE) / SUM(click_count)
+        THEN SUM(converted_clicks)::DOUBLE / SUM(click_count)
         ELSE 0 
     END AS conversion_rate,
     
     CASE 
         WHEN SUM(search_count) > 0 
-        THEN CAST(SUM(conversion_count) AS DOUBLE) / SUM(search_count)
+        THEN SUM(converted_searches)::DOUBLE / SUM(search_count)
         ELSE 0 
     END AS search_to_conversion_rate,
     

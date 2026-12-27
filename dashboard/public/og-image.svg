@@ -17,8 +17,8 @@
   <!-- Subtitle -->
   <text x="80" y="330" font-family="system-ui, -apple-system, sans-serif" font-size="28" fill="#a0a0b0">Travel Search Analytics Platform</text>
   <!-- Description -->
-  <text x="80" y="400" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#707080">ML-powered booking cancellation prediction with SHAP explainability</text>
-  <text x="80" y="435" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#707080">React + XGBoost + Kafka + Airflow</text>
+  <text x="80" y="400" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#707080">Explore simulated searches, clicks and bookings</text>
+  <text x="80" y="435" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#707080">React + TypeScript + dbt + DuckDB</text>
   <!-- Logo mark -->
   <rect x="1020" y="80" width="100" height="100" rx="20" fill="url(#accent)"/>
   <text x="1070" y="147" font-family="system-ui, -apple-system, sans-serif" font-size="48" font-weight="700" fill="white" text-anchor="middle">SF</text>

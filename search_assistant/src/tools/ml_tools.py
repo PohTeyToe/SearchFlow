@@ -45,7 +45,7 @@ def query_churn_model(user_id: str, features: dict[str, float] | None = None) ->
             lines.append("  Top factors:")
             for f in factors[:5]:
                 lines.append(
-                    f"    - {f['feature']}: impact {f['impact']:.3f} ({f['direction']})"
+                    f"    - {f['feature']}: impact {f['impact']:+.3f} log-odds ({f['direction']})"
                 )
         return "\n".join(lines)
     except Exception as exc:

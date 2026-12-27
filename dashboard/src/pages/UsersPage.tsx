@@ -16,21 +16,23 @@ export const UsersPage: React.FC = () => {
     });
 
     const totalUsers = users?.length || 0;
-    const highRiskCount = users?.filter(u => u.churnPrediction.riskLevel === 'high').length || 0;
+    const highRiskCount = users?.filter(u => u.riskScore.riskLevel === 'high').length || 0;
     const avgChurn = users && totalUsers > 0
-        ? users.reduce((sum, u) => sum + u.churnPrediction.probability, 0) / totalUsers
+        ? users.reduce((sum, u) => sum + u.riskScore.score, 0) / totalUsers
         : 0;
 
     return (
         <MainLayout
             title="Users"
-            subtitle="Monitor cancellation risk and user segments"
+            subtitle="Activity over the last 60 days"
         >
-            {/* Stat cards */}
+            <p className="mb-4 text-sm text-[var(--text-secondary)]">
+                A high demo score starts at 70 pts and uses idle days and unclicked searches. Inactive means a past booking and over 30 days away.
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <GradientBorder className="rounded-xl">
                     <div
-                        className="rounded-xl p-5"
+                        className="h-full rounded-xl p-5"
                         style={{ backgroundColor: 'var(--bg-card)' }}
                     >
                         <div className="flex items-start justify-between">
@@ -60,7 +62,7 @@ export const UsersPage: React.FC = () => {
 
                 <GradientBorder className="rounded-xl">
                     <div
-                        className="rounded-xl p-5"
+                        className="h-full rounded-xl p-5"
                         style={{ backgroundColor: 'var(--bg-card)' }}
                     >
                         <div className="flex items-start justify-between">
@@ -69,7 +71,7 @@ export const UsersPage: React.FC = () => {
                                     className="text-sm font-medium"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    High Risk Users
+                                    High demo score
                                 </p>
                                 <div className="mt-1">
                                     <MetricNumber
@@ -96,7 +98,7 @@ export const UsersPage: React.FC = () => {
 
                 <GradientBorder className="rounded-xl">
                     <div
-                        className="rounded-xl p-5"
+                        className="h-full rounded-xl p-5"
                         style={{ backgroundColor: 'var(--bg-card)' }}
                     >
                         <div className="flex items-start justify-between">
@@ -105,9 +107,9 @@ export const UsersPage: React.FC = () => {
                                     className="text-sm font-medium"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    Avg Cancellation Risk
+                                    Average demo score
                                 </p>
-                                <div className="mt-1 flex items-baseline gap-0.5">
+                                <div className="mt-1 flex items-baseline gap-1">
                                     {totalUsers > 0 ? (
                                         <>
                                             <MetricNumber
@@ -118,7 +120,7 @@ export const UsersPage: React.FC = () => {
                                                 className="text-xl font-bold"
                                                 style={{ color: 'var(--text-muted)' }}
                                             >
-                                                %
+                                                pts
                                             </span>
                                         </>
                                     ) : <span className="text-3xl font-bold">—</span>}

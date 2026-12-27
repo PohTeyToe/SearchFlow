@@ -28,14 +28,13 @@ WITH user_destinations AS (
         -- MAX ensures we use conversion weight (1.0) if user ever converted on this destination
         MAX(
             CASE 
-                WHEN cv.event_id IS NOT NULL THEN 1.0 
+                WHEN c.conversion_event_id IS NOT NULL THEN 1.0
                 ELSE 0.5 
             END
         ) AS signal_strength
-    FROM {{ ref('stg_click_events') }} c
-    LEFT JOIN {{ ref('stg_conversion_events') }} cv 
-        ON c.event_id = cv.click_event_id
-    WHERE c.user_id IS NOT NULL
+    FROM {{ ref('int_user_journeys') }} c
+    WHERE c.click_event_id IS NOT NULL
+      AND c.user_id IS NOT NULL
       AND c.result_destination IS NOT NULL
     GROUP BY c.user_id, c.result_destination
 ),

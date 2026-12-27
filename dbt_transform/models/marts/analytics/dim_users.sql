@@ -31,6 +31,8 @@ user_metrics AS (
         COUNT(DISTINCT session_id) AS total_sessions,
         SUM(search_count)::BIGINT AS lifetime_searches,
         SUM(click_count)::BIGINT AS lifetime_clicks,
+        SUM(clicked_searches) AS clicked_searches,
+        SUM(converted_clicks) AS converted_clicks,
         SUM(conversion_count)::BIGINT AS lifetime_conversions,
         
         -- Revenue
@@ -86,13 +88,13 @@ SELECT
     -- Calculated lifetime rates
     CASE 
         WHEN lifetime_searches > 0 
-        THEN CAST(lifetime_clicks AS DOUBLE) / lifetime_searches
+        THEN CAST(clicked_searches AS DOUBLE) / lifetime_searches
         ELSE 0 
     END AS lifetime_ctr,
     
     CASE 
         WHEN lifetime_clicks > 0 
-        THEN CAST(lifetime_conversions AS DOUBLE) / lifetime_clicks
+        THEN CAST(converted_clicks AS DOUBLE) / lifetime_clicks
         ELSE 0 
     END AS lifetime_conversion_rate,
     

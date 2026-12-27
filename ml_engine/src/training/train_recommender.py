@@ -8,6 +8,8 @@ trains collaborative + content-based models, and evaluates precision@10 + NDCG@1
 import json
 import os
 import sys
+from collections.abc import Iterable
+from itertools import islice
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -15,6 +17,7 @@ import mlflow
 import mlflow.sklearn
 import numpy as np
 import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 # Add parent to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -74,23 +77,18 @@ def load_interaction_data(duckdb_path: str) -> pd.DataFrame:
 
     # Get search and click events
     query = """
-    SELECT DISTINCT
-        user_id,
-        query as item_id,
-        CASE
-            WHEN event_type = 'conversion' THEN 5.0
-            WHEN event_type = 'click' THEN 3.0
-            ELSE 1.0
-        END as rating
+    SELECT user_id, item_id, MAX(rating) AS rating
     FROM (
-        SELECT user_id, search_query as query, 'search' as event_type
+        SELECT user_id, search_query AS item_id, 1.0 AS rating
         FROM main_staging.stg_search_events
-        WHERE user_id IS NOT NULL
         UNION ALL
-        SELECT user_id, result_destination as query, 'click' as event_type
-        FROM main_staging.stg_click_events
-        WHERE user_id IS NOT NULL
+        SELECT user_id, result_destination AS item_id, 3.0 AS rating
+        FROM main_intermediate.int_user_journeys
+        WHERE click_event_id IS NOT NULL
     )
+    WHERE user_id IS NOT NULL AND NULLIF(TRIM(item_id), '') IS NOT NULL
+    GROUP BY user_id, item_id
+    ORDER BY user_id, item_id
     """
 
     try:
@@ -157,23 +155,63 @@ def load_training_data(
     return interactions_df, "warehouse"
 
 
-def generate_item_features(items: list) -> pd.DataFrame:
-    """Generate item feature matrix."""
-    np.random.seed(42)
+def generate_item_features(items: list[str]) -> pd.DataFrame:
+    """Represent names and queries by the character sequences they share."""
+    vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), max_features=256)
+    features = pd.DataFrame(vectorizer.fit_transform(items).toarray()).add_prefix("text_")
+    features.insert(0, "item_id", items)
+    return features
 
-    features = []
-    for item in items:
-        features.append({
-            'item_id': item,
-            'price_level': np.random.uniform(1, 5),
-            'popularity': np.random.uniform(0, 1),
-            'beach_score': np.random.uniform(0, 1),
-            'city_score': np.random.uniform(0, 1),
-            'family_friendly': np.random.uniform(0, 1),
-            'luxury_score': np.random.uniform(0, 1),
-        })
 
-    return pd.DataFrame(features)
+def split_interactions(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Hide one positive pair per sampled user, keeping both IDs in training."""
+    pairs = data.groupby(["user_id", "item_id"], as_index=False, sort=True).rating.max()
+    counts = pairs.item_id.value_counts().to_dict()
+    has_history = pairs.groupby("user_id").item_id.transform("size") > 1
+    candidates = pairs[has_history & pairs.rating.ge(3)].sample(frac=1, random_state=42)
+    held_out = {}
+    for row in candidates.itertuples():
+        if row.user_id not in held_out and counts[row.item_id] > 1:
+            held_out[row.user_id] = row.Index
+            counts[row.item_id] -= 1
+            if len(held_out) == 100:
+                break
+    mask = pairs.index.isin(list(held_out.values()))
+    return pairs[~mask], pairs[mask]
+
+
+def ranking_metrics(predictions: Iterable[tuple[str, list[str]]]) -> dict[str, float]:
+    """With one held-out positive, recall at ten is the hit rate."""
+    hits, gains = [], []
+    for target, predicted in predictions:
+        hits.append(target in predicted)
+        gains.append(ndcg_at_k(predicted, [target], k=10))
+    if not hits:
+        return {}
+    return {
+        "precision_at_10": float(np.mean(hits)) / 10,
+        "recall_at_10": float(np.mean(hits)),
+        "ndcg_at_10": float(np.mean(gains)),
+    }
+
+
+def evaluate_ranking(model: HybridRecommender, test: pd.DataFrame) -> dict[str, float]:
+    return ranking_metrics(
+        (row.item_id, [item["item_id"] for item in model.predict(row.user_id, top_n=10).recommendations])
+        for row in test.itertuples()
+    )
+
+
+def popularity_baseline(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, float]:
+    """Rank by distinct training users, breaking ties by item ID. Skip seen items."""
+    counts = train.groupby("item_id", sort=True).user_id.nunique()
+    ranked = counts.sort_values(ascending=False, kind="stable").index
+    seen = train[train.user_id.isin(test.user_id)].groupby("user_id").item_id.agg(set)
+    metrics = ranking_metrics(
+        (row.item_id, list(islice((item for item in ranked if item not in seen[row.user_id]), 10)))
+        for row in test.itertuples()
+    )
+    return {f"popular_{name}": value for name, value in metrics.items()}
 
 
 def train_recommender(
@@ -200,77 +238,42 @@ def train_recommender(
     print(f"  Users: {interactions_df['user_id'].nunique():,}")
     print(f"  Items: {interactions_df['item_id'].nunique():,}")
 
-    # Generate item features
     print("\n[2/4] Building item features...")
-    items = interactions_df['item_id'].unique().tolist()
+    train_df, test_df = split_interactions(interactions_df)
+    items = sorted(train_df.item_id.unique())
     items_df = generate_item_features(items)
-    feature_cols = ['price_level', 'popularity', 'beach_score',
-                    'city_score', 'family_friendly', 'luxury_score']
-    print(f"  Features: {feature_cols}")
+    feature_cols = list(items_df.columns[1:])
+    if len(items) < 2:
+        raise ValueError("At least two distinct items are needed for ranking")
+    factors = min(50, max(1, min(len(items), train_df.user_id.nunique()) - 1))
+    params = {
+        "n_factors": factors,
+        "collab_weight": 0.6,
+        "content_weight": 0.4,
+        "data_source": data_source,
+        "n_users_train": int(train_df.user_id.nunique()),
+        "n_users_test": len(test_df),
+        "n_interactions": len(train_df) + len(test_df),
+        "n_items": len(items),
+        "evaluation": "leave_one_positive_out",
+    }
 
-    # Split data for evaluation
-    print("\n[3/4] Training model...")
-
-    # Hold out 20% of users for evaluation
-    users = interactions_df['user_id'].unique()
-    np.random.shuffle(users)
-    split_idx = int(len(users) * 0.8)
-    train_users = set(users[:split_idx])
-    test_users = set(users[split_idx:])
-
-    train_df = interactions_df[interactions_df['user_id'].isin(train_users)]
-    test_df = interactions_df[interactions_df['user_id'].isin(test_users)]
-
-    # Train model with MLflow tracking
     with mlflow.start_run():
-        recommender = HybridRecommender(n_factors=50, collab_weight=0.6, content_weight=0.4)
+        print("\n[3/4] Evaluating held-out items...")
+        recommender = HybridRecommender(n_factors=factors)
         recommender.fit(train_df, items_df, feature_cols)
-
-        # Evaluate
-        print("\n[4/4] Evaluating model...")
-
-        precisions = []
-        recalls = []
-        ndcgs = []
-
-        for user_id in list(test_users)[:100]:  # Sample for speed
-            actual = test_df[
-                (test_df['user_id'] == user_id) &
-                (test_df['rating'] >= 3)
-            ]['item_id'].tolist()
-
-            if not actual:
-                continue
-
-            result = recommender.predict(user_id, top_n=10)
-            predicted = [r['item_id'] for r in result.recommendations]
-
-            hits = len(set(predicted) & set(actual))
-            precisions.append(hits / 10)
-            recalls.append(hits / len(actual) if actual else 0)
-            ndcgs.append(ndcg_at_k(predicted, actual, k=10))
-
-        avg_precision = np.mean(precisions) if precisions else 0
-        avg_recall = np.mean(recalls) if recalls else 0
-        avg_ndcg = np.mean(ndcgs) if ndcgs else 0
-        precision_10 = avg_precision
-
-        # Log metrics and params
-        mlflow.log_metrics({
-            "precision_at_10": float(precision_10),
-            "recall_at_10": float(avg_recall),
-            "ndcg_at_10": float(avg_ndcg),
-        })
-        mlflow.log_params({
-            "n_factors": 50,
-            "collab_weight": 0.6,
-            "content_weight": 0.4,
-            "data_source": data_source,
-            "n_users_train": len(train_users),
-            "n_users_test": len(test_users),
-            "n_interactions": len(interactions_df),
-            "n_items": int(interactions_df["item_id"].nunique()),
-        })
+        metrics = evaluate_ranking(recommender, test_df)
+        metrics.update(popularity_baseline(train_df, test_df))
+        mlflow.log_params(params)
+        if metrics:
+            mlflow.log_metrics(metrics)
+            print(f"  Recall@10: {metrics['recall_at_10']:.2%} on {len(test_df)} users")
+            print(f"  Most popular unseen items, same users: {metrics['popular_recall_at_10']:.2%}")
+            # The saved model can use all the interactions after evaluation.
+            all_pairs = pd.concat([train_df, test_df]).sort_index()
+            recommender.fit(all_pairs, items_df, feature_cols)
+        else:
+            print("  No eligible held-out pairs. Ranking metrics unavailable.")
 
         # Log model artifact
         try:
@@ -278,36 +281,15 @@ def train_recommender(
         except Exception:
             pass
 
-        print(f"\n  Precision@10: {precision_10:.2%}")
-        print(f"  Recall@10: {avg_recall:.2%}")
-
-        # Save model and training results
-        print(f"\n  Saving model to {model_path}...")
+        print(f"\n[4/4] Saving model to {model_path}...")
         recommender.save(model_path)
-
         results_dir = os.path.join(os.path.dirname(model_path), "..", "training_results")
         os.makedirs(results_dir, exist_ok=True)
-        results = {
-            "model": "hybrid_cf_cb",
-            "data_source": data_source,
-            "n_users_train": len(train_users),
-            "n_users_test": len(test_users),
-            "n_interactions": len(interactions_df),
-            "n_items": int(interactions_df["item_id"].nunique()),
-            "precision_at_10": round(float(precision_10), 4),
-            "recall_at_10": round(float(avg_recall), 4),
-            "ndcg_at_10": round(float(avg_ndcg), 4),
-            "n_factors": 50,
-            "collab_weight": 0.6,
-            "content_weight": 0.4,
-        }
+        results = {"model": "hybrid_cf_cb", **params, **metrics}
         with open(os.path.join(results_dir, "recommender_results.json"), "w") as f:
             json.dump(results, f, indent=2)
 
-        print("\n  Recommendation model trained successfully!")
-        print(f"   Precision@10: {precision_10:.2%}")
-
-    return recommender, precision_10
+    return recommender, metrics.get("precision_at_10")
 
 
 if __name__ == "__main__":

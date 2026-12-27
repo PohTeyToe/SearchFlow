@@ -8,14 +8,9 @@ from langchain_core.tools import tool
 from src.config import DUCKDB_PATH
 
 # Allowed schemas and tables
-ALLOWED_TABLES = {
-    "analytics.dim_users",
-    "analytics.fct_search_funnel",
-    "marketing.mart_user_segments",
-    "marketing.mart_recommendations",
-}
-
-ALLOWED_SCHEMAS = {"analytics", "marketing"}
+# dbt prefixes custom schemas with the target schema (main in DuckDB).
+# Keep existing local warehouses with unprefixed schemas readable.
+ALLOWED_SCHEMAS = {"main_analytics", "main_marketing", "analytics", "marketing"}
 
 # DDL / mutation keywords (case-insensitive word boundaries)
 _DDL_PATTERN = re.compile(
@@ -58,9 +53,8 @@ def _validate_query(sql: str) -> str | None:
 def run_analytics_query(sql: str) -> str:
     """Execute a read-only SQL query against the SearchFlow analytics warehouse.
 
-    Only SELECT queries against analytics.* and marketing.* schemas are allowed.
-    Available tables: analytics.dim_users, analytics.fct_search_funnel,
-    marketing.mart_user_segments, marketing.mart_recommendations.
+    Use SELECT on main_analytics.dim_users, main_analytics.fct_search_funnel,
+    main_marketing.mart_user_segments or main_marketing.mart_recommendations.
     """
     error = _validate_query(sql)
     if error:

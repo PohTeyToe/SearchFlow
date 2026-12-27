@@ -22,15 +22,16 @@ export const SearchHistory: React.FC<SearchHistoryProps> = ({ searches }) => {
                 </h3>
             </CardHeader>
             <CardContent>
+                <p className="text-xs mb-2 text-[var(--text-muted)]">{searches.length === 1 ? 'Latest search' : `Latest ${searches.length} searches`}</p>
                 <div className="overflow-x-auto">
                     <table className="w-full">
                         <thead>
                             <tr className="border-b border-[var(--border-subtle)]">
-                                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Query</th>
-                                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Time</th>
-                                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Results</th>
-                                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Clicked</th>
-                                <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">Destination</th>
+                                <th className="px-2 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-normal">Query</th>
+                                <th className="hidden sm:table-cell px-2 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-normal">Time</th>
+                                <th className="hidden sm:table-cell px-2 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-normal">Results</th>
+                                <th className="px-2 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-normal">Clicked</th>
+                                <th className="px-2 py-2 text-left text-xs font-medium text-[var(--text-muted)] uppercase tracking-normal">Destination</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -47,21 +48,24 @@ export const SearchHistory: React.FC<SearchHistoryProps> = ({ searches }) => {
                                             : undefined,
                                     }}
                                 >
-                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-primary)] font-medium">
+                                    <td className="px-2 py-2.5 break-words text-sm text-[var(--text-primary)] font-medium">
                                         {s.query}
+                                        <span className="block sm:hidden text-xs text-[var(--text-muted)]">
+                                            {formatDate(s.timestamp)} · {s.resultsCount} results
+                                        </span>
                                     </td>
-                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-secondary)]">
+                                    <td className="hidden sm:table-cell px-2 py-2.5 break-words text-sm text-[var(--text-secondary)]">
                                         {formatDate(s.timestamp)}
                                     </td>
-                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-secondary)] tabular-nums">
+                                    <td className="hidden sm:table-cell px-2 py-2.5 break-words text-sm text-[var(--text-secondary)] tabular-nums">
                                         {s.resultsCount}
                                     </td>
-                                    <td className="px-3 py-2.5">
+                                    <td className="px-2 py-2.5">
                                         <Badge variant={s.clicked ? 'success' : 'error'} size="sm">
                                             {s.clicked ? 'Yes' : 'No'}
                                         </Badge>
                                     </td>
-                                    <td className="px-3 py-2.5 whitespace-nowrap text-sm text-[var(--text-secondary)]">
+                                    <td className="px-2 py-2.5 break-words text-sm text-[var(--text-secondary)]">
                                         {s.destination || '\u2014'}
                                     </td>
                                 </motion.tr>

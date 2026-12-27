@@ -9,6 +9,8 @@ from typing import Any
 import duckdb
 from confluent_kafka import Consumer, KafkaError, TopicPartition
 
+from warehouse.event_tables import ensure_event_table
+
 from . import config
 
 logger = logging.getLogger(__name__)
@@ -163,22 +165,15 @@ class SearchFlowConsumer:
 
         conn = duckdb.connect(config.DUCKDB_PATH)
         try:
-            conn.execute("CREATE SCHEMA IF NOT EXISTS raw")
             for table, items in grouped.items():
-                conn.execute(f"""
-                    CREATE TABLE IF NOT EXISTS {table} (
-                        event_id VARCHAR PRIMARY KEY,
-                        payload JSON,
-                        ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                        source_file VARCHAR,
-                        batch_id VARCHAR
-                    )
-                """)
+                ensure_event_table(conn, table)
                 for item in items:
                     event = item["event"]
                     batch_id = f"kafka-{item['partition']}-{item['offset']}"
                     # A shared "" key would make INSERT OR IGNORE drop every later event without an ID
-                    event_id = event.get("event_id") or batch_id
+                    event_id = event.get("event_id")
+                    if not event_id or not str(event_id).strip():
+                        event_id = batch_id
                     conn.execute(
                         f"INSERT OR IGNORE INTO {table} (event_id, payload, source_file, batch_id) "
                         "VALUES (?, ?, 'kafka', ?)",

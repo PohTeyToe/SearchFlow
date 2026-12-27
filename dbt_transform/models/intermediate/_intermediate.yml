@@ -4,7 +4,7 @@ models:
   - name: int_search_sessions
     description: |
       Sessionized search activity with aggregated metrics.
-      Sessions are grouped by session_id with a 30-minute timeout.
+      Sessions use the session_id from the event producer.
     
     columns:
       - name: session_id
@@ -27,27 +27,24 @@ models:
               values: ['converted', 'engaged', 'bounced']
       
       - name: session_ctr
-        description: "Click-through rate for this session"
+        description: "Share of searches with at least one click"
         tests:
           - dbt_utils.accepted_range:
               min_value: 0
               max_value: 1
       
       - name: session_conversion_rate
-        description: "Conversion rate for this session"
+        description: "Share of clicks with at least one booking"
         tests:
           - dbt_utils.accepted_range:
               min_value: 0
               max_value: 1
     
     tests:
-      # Business logic: clicks can't exceed searches
       - dbt_utils.expression_is_true:
-          expression: "click_count <= search_count * 10"  # Allow multiple clicks per search
-      
-      # Business logic: conversions can't exceed clicks
+          expression: "clicked_searches <= search_count"
       - dbt_utils.expression_is_true:
-          expression: "conversion_count <= click_count"
+          expression: "converted_clicks <= click_count AND converted_searches <= clicked_searches"
 
   - name: int_user_journeys
     description: |

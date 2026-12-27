@@ -33,8 +33,8 @@ recent_searches AS (
 -- Find users with recent conversions (last 48h)
 recent_conversions AS (
     SELECT DISTINCT user_id
-    FROM {{ ref('stg_conversion_events') }}
-    WHERE event_timestamp >= CURRENT_TIMESTAMP - INTERVAL '48 hours'
+    FROM {{ ref('int_user_journeys') }}
+    WHERE conversion_timestamp >= CURRENT_TIMESTAMP - INTERVAL '48 hours'
       AND user_id IS NOT NULL
 ),
 

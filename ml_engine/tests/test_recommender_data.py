@@ -14,6 +14,8 @@ from src.training import train_recommender as trainer
 
 WAREHOUSE = """
 CREATE SCHEMA main_staging;
+CREATE SCHEMA main_intermediate;
+CREATE TABLE main_intermediate.int_user_journeys (user_id VARCHAR, click_event_id VARCHAR, result_destination VARCHAR);
 CREATE TABLE main_staging.stg_search_events (user_id VARCHAR, search_query VARCHAR);
 CREATE TABLE main_staging.stg_click_events (user_id VARCHAR, result_destination VARCHAR);
 """
@@ -97,3 +99,16 @@ def test_made_up_users_only_on_request(train, warehouse, capsys):
 
     assert "hotels in rome" not in items
     assert "Source: synthetic" in capsys.readouterr().out
+
+
+def test_only_validated_clicks_become_positive_interactions(warehouse):
+    with duckdb.connect(str(warehouse)) as conn:
+        conn.execute("""
+            INSERT INTO main_staging.stg_click_events VALUES
+                ('ada', 'Rome'), ('ada', 'orphan'), ('ada', 'different session');
+            INSERT INTO main_intermediate.int_user_journeys VALUES ('ada', 'valid', 'Rome')
+        """)
+    pairs = trainer.load_interaction_data(str(warehouse))
+    assert sorted(pairs.itertuples(index=False, name=None)) == [
+        ("ada", "Rome", 3.0), ("ada", "hotels in rome", 1.0)
+    ]

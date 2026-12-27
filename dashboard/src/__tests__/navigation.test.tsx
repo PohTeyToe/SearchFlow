@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from '../App';
@@ -14,7 +15,7 @@ const setWidth = (narrow: boolean) => {
 };
 const open = (path: string) => {
     window.history.pushState({}, '', path);
-    render(<App />);
+    render(<StrictMode><App /></StrictMode>);
 };
 
 beforeEach(() => { window.scrollTo = vi.fn() as unknown as typeof window.scrollTo; });
