@@ -3,13 +3,14 @@ import { act, fireEvent, render } from '@testing-library/react';
 import CityGlobe from '../components/globe/CityGlobe';
 import { useThemeStore } from '../stores';
 
-const { update } = vi.hoisted(() => ({ update: vi.fn() }));
+const { update, maps } = vi.hoisted(() => ({ update: vi.fn(), maps: [] as HTMLImageElement[] }));
 vi.mock('cobe', () => ({
     default: (canvas: HTMLCanvasElement) => {
         // Like the real one, it moves the canvas into a wrapper of its own and leaves it there
         const wrapper = document.createElement('div');
         canvas.parentElement!.insertBefore(wrapper, canvas);
         wrapper.append(canvas);
+        maps.push(new Image());
         return { update, destroy: vi.fn() };
     },
 }));
@@ -87,5 +88,21 @@ describe('CityGlobe', () => {
         expect(drawsIn(3)).toBe(3);
         expect(() => unmount()).not.toThrow();
         act(() => useThemeStore.getState().toggleTheme());
+    });
+
+    it('draws the land even when the map arrives long after the globe came to rest', async () => {
+        const nativeImage = window.Image;
+        const { unmount } = render(<CityGlobe />);
+        expect(window.Image).toBe(nativeImage);
+        report(true);
+        drawsIn(1000);
+        expect(drawsIn(5)).toBe(0);
+        maps.at(-1)!.dispatchEvent(new Event('load'));
+        await Promise.resolve();
+        expect(drawsIn(5)).toBe(1);
+        unmount();
+        maps.at(-1)!.dispatchEvent(new Event('load')); // too late for a globe that is gone
+        await Promise.resolve();
+        expect(drawsIn(5)).toBe(0);
     });
 });

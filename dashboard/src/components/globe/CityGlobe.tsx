@@ -22,9 +22,27 @@ const MARKERS: Marker[] = [
   { location: [51.18, -115.57], size: 0.04 },  // Banff
 ];
 
-/** Frames of turning, and frames that are drawn in any case */
+/** Frames of turning */
 const TURNS = 600;
-const SETTLE = 90;
+
+/**
+ * The library loads its map as an image and paints a black one until then, but does not say when it is there.
+ * It asks for the image while it is being created, so that is when to catch it.
+ */
+function createWithMap(create: () => ReturnType<typeof createGlobe>, onMap: () => void) {
+  const NativeImage = window.Image;
+  window.Image = class extends NativeImage {
+    constructor() {
+      super();
+      this.addEventListener('load', () => queueMicrotask(onMap)); // after the library has taken it over
+    }
+  };
+  try {
+    return create();
+  } finally {
+    window.Image = NativeImage;
+  }
+}
 
 interface CityGlobeProps {
   size?: number;
@@ -48,9 +66,9 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     let animationId = 0;
     let inView = false;
     let turns = 0;
-    let drawn = 0;
+    let gone = false;
 
-    const globe = createGlobe(canvas, {
+    const globe = createWithMap(() => createGlobe(canvas, {
       devicePixelRatio: 2,
       width: size * 2,
       height: size * 2,
@@ -64,7 +82,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       markerColor: [1, 0.79, 0.12],
       glowColor: dark ? [0.34, 0.36, 0.4] : [0.93, 0.95, 0.93],
       markers: MARKERS,
-    });
+    }), () => draw());
 
     function animate() {
       animationId = 0;
@@ -72,11 +90,11 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       const turning = !pointerDown.current && !reducedMotion && turns++ < TURNS;
       if (turning) phiRef.current += 0.003;
       globe.update({ phi: phiRef.current });
-      // At rest nothing changes, so nothing is drawn. The first frames always are: the map arrives a moment later.
-      if (turning || pointerDown.current || drawn++ < SETTLE) draw();
+      // At rest nothing changes, so nothing is drawn
+      if (turning || pointerDown.current) draw();
     }
     function draw() {
-      if (inView && !animationId) animationId = requestAnimationFrame(animate);
+      if (inView && !animationId && !gone) animationId = requestAnimationFrame(animate);
     }
     wake.current = draw;
 
@@ -86,12 +104,12 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       cancelAnimationFrame(animationId);
       animationId = 0;
       inView = !!entries.at(-1)?.isIntersecting;
-      drawn = 0; // a browser may have dropped the picture while it was out of sight
-      draw();
+      draw(); // also at rest: a browser may have dropped the picture while it was out of sight
     });
     observer.observe(canvas);
 
     return () => {
+      gone = true;
       observer.disconnect();
       cancelAnimationFrame(animationId);
       globe.destroy();
