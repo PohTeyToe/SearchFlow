@@ -10,6 +10,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -23,24 +24,22 @@ jobs:
         continue-on-error: true
 
   dbt-build:
-    name: dbt Compile
+    name: dbt Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install 'dbt-duckdb>=1.8.0'
-      - name: dbt deps
-        working-directory: ./dbt_transform
-        run: dbt deps
-      - name: dbt compile
-        working-directory: ./dbt_transform
-        run: dbt compile --profiles-dir .
+      - run: pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
+      - name: Build and test on generated events
+        run: python -m scripts.check_warehouse
 
   python-tests:
     name: Python Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -96,6 +95,7 @@ jobs:
   model-eval:
     name: Model Evaluation Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [python-tests]
     steps:
       - uses: actions/checkout@v4
@@ -121,6 +121,7 @@ jobs:
   dashboard-tests:
     name: Dashboard Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -129,6 +130,9 @@ jobs:
       - name: Install dependencies
         working-directory: ./dashboard
         run: npm ci
+      - name: Production build
+        working-directory: ./dashboard
+        run: npm run build
       - name: Run tests
         working-directory: ./dashboard
         run: npm test

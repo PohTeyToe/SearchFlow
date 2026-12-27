@@ -46,8 +46,8 @@ def test_replay_keeps_earlier_batches_and_ignores_missing_ids(raw):
         assert db.sql("SELECT event_id FROM raw.search_events ORDER BY 1").fetchall() == [
             ("a",), ("b",)
         ]
-        assert db.sql("SELECT count(*) FROM raw.click_events").fetchone() == (0,)
-        assert db.sql("SELECT count(*) FROM raw.conversion_events").fetchone() == (0,)
+        assert db.execute("SELECT count(*) FROM raw.click_events").fetchone() == (0,)
+        assert db.execute("SELECT count(*) FROM raw.conversion_events").fetchone() == (0,)
 
 
 def funnel():

@@ -149,7 +149,7 @@ export const MetricsPage: React.FC = () => {
                                 Data Quality Tests
                             </h2>
                             <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                A real dbt run on 10,000 events from the event generator, Dec 25, 2026. Warnings do not fail the run.
+                                Saved dbt run from Dec 27, 2026 on 10,000 generated events and two sample hotel bookings. The tables below use a separate browser simulation.
                             </p>
                         </div>
                         <Badge variant={allPassing ? 'success' : failCount > 0 ? 'error' : warnCount > 0 ? 'warning' : 'default'}>
