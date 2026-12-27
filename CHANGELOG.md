@@ -4,6 +4,10 @@ All notable changes to SearchFlow are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- The dashboard opens on a baggage scanner. Pull a real past hotel booking through it, see which of its 14 facts push the cancellation model up or down, guess what happened, and change any fact to see what the model would say. The model runs in the browser and is downloaded only when the dashboard opens
+- Users: a "High score only" filter, and a line that explains each segment. Search Analytics: the funnel sorted by day, one suitcase per search. The address of the Users page remembers whose score is open
+
 ### Fixed
 - Dashboard figures show their final value at once. They counted up from 0 when scrolled into view, so the funnel could read "Bookings 0" beside a 4.7% booking rate. With reduced motion, the funnel bars no longer wait for scrolling
 - The dashboard no longer shows a cancellation chance for travelers who have no booking. Their score is a rule in points, built from days without activity and searches without a click, and the page shows the sum
@@ -33,6 +37,10 @@ All notable changes to SearchFlow are documented in this file.
 - The unused drift components of the dashboard, which showed sample values
 
 ### Changed
+- Every page has a new look, in light and dark. Light is now the default for someone who never chose a theme
+- The navigation moved from a collapsible sidebar to a bar at the top. On small screens it is still a menu
+- Search Analytics opens on the suitcases by day. The plain bars are one press away
+- Metrics says what each data test checks in words, with its raw name below, and lists 15 of them until asked for all
 - The dashboard demo counts every figure from one simulated list of events, and every page says that the data is simulated. The dbt test list shows a real run. Phones get a menu with names
 - All published ports only accept connections from the machine that runs Docker. From elsewhere use an SSH tunnel, see `docs/DEPLOYMENT.md`
 
