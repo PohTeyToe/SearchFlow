@@ -123,3 +123,21 @@ def test_only_linked_bookings_end_abandonment(raw):
     assert segment() == ("abandoned_search", 0)
     append(raw, "conversion", "valid", click_event_id="hit", timestamp=now, booking_value=10)
     assert segment() == ("regular", 1)
+
+
+def test_a_booking_after_signing_in_ends_abandonment(raw):
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).isoformat()
+    append(raw, "search", "old", timestamp="2020-01-01T00:00:00", session_id="first")
+    append(raw, "search", "signed-in", timestamp=now)
+    append(raw, "search", "signed-out", timestamp=now, user_id=None)
+    append(raw, "click", "hit", search_event_id="signed-out", timestamp=now)
+    append(raw, "conversion", "order", click_event_id="hit", timestamp=now, booking_value=10)
+    load_jsonl_to_duckdb()
+    with duckdb.connect("data/searchflow.duckdb") as db:
+        create_models(db, "int_user_journeys", "mart_user_segments")
+        assert db.execute(
+            "SELECT DISTINCT user_id FROM int_user_journeys WHERE search_event_id = 'signed-out'"
+        ).fetchall() == [("traveler",)]
+        assert db.execute("SELECT segment FROM mart_user_segments").fetchall() == [("regular",)]

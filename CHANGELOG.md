@@ -6,7 +6,13 @@ All notable changes to SearchFlow are documented in this file.
 
 ### Fixed
 - Dashboard figures show their final value at once. They counted up from 0 when scrolled into view, so the funnel could read "Bookings 0" beside a 4.7% booking rate. With reduced motion, the funnel bars no longer wait for scrolling
-- The dashboard calls the hotel booking model's score cancellation risk, not churn
+- The dashboard no longer shows a cancellation chance for travelers who have no booking. Their score is a rule in points, built from days without activity and searches without a click, and the page shows the sum
+- Profile cards, scores and reasons use the same 60 days. The dashboard and the assistant answer from the same snapshot, and a finished day no longer changes at midnight UTC
+- The file importer keeps earlier batches. All three writers upgrade a DuckDB file from an older version, once and in one transaction
+- Several clicks on one search, or several bookings on one click, no longer push a rate past 100%. Clicks and bookings that match no search stay out of segments, recommendations and emails
+- The booking model is tested on bookings whose inputs it never saw in training: AUC 0.88 and accuracy 0.82, instead of 0.89 and 0.83 on an easier split
+- The recommender is compared with simply showing the most popular items. On generated traffic the popular items win, see `docs/ML_MODELS.md`
+- On a phone, the tables fit, the menu stays open during development, and the search history is no longer cut off
 - The ML API no longer makes up answers. Without a trained model, the recommendation, sentiment and churn endpoints answer 503 with the reason. A churn request must send the booking's features: before, they were derived from the user ID. `/monitor/drift` answers 404 before the first check
 - The documented model scores are the ones `scripts/evaluate_model.py` prints. Scores that no run reproduces are gone
 - Sorting or filtering the Users table no longer draws old rows over new ones

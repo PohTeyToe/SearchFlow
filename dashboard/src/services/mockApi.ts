@@ -147,11 +147,10 @@ function getMockChatResponse(question: string, snapshot: ReturnType<typeof funne
             };
         }
         const highRisk = currentUsers().filter(u => u.riskScore.riskLevel === 'high');
-        const leadingFactors = highRisk.flatMap(u => u.riskScore.topFactors.find(f => f.direction === 'increases')?.featureLabel ?? []);
-        const count = (label: string) => leadingFactors.filter(l => l === label).length;
-        const [topFactor] = [...new Set(leadingFactors)].sort((a, b) => count(b) - count(a));
+        // 70 pts takes at least 15 days away, which is as much as searches without a click can add
+        const fewestDays = Math.min(...highRisk.map(u => Math.round(u.riskScore.topFactors.find(f => f.feature === 'inactivity')!.value * 100)));
         return {
-            answer: `Currently **${highRisk.length} users** have a high demo score (70 pts or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
+            answer: `Currently **${highRisk.length} users** have a high demo score (70 pts or more).${highRisk.length > 0 ? ` The biggest reason is **time away**: each of them has been inactive for ${fewestDays} days or more.` : ''} Check the Users page for the full breakdown.`,
             toolsUsed: [],
         };
     }
