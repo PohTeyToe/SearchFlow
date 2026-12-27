@@ -35,7 +35,7 @@ export const SearchAnalyticsPage: React.FC = () => {
     return (
         <MainLayout
             title="Search Analytics"
-            subtitle="Understand search behavior and booking conversions"
+            subtitle="Searches, clicks and bookings"
         >
             {/* Tab bar with sliding indicator */}
             <div className="flex items-center gap-1 mb-8 p-1 rounded-lg w-fit max-w-full overflow-x-auto" style={{ backgroundColor: 'var(--bg-card)' }}>
@@ -197,16 +197,16 @@ export const SearchAnalyticsPage: React.FC = () => {
                                 <table className="w-full">
                                     <thead>
                                         <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                                            <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                            <th className="px-2 sm:px-6 py-3 text-left text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                                 Query
                                             </th>
-                                            <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                            <th className="px-2 sm:px-6 py-3 text-right text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                                 Count
                                             </th>
-                                            <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                            <th className="px-2 sm:px-6 py-3 text-right text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                                 Avg Position
                                             </th>
-                                            <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                                            <th className="px-2 sm:px-6 py-3 text-right text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
                                                 Click Rate
                                             </th>
                                         </tr>
@@ -226,22 +226,22 @@ export const SearchAnalyticsPage: React.FC = () => {
                                                 }}
                                                 whileHover={{ backgroundColor: 'var(--bg-card-hover)' }}
                                             >
-                                                <td className="px-6 py-3">
+                                                <td className="px-2 sm:px-6 py-3">
                                                     <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                                                         {query.query}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-3 text-right">
+                                                <td className="px-2 sm:px-6 py-3 text-right">
                                                     <span className="text-sm tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                                                         {query.count.toLocaleString()}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-3 text-right">
+                                                <td className="px-2 sm:px-6 py-3 text-right">
                                                     <span className="text-sm tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                                                         {query.avgPosition.toFixed(1)}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-3 text-right">
+                                                <td className="px-2 sm:px-6 py-3 text-right">
                                                     <span className="text-sm tabular-nums font-medium" style={{ color: 'var(--accent)' }}>
                                                         {(query.clickRate * 100).toFixed(0)}%
                                                     </span>
@@ -274,7 +274,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                             </p>
                         )}
                         <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-                            Last 60 days. Booked is the share of searches that ended in a booking.
+                            Last 60 days. Booked is the share of searches that ended in a booking. Inactive travelers booked before and have been away for over 30 days.
                         </p>
                         <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-4" staggerDelay={0.08} initialDelay={0.1}>
                             {(userSegments || []).map((segment) => (
