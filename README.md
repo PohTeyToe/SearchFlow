@@ -59,7 +59,15 @@ flowchart LR
 
 The [Compose file](docker-compose.yml) defines 20 services, including initialization. The generator writes files by default. The Kafka consumer provides a second ingestion path. DuckDB allows one writing process at a time, so pause other writers before a manual import. Airflow schedules transformations and syncs segments and recommendations to PostgreSQL and Redis. Training starts paused.
 
-With Docker Compose and Make installed, run `make setup` and `make start` from a fresh checkout. On Linux the Makefile supplies the user and Docker group IDs for Airflow. The dashboard runs separately. See the [architecture](docs/ARCHITECTURE.md), [pipeline guide](docs/DATA_PIPELINE.md), [script reference](scripts/README.md) and [incident runbook](docs/INCIDENT_RUNBOOK.md).
+With Docker Compose and Make installed, run these commands from the repository root. On Linux the Makefile supplies the user and Docker group IDs for Airflow.
+
+```bash
+# On a fresh checkout, skip the copy if you already have a local .env
+cp .env.example .env
+make start
+```
+
+The dashboard runs separately. See the [architecture](docs/ARCHITECTURE.md), [pipeline guide](docs/DATA_PIPELINE.md), [script reference](scripts/README.md) and [incident runbook](docs/INCIDENT_RUNBOOK.md).
 
 | Service | Local address |
 |---|---|
