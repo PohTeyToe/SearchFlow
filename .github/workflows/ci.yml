@@ -122,11 +122,8 @@ jobs:
         with:
           path: data/raw/hotel_bookings.csv
           key: dataset-${{ hashFiles('scripts/download_datasets.sh') }}
-      - name: Download datasets
-        run: |
-          if [ ! -f data/raw/hotel_bookings.csv ]; then
-            bash scripts/download_datasets.sh
-          fi
+      - name: Download the booking benchmark
+        run: bash scripts/download_datasets.sh --hotel-only
       - name: Evaluate model
         run: python scripts/evaluate_model.py
 

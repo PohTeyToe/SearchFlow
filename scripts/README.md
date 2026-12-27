@@ -6,7 +6,7 @@ Helper scripts for setup, data management, and verification.
 
 | Script | Purpose |
 |-|-|
-| `download_datasets.sh` | Fetch Hotel Booking Demand from TidyTuesday and try the optional trip and review downloads |
+| `download_datasets.sh` | Use `bash scripts/download_datasets.sh --hotel-only` for the booking benchmark. Omit the flag to also try the optional trip and review downloads. |
 | `run_pipeline.sh` | Run the three pipeline DAGs in order (used by `make run-pipeline` and `run_demo.sh`) |
 | `check_warehouse.py` | Build and test dbt on temporary generated data |
 | `evaluate_model.py` | CI model evaluation gate (AUC-ROC >= 0.83) |

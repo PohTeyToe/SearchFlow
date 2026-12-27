@@ -9,11 +9,16 @@
 #
 # Usage:
 #   chmod +x scripts/download_datasets.sh
-#   ./scripts/download_datasets.sh
+#   ./scripts/download_datasets.sh [--hotel-only]
 #
 # Idempotent: skips downloads when files already exist.
 # ============================================================================
 set -euo pipefail
+
+if (( $# > 1 )) || [[ ${1:-} != "" && $1 != --hotel-only ]]; then
+    echo "Usage: $0 [--hotel-only]" >&2
+    exit 2
+fi
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RAW_DIR="$PROJECT_ROOT/data/raw"
@@ -35,17 +40,22 @@ error() { echo -e "${RED}[ERROR]${NC} $*"; }
 HOTEL_CSV="$RAW_DIR/hotel_bookings.csv"
 HOTEL_URL="https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-11/hotels.csv"
 
-if [[ -f "$HOTEL_CSV" ]]; then
+if [[ -s "$HOTEL_CSV" ]]; then
     info "Hotel bookings already exists at $HOTEL_CSV — skipping."
 else
     info "Downloading Hotel Booking Demand dataset..."
     mkdir -p "$RAW_DIR"
-    if curl -fSL --progress-bar -o "$HOTEL_CSV" "$HOTEL_URL"; then
+    if curl -fSL --progress-bar -o "$HOTEL_CSV.part" "$HOTEL_URL" && [[ -s "$HOTEL_CSV.part" ]]; then
+        mv "$HOTEL_CSV.part" "$HOTEL_CSV"
         info "Hotel bookings saved to $HOTEL_CSV ($(wc -l < "$HOTEL_CSV") lines)."
     else
         error "Failed to download hotel bookings from $HOTEL_URL"
         exit 1
     fi
+fi
+
+if [[ ${1:-} == --hotel-only ]]; then
+    exit 0
 fi
 
 # ── 2. Booking.com WSDM 2021 Multi-Destination Trips ───────────────────────
