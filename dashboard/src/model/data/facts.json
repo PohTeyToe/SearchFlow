@@ -1,0 +1,137 @@
+{
+  "source": {
+    "title": "Hotel booking demand datasets",
+    "authors": "Nuno Antonio, Ana de Almeida and Luis Nunes (2019)",
+    "url": "https://doi.org/10.1016/j.dib.2018.11.126",
+    "csv": "https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "changes": "Selected rows and columns, combined nights and guests, calculated rates and model scores."
+  },
+  "rawCount": 119390,
+  "heldOut": {
+    "count": 24141,
+    "canceled": 9255
+  },
+  "sample": {
+    "count": 40,
+    "canceled": 15
+  },
+  "auc": 0.8764875833209758,
+  "accuracy": 0.8217140963506069,
+  "calibration": [
+    {
+      "from": 0.0,
+      "to": 0.1,
+      "count": 5670,
+      "canceled": 337,
+      "meanScore": 0.05372191253177759,
+      "observed": 0.05943562610229277
+    },
+    {
+      "from": 0.1,
+      "to": 0.2,
+      "count": 4100,
+      "canceled": 664,
+      "meanScore": 0.14670800946289447,
+      "observed": 0.16195121951219513
+    },
+    {
+      "from": 0.2,
+      "to": 0.3,
+      "count": 3823,
+      "canceled": 1011,
+      "meanScore": 0.2500577895445815,
+      "observed": 0.26445200104629873
+    },
+    {
+      "from": 0.3,
+      "to": 0.4,
+      "count": 2572,
+      "canceled": 842,
+      "meanScore": 0.3432087187842114,
+      "observed": 0.3273716951788491
+    },
+    {
+      "from": 0.4,
+      "to": 0.5,
+      "count": 923,
+      "canceled": 399,
+      "meanScore": 0.4438274055880818,
+      "observed": 0.4322860238353196
+    },
+    {
+      "from": 0.5,
+      "to": 0.6,
+      "count": 745,
+      "canceled": 415,
+      "meanScore": 0.5498012074688137,
+      "observed": 0.5570469798657718
+    },
+    {
+      "from": 0.6,
+      "to": 0.7,
+      "count": 1496,
+      "canceled": 1029,
+      "meanScore": 0.658212312800999,
+      "observed": 0.6878342245989305
+    },
+    {
+      "from": 0.7,
+      "to": 0.8,
+      "count": 850,
+      "canceled": 632,
+      "meanScore": 0.7375474375135759,
+      "observed": 0.7435294117647059
+    },
+    {
+      "from": 0.8,
+      "to": 0.9,
+      "count": 184,
+      "canceled": 149,
+      "meanScore": 0.8400213148282922,
+      "observed": 0.8097826086956522
+    },
+    {
+      "from": 0.9,
+      "to": 1.0,
+      "count": 3778,
+      "canceled": 3777,
+      "meanScore": 0.9978565866824747,
+      "observed": 0.9997353096876654
+    }
+  ],
+  "nonRefund": {
+    "all": {
+      "count": 14587,
+      "canceled": 14494
+    },
+    "heldOut": {
+      "count": 3193,
+      "canceled": 3178
+    },
+    "segments": {
+      "Corporate": {
+        "count": 334,
+        "canceled": 312
+      },
+      "Direct": {
+        "count": 19,
+        "canceled": 16
+      },
+      "Groups": {
+        "count": 9172,
+        "canceled": 9110
+      },
+      "Offline TA/TO": {
+        "count": 5006,
+        "canceled": 5003
+      },
+      "Online TA": {
+        "count": 56,
+        "canceled": 53
+      }
+    },
+    "note": "The authors inferred this label from payments covering the full stay before arrival or cancellation. Most of these bookings came from groups or offline travel agents and tour operators. The records cannot tell us why guests canceled or what changing a deposit would do."
+  }
+}
