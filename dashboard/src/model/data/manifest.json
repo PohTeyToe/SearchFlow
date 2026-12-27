@@ -276,6 +276,7 @@
     89
   ],
   "versions": {
+    "python": "3.11",
     "predictor": "2.0",
     "numpy": "2.4.6",
     "pandas": "3.1.2",
@@ -290,6 +291,6 @@
     "nodes": "b649463e837cb029b4c0300dcaae4091b7e39b910e3afd6e221222d37b8c5dbc",
     "ml_engine/src/models/churn.py": "610804b8bf055c0776367adeb7e69ea93f7b59106f39700431270594ac7578fd",
     "scripts/evaluate_model.py": "e940455bbacd7b0ba788280f3e0dc483f4c0d17193c7633d2cecd67c226bde21",
-    "scripts/export_browser.py": "8773c2272272cd2bf236bb62b2491391ea0dc145500da31dd34830424b8c63db"
+    "scripts/export_browser.py": "742ddb19590149173104b64125d11f548d5edc71c644aa5f96517b4463b57548"
   }
 }

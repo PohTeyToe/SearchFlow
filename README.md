@@ -145,10 +145,12 @@ In the [CI benchmark](.github/workflows/ci.yml), 95,069 rows went into training 
 |---|---|---|---|---|
 | 0.8765 | 0.8217 | 0.8510 | 0.6485 | 0.7361 |
 
+The [browser engine](docs/BROWSER_MODEL.md) exports the same benchmark, 40 held-out examples and calibration data. CI compares its predictions and signed contributions with the original scorer on every held-out booking.
+
 The [model evaluation job](.github/workflows/ci.yml) fails below 0.83 AUC-ROC. To repeat it, run these commands from the repository root. The [download script](scripts/download_datasets.sh) saves TidyTuesday’s `hotels.csv` as `data/raw/hotel_bookings.csv` and skips the optional datasets.
 
 ```bash
-python -m pip install numpy pandas scikit-learn xgboost shap joblib
+python -m pip install -r scripts/requirements-browser.txt
 bash scripts/download_datasets.sh --hotel-only
 python scripts/evaluate_model.py
 ```

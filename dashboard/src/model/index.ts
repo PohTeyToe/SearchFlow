@@ -1,5 +1,5 @@
 import rows from './data/bookings.json'
-import { fromRow, type BookingValues, type FeatureId } from './features'
+import { fromRow, type BookingValues, type FeatureId, type RawBooking } from './features'
 
 export { default as facts } from './data/facts.json'
 export { features, fromRow } from './features'
@@ -33,8 +33,9 @@ let ready: Promise<Worker> | undefined
 const pending: Pending[] = []
 
 function connect(): Promise<Worker> {
-  return ready ??= new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  if (ready) return ready
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  return ready = new Promise((resolve, reject) => {
     function fail(message: string) {
       const error = new Error(message)
       worker.terminate()
@@ -57,8 +58,8 @@ export async function load(): Promise<void> {
 }
 
 /** Snapshot each slider position before waiting for the single, sequential worker. */
-export async function explain(values: BookingValues): Promise<Explanation> {
-  const input = { ...values }
+export async function explain(values: BookingValues | RawBooking): Promise<Explanation> {
+  const input = 'adults' in values ? fromRow(values) : { ...values }
   const worker = await connect()
   return new Promise((resolve, reject) => {
     worker.postMessage(input)

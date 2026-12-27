@@ -17,6 +17,7 @@
     "count": 40,
     "canceled": 15
   },
+  "selection": "Two comparison pairs and the largest errors in both directions, then a seeded sample to match the held-out mix of scores and outcomes. Rates use the entire held-out set.",
   "auc": 0.8764875833209758,
   "accuracy": 0.8217140963506069,
   "calibration": [
