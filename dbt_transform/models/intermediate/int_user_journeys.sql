@@ -32,7 +32,8 @@ journeys AS (
         -- Search details
         s.event_id AS search_event_id,
         s.event_timestamp AS search_timestamp,
-        s.user_id,
+        -- Someone can search signed out and sign in before booking
+        COALESCE(cv.user_id, c.user_id, s.user_id) AS user_id,
         s.session_id,
         s.search_query,
         s.results_count AS search_results_count,

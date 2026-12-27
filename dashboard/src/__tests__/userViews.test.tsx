@@ -117,6 +117,7 @@ describe('User profile', () => {
         expect(stat('Searches')).toHaveTextContent('12');
         expect(stat('Click Rate')).toHaveTextContent('17%');
         expect(stat('Bookings')).toHaveTextContent('1');
+        expect(screen.getByText('Latest 3 searches')).toBeInTheDocument();
         expect(screen.queryByText('Days Active')).not.toBeInTheDocument();
         expect(screen.queryByText('Avg Session')).not.toBeInTheDocument();
     });

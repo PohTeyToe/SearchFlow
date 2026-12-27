@@ -21,7 +21,7 @@ Staging parses the JSON and normalizes fields such as the search query. Unmatche
 ## Sessions and journeys
 
 - [int_search_sessions](../dbt_transform/models/intermediate/int_search_sessions.sql) groups searches by the session ID supplied by the producer. It uses the earliest search for session context, breaking ties by event ID. The session ends at the last linked event. An idle interval does not create a new session.
-- [int_user_journeys](../dbt_transform/models/intermediate/int_user_journeys.sql) starts with searches and left joins clicks and bookings. Both intermediate views require the parent ID and session ID to match at each step. A later rebuild can include a previously unmatched event when its parent arrives.
+- [int_user_journeys](../dbt_transform/models/intermediate/int_user_journeys.sql) starts with searches and left joins clicks and bookings. Both intermediate views require the parent ID and session ID to match at each step. A journey belongs to the person who booked, then to the person who clicked, then to the one who searched, because someone can sign in halfway. A later rebuild can include a previously unmatched event when its parent arrives.
 - A journey row represents one path. A search with two clicks can appear twice, as can a click with two bookings. Count distinct parent IDs when measuring how many parents advanced.
 
 ## Analytics

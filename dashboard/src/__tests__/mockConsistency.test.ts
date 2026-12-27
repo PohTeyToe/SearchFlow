@@ -91,6 +91,17 @@ describe('demo data', () => {
         vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
     });
 
+    // A segment without members shows as a row of zeros and a filter with no results
+    it.each(['2026-12-27T16:00:00Z', '2027-02-28T09:00:00Z', '2027-07-01T00:01:00Z'])('has travelers in every segment on %s', async (date) => {
+        vi.setSystemTime(new Date(date));
+        for (const { name, userCount } of await call(mockApi.getUserSegments())) {
+            expect(userCount, name).toBeGreaterThanOrEqual(5);
+        }
+        // The assistant suggests asking about this one
+        expect(await call(mockApi.getUserProfile('user_1008'))).toBeTruthy();
+        vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
+    });
+
     it('orders clear cases without a second adjustment for the segment', () => {
         const active = demoScore(0, 10, 10);
         const missed = demoScore(0, 10, 0);
@@ -187,7 +198,11 @@ describe('demo data', () => {
             expect(segments).toContain(`**${name}:** ${userCount} users`);
         }
         const highRisk = users.filter((u) => u.riskScore.riskLevel === 'high').length;
-        expect(await ask('Which users have high cancellation risk')).toContain(`**${highRisk} users**`);
+        const high = await ask('Which users have a high score?');
+        expect(high).toContain(`**${highRisk} users**`);
+        const daysAway = users.filter((u) => u.riskScore.riskLevel === 'high')
+            .map((u) => Math.floor((Date.now() - Date.parse(u.lastActive)) / DAY));
+        expect(high).toContain(`inactive for ${Math.min(...daysAway)} days or more`);
         expect(await ask('Why is user_9999 at risk?')).toContain("couldn't find **user_9999**");
         const { searches, revenueAtRisk } = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
         const funnel = await ask('Show conversion funnel');

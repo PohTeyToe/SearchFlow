@@ -22,7 +22,7 @@ export const SearchHistory: React.FC<SearchHistoryProps> = ({ searches }) => {
                 </h3>
             </CardHeader>
             <CardContent>
-                <p className="text-xs mb-2 text-[var(--text-muted)]">Latest 8 searches</p>
+                <p className="text-xs mb-2 text-[var(--text-muted)]">{searches.length === 1 ? 'Latest search' : `Latest ${searches.length} searches`}</p>
                 <div className="overflow-x-auto">
                     <table className="w-full">
                         <thead>

@@ -74,6 +74,11 @@ interface Habit {
     bookingCycle?: number;
 }
 
+/** The last IDs are newcomers, active for a month after their first day. An ID starts over once that month has left the 60 days. */
+const FIRST_NEWCOMER = FIRST_ID + 240;
+const NEWCOMER_CYCLE = 90;
+const NEWCOMER_STAY = 30;
+
 const HABITS: Habit[] = [
     { share: 0.17, dailyChance: 0.18, clickRate: 0.46, bookingRate: 0.2 },
     { share: 0.17, dailyChance: 0.025, clickRate: 0.3, bookingRate: 0.07 },
@@ -98,9 +103,11 @@ function planTraffic(today: number) {
 
         for (let day = today - 59 * DAY; day <= today; day += DAY) {
             const date = day / DAY;
+            const daysSinceSignup = id >= FIRST_NEWCOMER ? (date + id) % NEWCOMER_CYCLE : undefined;
+            if (daysSinceSignup !== undefined && daysSinceSignup >= NEWCOMER_STAY) continue;
             const rng = seededRandom(date * TRAVELERS + id);
             const bookingDay = habit.bookingCycle !== undefined && (date + id) % habit.bookingCycle === 0;
-            if (!bookingDay && rng() >= habit.dailyChance) continue;
+            if (!bookingDay && daysSinceSignup !== 0 && rng() >= habit.dailyChance) continue;
 
             // One session per traveler per date. Reserve time to finish before midnight.
             const whole = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
