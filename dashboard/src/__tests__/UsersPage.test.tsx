@@ -12,21 +12,21 @@ vi.mock('../services/mockApi', () => ({
                 segment: 'high_value',
                 lastActive: new Date(Date.now() - 86400000).toISOString(),
                 riskScore: {
-                    score: 0.15,
+                    score: 0.25,
                     riskLevel: 'low',
-                    topFactors: [{ feature: 'lifetime_value', featureLabel: 'Lifetime value ($)', value: -0.12, direction: 'decreases' }],
-                    baseValue: 0.35,
+                    topFactors: [{ feature: 'unclicked', featureLabel: '0 of 12 without a click', value: -0.15, direction: 'decreases' }],
+                    baseValue: 0.4,
                 },
             },
             {
                 userId: 'user_1008',
                 segment: 'at_risk',
-                lastActive: new Date(Date.now() - 86400000 * 14).toISOString(),
+                lastActive: new Date(Date.now() - 86400000 * 45).toISOString(),
                 riskScore: {
-                    score: 0.87,
+                    score: 0.85,
                     riskLevel: 'high',
-                    topFactors: [{ feature: 'lead_time', featureLabel: 'Lead time (days)', value: 0.23, direction: 'increases' }],
-                    baseValue: 0.35,
+                    topFactors: [{ feature: 'inactivity', featureLabel: '45 days idle', value: 0.45, direction: 'increases' }],
+                    baseValue: 0.4,
                 },
             },
             {
@@ -36,8 +36,8 @@ vi.mock('../services/mockApi', () => ({
                 riskScore: {
                     score: 0.45,
                     riskLevel: 'medium',
-                    topFactors: [{ feature: 'deposit_type_encoded', featureLabel: 'Deposit type', value: 0.08, direction: 'increases' }],
-                    baseValue: 0.35,
+                    topFactors: [{ feature: 'unclicked', featureLabel: '2 of 3 without a click', value: 0.05, direction: 'increases' }],
+                    baseValue: 0.4,
                 },
             },
         ]),
@@ -70,11 +70,11 @@ describe('UsersPage', () => {
         expect(screen.getByText('user_1020')).toBeInTheDocument();
     });
 
-    it('shows churn badges', async () => {
+    it('shows demo score badges', async () => {
         renderWithProviders(<UsersPage />);
         await screen.findByText('user_1001');
-        expect(screen.getByText('15 pts')).toBeInTheDocument();
-        expect(screen.getByText('87 pts')).toBeInTheDocument();
+        expect(screen.getByText('25 pts')).toBeInTheDocument();
+        expect(screen.getByText('85 pts')).toBeInTheDocument();
         expect(screen.getByText('45 pts')).toBeInTheDocument();
     });
 
@@ -85,11 +85,11 @@ describe('UsersPage', () => {
         expect(screen.getAllByText('Inactive').length).toBeGreaterThanOrEqual(1);
     });
 
-    it('shows the top SHAP factor for each user', async () => {
+    it('shows the leading score adjustment for each user', async () => {
         renderWithProviders(<UsersPage />);
         await screen.findByText('user_1001');
-        expect(screen.getByText('Lifetime value ($): decreases score')).toBeInTheDocument();
-        expect(screen.getByText('Lead time (days): increases score')).toBeInTheDocument();
-        expect(screen.getByText('Deposit type: increases score')).toBeInTheDocument();
+        expect(screen.getByText('0 of 12 without a click: decreases score')).toBeInTheDocument();
+        expect(screen.getByText('45 days idle: increases score')).toBeInTheDocument();
+        expect(screen.getByText('2 of 3 without a click: increases score')).toBeInTheDocument();
     });
 });

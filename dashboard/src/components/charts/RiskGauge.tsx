@@ -36,7 +36,7 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
   const r = (size - 20) / 2; // leave room for stroke
   const arcPath = describeArc(cx, cy, r);
 
-  const viewHeight = size / 2 + 16; // half circle + some padding below
+  const viewHeight = size / 2 + 12; // leave room for the stroke and glow
 
   return (
     <div style={{ width: size, textAlign: 'center', position: 'relative' }}>
@@ -72,7 +72,7 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
           initial={{ pathLength: 0 }}
           animate={
             inView
-              ? { pathLength: reducedMotion ? probability : probability }
+              ? { pathLength: probability }
               : { pathLength: 0 }
           }
           transition={
@@ -89,11 +89,10 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
           position: 'absolute',
           left: 0,
           right: 0,
-          bottom: 12,
+          top: cy - 35,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: 2,
         }}
       >
         <MetricNumber
@@ -101,8 +100,8 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
           format={(n) => `${Math.round(n)} pts`}
           className="text-2xl font-bold"
         />
-        <span style={{ color: textColor, fontSize: 12, fontWeight: 600 }}>{label}</span>
       </div>
+      <span className="block" style={{ color: textColor, fontSize: 12, fontWeight: 600 }}>{label}</span>
     </div>
   );
 }

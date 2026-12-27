@@ -106,10 +106,11 @@ describe('demo data', () => {
         const now = Date.parse('2026-12-24T12:00:00Z');
         vi.setSystemTime(now);
         const activity = new Map(travelerActivity(now).map(t => [t.userId, t]));
+        vi.setSystemTime(now - 300); // mock API delay
         const users = await call(mockApi.getUsers());
         expect(users.some(u => u.riskScore.riskLevel === 'high' && u.segment !== 'at_risk')).toBe(true);
         for (const user of users) {
-            vi.setSystemTime(now);
+            vi.setSystemTime(now - 300);
             const profile = (await call(mockApi.getUserProfile(user.userId)))!;
             const { searchHistory, activityEvents, totals, riskScore } = profile;
             const t = activity.get(user.userId)!;
@@ -119,11 +120,27 @@ describe('demo data', () => {
                 .toContain(`${t.searches - clicks} of ${t.searches}`);
             expect(riskScore.score).toBeGreaterThanOrEqual(0);
             expect(riskScore.score).toBeLessThanOrEqual(1);
-            if (user.segment === 'at_risk') expect(totals.bookings).toBeGreaterThan(0);
+            const idleHours = (now - Date.parse(user.lastActive)) / HOUR;
+            expect(totals.daysIdle).toBe(Math.floor(idleHours / 24));
+            expect(riskScore.topFactors.find(f => f.feature === 'inactivity')?.featureLabel)
+                .toBe(totals.daysIdle + ' days idle');
+            expect(profile.segment).toBe(user.segment);
+            expect(profile.riskScore).toEqual(user.riskScore);
+            const recent = t.events.filter(e => now - e.time <= 2 * DAY);
             if (user.segment === 'high_value') expect(totals.bookings).toBeGreaterThanOrEqual(2);
-            const idleHours = (Date.now() - Date.parse(user.lastActive)) / HOUR;
-            if (user.segment === 'at_risk') expect(idleHours).toBeGreaterThan(30 * 24);
-            if (user.segment === 'abandoned_search') expect(idleHours).toBeLessThan(49);
+            if (user.segment === 'new_user') expect(now - t.events[0].time).toBeLessThanOrEqual(7 * DAY);
+            if (user.segment === 'at_risk') {
+                expect(totals.bookings).toBeGreaterThan(0);
+                expect(idleHours).toBeGreaterThan(30 * 24);
+            }
+            if (user.segment === 'abandoned_search') {
+                expect(recent.some(e => e.type === 'search')).toBe(true);
+                expect(recent.some(e => e.type === 'booking')).toBe(false);
+            }
+            if (user.segment === 'regular') {
+                expect(totals.bookings).toBeLessThan(2);
+                expect(totals.bookings === 0 || idleHours <= 30 * 24).toBe(true);
+            }
 
             // The timeline tells the same searches and clicks as the search table, and ends at "last active"
             expect(activityEvents[0].timestamp).toBe(profile.lastActive);

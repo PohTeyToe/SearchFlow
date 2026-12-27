@@ -32,7 +32,7 @@ export const UsersPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <GradientBorder className="rounded-xl">
                     <div
-                        className="rounded-xl p-5"
+                        className="h-full rounded-xl p-5"
                         style={{ backgroundColor: 'var(--bg-card)' }}
                     >
                         <div className="flex items-start justify-between">
@@ -62,7 +62,7 @@ export const UsersPage: React.FC = () => {
 
                 <GradientBorder className="rounded-xl">
                     <div
-                        className="rounded-xl p-5"
+                        className="h-full rounded-xl p-5"
                         style={{ backgroundColor: 'var(--bg-card)' }}
                     >
                         <div className="flex items-start justify-between">
@@ -98,7 +98,7 @@ export const UsersPage: React.FC = () => {
 
                 <GradientBorder className="rounded-xl">
                     <div
-                        className="rounded-xl p-5"
+                        className="h-full rounded-xl p-5"
                         style={{ backgroundColor: 'var(--bg-card)' }}
                     >
                         <div className="flex items-start justify-between">
@@ -109,7 +109,7 @@ export const UsersPage: React.FC = () => {
                                 >
                                     Average demo score
                                 </p>
-                                <div className="mt-1 flex items-baseline gap-0.5">
+                                <div className="mt-1 flex items-baseline gap-1">
                                     {totalUsers > 0 ? (
                                         <>
                                             <MetricNumber

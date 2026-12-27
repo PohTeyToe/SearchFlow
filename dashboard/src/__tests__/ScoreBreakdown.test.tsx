@@ -3,11 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { ScoreBreakdown } from '../components/users/ScoreBreakdown';
 
 const mockFactors = [
-    { feature: 'lead_time', featureLabel: 'Lead time (days)', value: 0.23, direction: 'increases' as const },
-    { feature: 'adr', featureLabel: 'Avg daily rate ($)', value: -0.15, direction: 'decreases' as const },
-    { feature: 'deposit_type_encoded', featureLabel: 'Deposit type', value: -0.08, direction: 'decreases' as const },
-    { feature: 'previous_cancellations', featureLabel: 'Previous cancellations', value: 0.12, direction: 'increases' as const },
-    { feature: 'weekend_stay_ratio', featureLabel: 'Weekend ratio', value: -0.05, direction: 'decreases' as const },
+    { feature: 'inactivity', featureLabel: '17 days idle', value: 0.17, direction: 'increases' as const },
+    { feature: 'unclicked', featureLabel: '0 of 3 without a click', value: -0.15, direction: 'decreases' as const },
 ];
 
 describe('ScoreBreakdown', () => {
@@ -15,22 +12,22 @@ describe('ScoreBreakdown', () => {
         render(
             <ScoreBreakdown
                 factors={mockFactors}
-                baseValue={0.35}
+                baseValue={0.4}
                 finalScore={0.42}
             />
         );
         expect(screen.getByText('How the demo score works')).toBeInTheDocument();
     });
 
-    it('shows base value and final prediction', () => {
+    it('shows base value and final score', () => {
         render(
             <ScoreBreakdown
                 factors={mockFactors}
-                baseValue={0.35}
+                baseValue={0.4}
                 finalScore={0.42}
             />
         );
-        expect(screen.getByText(/Base: 35 pts/)).toBeInTheDocument();
+        expect(screen.getByText(/Base: 40 pts/)).toBeInTheDocument();
         expect(screen.getByText(/Final: 42 pts/)).toBeInTheDocument();
     });
 
@@ -38,7 +35,7 @@ describe('ScoreBreakdown', () => {
         render(
             <ScoreBreakdown
                 factors={mockFactors}
-                baseValue={0.35}
+                baseValue={0.4}
                 finalScore={0.42}
             />
         );
@@ -50,11 +47,11 @@ describe('ScoreBreakdown', () => {
         render(
             <ScoreBreakdown
                 factors={mockFactors}
-                baseValue={0.35}
+                baseValue={0.4}
                 finalScore={0.42}
             />
         );
-        expect(screen.getByText('Lead time (days)')).toBeInTheDocument();
-        expect(screen.getByText('Avg daily rate ($)')).toBeInTheDocument();
+        expect(screen.getByText('17 days idle')).toBeInTheDocument();
+        expect(screen.getByText('0 of 3 without a click')).toBeInTheDocument();
     });
 });

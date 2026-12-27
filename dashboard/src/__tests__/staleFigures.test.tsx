@@ -29,7 +29,7 @@ const factor = (featureLabel: string, value: number): ScoreFactor => ({
 });
 const USER: User = {
     userId: 'user_1', segment: 'at_risk', lastActive: '2026-11-01T00:00:00Z',
-    riskScore: { score: 0.8, riskLevel: 'high', baseValue: 0.35, topFactors: [factor('Total stay nights', -0.129)] },
+    riskScore: { score: 0.8, riskLevel: 'high', baseValue: 0.4, topFactors: [factor('40 days idle', 0.4)] },
 };
 
 function makeClient() {
@@ -59,9 +59,9 @@ describe('Settings refresh interval', () => {
     });
 });
 
-describe('top churn factor', () => {
-    it.each([['Users', UsersPage], ['Dashboard', DashboardPage]])('%s says which way it pushes the risk', async (_name, Page) => {
+describe('leading score adjustment', () => {
+    it.each([['Users', UsersPage], ['Dashboard', DashboardPage]])('%s says which way it changes the score', async (_name, Page) => {
         render(<Page />, { wrapper: makeClient().wrapper });
-        expect(await screen.findByText('Total stay nights: decreases score')).toBeInTheDocument();
+        expect(await screen.findByText('40 days idle: increases score')).toBeInTheDocument();
     });
 });
