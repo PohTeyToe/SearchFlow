@@ -103,14 +103,15 @@ describe('demo data', () => {
     });
 
     it('keeps every profile consistent with its segment, its history and its last activity', async () => {
-        const now = Date.parse('2026-12-24T12:00:00Z');
-        vi.setSystemTime(now);
-        const activity = new Map(travelerActivity(now).map(t => [t.userId, t]));
-        vi.setSystemTime(now - 300); // mock API delay
+        const start = Date.parse('2026-12-24T12:00:00Z');
+        vi.setSystemTime(start);
         const users = await call(mockApi.getUsers());
+        const now = Date.now();
+        const activity = new Map(travelerActivity(now).map(t => [t.userId, t]));
+        expect(users).toHaveLength(activity.size);
         expect(users.some(u => u.riskScore.riskLevel === 'high' && u.segment !== 'at_risk')).toBe(true);
         for (const user of users) {
-            vi.setSystemTime(now - 300);
+            vi.setSystemTime(start);
             const profile = (await call(mockApi.getUserProfile(user.userId)))!;
             const { searchHistory, activityEvents, totals, riskScore } = profile;
             const t = activity.get(user.userId)!;
