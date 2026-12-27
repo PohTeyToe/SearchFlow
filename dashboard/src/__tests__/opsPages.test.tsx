@@ -53,6 +53,13 @@ beforeEach(() => {
 });
 
 describe('Metrics page', () => {
+    it('distinguishes simulated rows from the saved dbt test run', async () => {
+        api.getQualityMetrics.mockResolvedValue(passing(1));
+        renderPage(<MetricsPage />);
+        expect(await screen.findByText('Simulated record count')).toBeInTheDocument();
+        expect(screen.getByText(/Saved dbt run.*Record Counts table/)).toBeInTheDocument();
+    });
+
     it('puts the failing test first, in full, with its reason', async () => {
         api.getQualityMetrics.mockResolvedValue([...passing(299), FAILING]);
         renderPage(<MetricsPage />);
