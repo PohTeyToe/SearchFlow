@@ -71,7 +71,7 @@
 .verdict-box:focus-visible { outline-offset: 5px; }
 .verdict-box p { margin: 0; font-size: 13.5px; line-height: 1.4; }
 .verdict-box button { min-height: 44px; border: 2px solid #fff; border-radius: 3px; font-size: 14px; font-weight: 700; }
-.verdict-box button:hover { background: #fff; color: #1b1e23; }
+@media (hover: hover) { .verdict-box button:hover { background: #fff; color: #1b1e23; } }
 .outcome-guess { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .outcome-guess p { grid-column: 1 / -1; }
 .outcome-changed { display: grid; gap: 7px; }
@@ -93,7 +93,7 @@
 .keys { display: flex; align-items: center; gap: 5px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .keys > span { min-width: 7.5ch; text-align: center; }
 .keys button { display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid var(--text-primary); border-radius: 3px; }
-.keys button:not([aria-disabled=true]):hover { background: var(--text-primary); color: var(--bg-card); }
+@media (hover: hover) { .keys button:not([aria-disabled=true]):hover { background: var(--text-primary); color: var(--bg-card); } }
 .keys button[aria-disabled=true] { opacity: .32; cursor: default; }
 .keys svg { width: 18px; height: 18px; }
 .screen { position: relative; overflow: hidden; border: 3px solid #1b1e23; border-radius: 3px; background: var(--wall); }
@@ -107,7 +107,8 @@
 
 .labels { position: absolute; top: 0; bottom: 0; display: grid; align-content: center; gap: 7px; padding: 0 8px; }
 .labels button { cursor: inherit; position: relative; display: grid; justify-items: start; padding: 6px 4px 7px 31px; border-radius: 3px; text-align: left; font-size: 13px; line-height: 1.25; color: var(--text-primary); }
-.labels button:hover, .labels button[aria-pressed=true] { background: var(--bg-card-hover); }
+.labels button[aria-pressed=true] { background: var(--bg-card-hover); }
+@media (hover: hover) { .labels button:hover { background: var(--bg-card-hover); } }
 .labels button span { font-weight: 700; }
 .labels button small { font-size: 12px; color: var(--text-secondary); }
 .rank { display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--text-primary); color: var(--bg-card); font-size: 12.5px; }
@@ -136,7 +137,7 @@
 .pull { display: grid; justify-items: center; gap: 14px; padding-top: 8px; }
 .pull button { display: inline-flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 30px; border-radius: 4px; background: #1b1e23; color: #fff; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
 .dark .pull button { background: #f4f3ef; color: #15171b; }
-.pull button:hover { translate: 0 -2px; }
+@media (hover: hover) { .pull button:hover { translate: 0 -2px; } }
 .pull button:active { translate: 0 1px; }
 .pull p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 22px; margin: 0; font-size: 14.5px; }
 .pull p span { display: inline-flex; align-items: center; gap: 7px; }
@@ -162,7 +163,7 @@
 
 .trays { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
 .trays button { position: relative; display: grid; justify-items: center; gap: 1px; padding: 6px 0 5px; border-radius: 3px; background: var(--bg-card); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.trays button:hover { background: var(--bg-card-hover); }
+@media (hover: hover) { .trays button:hover { background: var(--bg-card-hover); } }
 .trays button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--text-primary); }
 .trays button.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-primary); }
 
