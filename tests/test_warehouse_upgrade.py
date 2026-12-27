@@ -28,7 +28,7 @@ def legacy(tmp_path):
                 ('a', '{"version":2}', '2026-01-02'),
                 ('a', '{"version":1}', '2026-01-01'),
                 ('b', '{"version":1}', '2026-01-01'),
-                (NULL, '{}', '2026-01-01'), ('   ', '{}', '2026-01-01'), ('', '{}', '2026-01-01')
+                (chr(9), '{}', '2026-01-01'), (NULL, '{}', '2026-01-01'), ('   ', '{}', '2026-01-01'), ('', '{}', '2026-01-01')
             ) t(event_id, payload, seen)
         """)
         conn.execute("CREATE VIEW existing AS SELECT event_id, payload FROM raw.search_events")
@@ -89,5 +89,5 @@ def test_bad_legacy_payload_rolls_back_the_entire_upgrade(legacy):
         conn.execute("INSERT INTO raw.search_events VALUES ('bad', NULL, now())")
         with pytest.raises(duckdb.ConstraintException):
             ensure_event_table(conn, "raw.search_events")
-        assert conn.execute("SELECT count(*) FROM raw.search_events").fetchone() == (7,)
+        assert conn.execute("SELECT count(*) FROM raw.search_events").fetchone() == (8,)
         assert len(conn.execute("SELECT * FROM raw.search_events").description) == 3

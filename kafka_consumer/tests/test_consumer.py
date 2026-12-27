@@ -152,7 +152,7 @@ class TestConsumerBatchInsert:
         conn.close()
         assert count == 1
 
-    @pytest.mark.parametrize("event", [{"n": 1}, {"event_id": ""}, {"event_id": None}])
+    @pytest.mark.parametrize("event", [{"n": 1}, {"event_id": ""}, {"event_id": " \t"}, {"event_id": None}])
     def test_events_without_id_are_each_stored_once(self, mock_duckdb, monkeypatch, event):
         """Events lacking an ID must not collapse into one row, and replay must not duplicate them."""
         from src.consumer import SearchFlowConsumer

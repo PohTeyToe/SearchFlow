@@ -67,10 +67,11 @@ def test_metrics_distinguish_no_examples_from_zero_hits():
 
 def test_popularity_baseline_excludes_seen_items_and_holdout_labels():
     pairs = pd.DataFrame([
-        ("x", "known", 3), ("y", "known", 5), ("y", "B", 3), ("z", "B", 1),
+        ("x", "known", 3), ("y", "known", 5), ("z", "known", 3),
+        ("y", "B", 3), ("z", "B", 1), ("z", "B", 1),
         ("z", "A", 5), ("u", "A", 1), ("v", "C", 3),
     ], columns=["user_id", "item_id", "rating"])
-    # Popularity counts distinct training users. A and B tie, so sort by item ID.
+    # The most popular item is already seen. B repeats one user, so A and B tie and A ranks first.
     held = pd.DataFrame([("x", "B", 3)], columns=pairs.columns)
     baseline = trainer.popularity_baseline(pairs, held)
     assert baseline["popular_recall_at_10"] == 1

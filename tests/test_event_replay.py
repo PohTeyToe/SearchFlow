@@ -37,6 +37,7 @@ def test_replay_keeps_earlier_batches_and_ignores_missing_ids(raw):
     append(raw, "search", "a")
     append(raw, "search", None)
     append(raw, "search", "")
+    append(raw, "search", " \t")
     load_jsonl_to_duckdb()
     (raw / "search_events.jsonl").write_text("")
     append(raw, "search", "b", timestamp="2025-12-31T23:59:00")

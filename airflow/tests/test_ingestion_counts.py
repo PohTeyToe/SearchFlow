@@ -61,7 +61,7 @@ def test_missing_stream_still_has_a_table_and_zero_count(ingest, tmp_path):
 
 
 def test_blank_ids_are_not_events(ingest):
-    assert ingest("  ", None, "", "a") == 1
+    assert ingest("  ", "\t", None, "", "a") == 1
 
 
 def test_unchanged_file_reports_no_new_events(ingest):
