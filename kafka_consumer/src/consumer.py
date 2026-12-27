@@ -171,7 +171,9 @@ class SearchFlowConsumer:
                     event = item["event"]
                     batch_id = f"kafka-{item['partition']}-{item['offset']}"
                     # A shared "" key would make INSERT OR IGNORE drop every later event without an ID
-                    event_id = event.get("event_id") or batch_id
+                    event_id = event.get("event_id")
+                    if not event_id or not str(event_id).strip():
+                        event_id = batch_id
                     conn.execute(
                         f"INSERT OR IGNORE INTO {table} (event_id, payload, source_file, batch_id) "
                         "VALUES (?, ?, 'kafka', ?)",

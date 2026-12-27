@@ -35,7 +35,7 @@ def ensure_event_table(conn, table: str) -> None:
             CREATE TEMP TABLE legacy_events AS
             SELECT event_id, payload, ingested_at, {source} AS source_file, {batch} AS batch_id
             FROM {table}
-            WHERE NULLIF(TRIM(event_id), '') IS NOT NULL
+            WHERE regexp_matches(event_id, '[^[:space:]]')
             QUALIFY ROW_NUMBER() OVER (
                 PARTITION BY event_id ORDER BY ingested_at DESC NULLS LAST, rowid DESC
             ) = 1

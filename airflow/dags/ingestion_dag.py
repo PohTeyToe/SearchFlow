@@ -64,7 +64,7 @@ def ingest_events(event_type: str, **context):
                 (event_id, payload, source_file, batch_id)
                 SELECT json->>'event_id', json, $file, $batch
                 FROM read_ndjson_objects($file, ignore_errors=true)
-                WHERE json_valid(json) AND TRIM(json->>'event_id') <> ''
+                WHERE json_valid(json) AND regexp_matches(json->>'event_id', '[^[:space:]]')
                   AND (json->>'event_id') NOT IN (SELECT event_id FROM raw.{event_type}_events)
             """, {'file': str(source_file), 'batch': batch_id})
 

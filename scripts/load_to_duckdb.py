@@ -34,7 +34,7 @@ def load_jsonl_to_duckdb(data: Path = Path("data")) -> dict[str, int]:
                     )
                     SELECT id, payload
                     FROM incoming
-                    WHERE TRIM(id) <> ''
+                    WHERE regexp_matches(id, '[^[:space:]]')
                     QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY line_no) = 1
                     """,
                     [str(path)],
