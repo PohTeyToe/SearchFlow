@@ -151,10 +151,10 @@ describe('User profile', () => {
 
 describe('risk bands', () => {
     it.each([
-        [0.299, 'Low demo score', 'emerald'],
-        [0.3, 'Medium demo score', 'amber'],
-        [0.699, 'Medium demo score', 'amber'],
-        [0.7, 'High demo score', 'red'],
+        [0.299, 'Low demo score', 'blue'],
+        [0.3, 'Medium demo score', 'gray'],
+        [0.699, 'Medium demo score', 'gray'],
+        [0.7, 'High demo score', 'orange'],
     ])('gauge and badge agree at %s', (probability, label, color) => {
         const { container } = render(<ChurnBadge probability={probability} />);
         expect(container.firstElementChild!.className).toContain(color);

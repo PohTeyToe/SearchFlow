@@ -1,97 +1,206 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Scanner } from '../components/xray/Scanner';
-import { packBag, resize, BAG } from '../components/xray/pack';
-import { BOOKINGS, FEATURES, explain, toPoints } from '../services/placeholderBookings';
+import { trackRecord } from '../components/xray/Outcome';
+import { INSIDE, packBag } from '../components/xray/pack';
+import { logit, pushes, showChance, toReading } from '../components/xray/reading';
+import { bookings, explain, facts, features, type BookingValues } from '../model';
+import { createEngine } from '../model/engine';
+
+// jsdom has no workers, so the real trees run on this thread
+const { file } = vi.hoisted(() => ({ file: { broken: false } }));
+vi.mock('../model', async (importOriginal) => {
+    const real = await importOriginal<typeof import('../model')>();
+    const answer = async (values: BookingValues) => {
+        if (file.broken) throw new Error('offline');
+        return engine.explain(values);
+    };
+    return { ...real, explain: vi.fn(answer), load: async () => { if (file.broken) throw new Error('offline'); } };
+});
+const raw = gunzipSync(readFileSync('src/model/data/trees.bin'));
+const engine = createEngine(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
+const read = (values: BookingValues) => toReading(engine.explain(values));
 
 const originalMatchMedia = window.matchMedia;
-beforeEach(() => { window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: query.includes('reduced-motion') })) as typeof window.matchMedia; });
-afterEach(() => { window.matchMedia = originalMatchMedia; vi.restoreAllMocks(); });
+beforeEach(() => {
+    file.broken = false;
+    window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: query.includes('reduced-motion') })) as typeof window.matchMedia;
+});
+afterEach(() => { window.matchMedia = originalMatchMedia; });
 
-const scale = (chance: number) => `${Math.round(chance * 100)}% chance of canceling`;
+/** Every booking on the belt, and each of them with a few facts changed a lot */
+const cases = bookings.flatMap(({ values }) => [
+    values,
+    { ...values, lead_time: 400, deposit_type_encoded: 'Non Refund', previous_cancellations: 3 },
+    { ...values, lead_time: 0, total_of_special_requests: 5, booking_changes: 6 },
+]);
 
-describe('points', () => {
-    it('add up to the chance and keep the sign of every contribution', () => {
-        for (const { values } of BOOKINGS) {
-            const { base, chance, factors } = explain(values);
+describe('the sum', () => {
+    it('adds up from the start to the chance for every booking', () => {
+        for (const values of cases) {
+            const { base, chance, factors } = read(values);
+            const { up, down } = pushes(factors);
             expect(factors).toHaveLength(14);
-            expect(base + factors.reduce((sum, f) => sum + f.value, 0)).toBeCloseTo(chance, 9);
+            expect(logit(base) + up - down).toBeCloseTo(logit(chance), 3);
         }
-        const { chance, points } = toPoints(0.35, [1, -1]);
-        expect(chance).toBeCloseTo(0.35, 9); // nothing moved, so nothing may divide by zero
-        expect(points[0]).toBeCloseTo(-points[1], 9);
-        expect(points[0]).toBeGreaterThan(0);
+    });
+
+    it('never calls a chance certain', () => {
+        expect([0.0004, 0.004, 0.006, 0.5, 0.994, 0.9978].map(showChance)).toEqual(['<1', '<1', '1', '50', '99', '>99']);
     });
 });
 
 describe('packing', () => {
-    it('draws area in proportion, inside the case, and the same way every time', () => {
-        const { factors } = explain(BOOKINGS[0].values);
-        const packed = packBag('Booking 1', factors);
-        expect(packBag('Booking 1', factors)).toEqual(packed);
-        const [a, b] = packed;
-        expect((a.w * a.h) / (b.w * b.h)).toBeCloseTo(Math.abs(a.factor.value / b.factor.value), 6);
-        for (const { x, y } of packed) {
-            expect(x > 0 && x < BAG.w && y > 0 && y < BAG.h).toBe(true);
+    it('keeps all 14 things apart, inside the case, orange left of blue', () => {
+        for (const values of cases) {
+            const packed = packBag(read(values).factors);
+            expect(packed).toHaveLength(14);
+            packed.forEach((a, i) => {
+                expect(a.x - a.w / 2).toBeGreaterThanOrEqual(INSIDE.left - 0.1);
+                expect(a.x + a.w / 2).toBeLessThanOrEqual(INSIDE.right + 0.1);
+                expect(a.y - a.h / 2).toBeGreaterThanOrEqual(INSIDE.top - 0.1);
+                expect(a.y + a.h / 2).toBeLessThanOrEqual(INSIDE.bottom + 0.1);
+                for (const b of packed.slice(i + 1)) {
+                    const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
+                    expect(apart, `${a.factor.feature} and ${b.factor.feature}`).toBe(true);
+                    if (a.factor.value >= 0 && b.factor.value < 0) expect(a.x + a.w / 2).toBeLessThanOrEqual(b.x - b.w / 2);
+                }
+            });
         }
     });
 
-    it('leaves everything in place when a booking changes', () => {
-        const packed = packBag('Booking 1', explain(BOOKINGS[0].values).factors);
-        const changed = resize(packed, explain({ ...BOOKINGS[0].values, deposit_type_encoded: 0 }).factors);
-        for (const before of packed) {
-            const after = changed.find((p) => p.factor.feature === before.factor.feature)!;
-            expect([after.x, after.y, after.angle]).toEqual([before.x, before.y, before.angle]);
-        }
+    it('draws a stronger reason at least as large', () => {
+        const packed = packBag(read(bookings[1].values).factors);
+        const areas = packed.map((p) => Math.round(p.w * p.h));
+        expect(areas).toEqual([...areas].sort((a, b) => b - a));
     });
 });
 
 describe('Scanner', () => {
     const slider = () => screen.getByRole('slider', { name: 'Booking in the scanner' });
-
-    it('says its numbers are placeholders before and after the first bag', () => {
+    const said = () => slider().getAttribute('aria-valuetext')!;
+    const byLine = (line: number) => bookings.find((b) => b.line === line)!;
+    const chanceOf = (values: BookingValues) => `${showChance(engine.explain(values).chance)}% chance of canceling`;
+    async function scan() {
         render(<Scanner />);
-        expect(screen.getByText('Placeholder numbers')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        expect(screen.getByText('Placeholder numbers')).toBeInTheDocument();
-        expect(screen.getByText(/placeholders until the trained model/)).toBeInTheDocument();
+        await screen.findByRole('group', { name: 'Everything in this bag' });
+    }
+    const pick = (feature: string) => fireEvent.click(document.querySelector(`[data-tray="${feature}"]`)!);
+
+    it('keeps the chance and the sum back until the bag has gone through', async () => {
+        render(<Scanner />);
+        await waitFor(() => expect(document.querySelectorAll('.item').length).toBeGreaterThan(0));
+        expect(said()).toContain('not scanned yet');
+        expect(document.querySelector('.sum')).toBeNull();
+        expect(document.querySelector('.monitor-head')).not.toHaveTextContent('%');
+
+        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
+        await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
+        expect(document.querySelector('.sum')).toHaveAttribute('aria-label', expect.stringContaining('This booking 67%'));
     });
 
-    it('moves with the keyboard and stops at both ends', () => {
+    it('moves with the keyboard and stops at both ends', async () => {
         render(<Scanner />);
+        const at = () => slider().getAttribute('aria-valuenow');
         fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(slider()).toHaveAttribute('aria-valuenow', '1');
+        expect(at()).toBe('1');
         fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(slider()).toHaveAttribute('aria-valuenow', '2');
+        expect(at()).toBe('2');
         fireEvent.keyDown(slider(), { key: 'End' });
         fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(slider()).toHaveAttribute('aria-valuenow', String(BOOKINGS.length));
-        expect(screen.getByRole('button', { name: /Next bag/ })).toBeDisabled();
+        expect(at()).toBe(String(bookings.length));
+        fireEvent.keyDown(slider(), { key: 'Home' });
+        await waitFor(() => expect(said()).toContain('Booking 69723'));
     });
 
-    it('answers a change, says what it was, and starts over clean', () => {
-        const first = BOOKINGS[0].values;
-        render(<Scanner />);
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        expect(slider().getAttribute('aria-valuetext')).toContain(scale(explain(first).chance));
-
-        fireEvent.click(screen.getByRole('button', { name: 'No deposit' }));
-        const changed = explain({ ...first, deposit_type_encoded: 0 }).chance;
-        expect(changed).toBeLessThan(explain(first).chance);
-        expect(slider().getAttribute('aria-valuetext')).toContain(scale(changed));
-        expect(screen.getByText(`was ${Math.round(explain(first).chance * 100)}% before your change`)).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        expect(slider().getAttribute('aria-valuetext')).toContain(scale(explain(first).chance));
-    });
-
-    it('can change every one of the 14 features', () => {
-        const { container } = render(<Scanner />);
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        for (const { feature, label } of FEATURES) {
-            fireEvent.click(container.querySelector(`.screen [data-feature="${feature}"]`)!);
-            expect(container.querySelector('.console')).toContainElement(screen.getByLabelText(label));
+    it('can change every one of the 14 things from the trays', async () => {
+        await scan();
+        for (const { id, label } of features) {
+            pick(id);
+            expect(document.querySelector('.editor')).toContainElement(screen.getByLabelText(label));
         }
+    });
+
+    it('says size and direction of a reason, never a share of the chance', async () => {
+        await scan();
+        for (const button of document.querySelectorAll('.labels button, .trays button')) {
+            expect(button.getAttribute('aria-label') ?? button.textContent).not.toMatch(/[+−]\d|points/);
+        }
+        expect(document.querySelector('[data-tray="lead_time"]')).toHaveAttribute('aria-label', 'Booked ahead: 315 days ahead, Raises it a lot');
+    });
+
+    it('shows what happened only after a guess, and keeps the score', async () => {
+        await scan();
+        expect(screen.queryByText('Canceled')).not.toBeInTheDocument();
+        expect(screen.queryByText('Stayed')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'They stayed' }));
+        expect(byLine(69723).canceled).toBe(true);
+        expect(screen.getByText('Canceled')).toHaveClass('stamp');
+        expect(screen.getByText(/The model got it. You did not/)).toHaveTextContent('you 0 of 1, model 1 of 1');
+        expect(screen.getByText(/The model got it. You did not/)).toHaveTextContent('Over all 24,141 test bookings the model was right 82% of the time');
+    });
+
+    it('marks a changed booking and takes its real outcome away', async () => {
+        await scan();
+        fireEvent.click(screen.getByRole('button', { name: 'They canceled' }));
+        pick('deposit_type_encoded');
+        fireEvent.click(within(screen.getByRole('group', { name: 'Deposit type' })).getByRole('button', { name: 'Non-refundable' }));
+
+        const changed = { ...byLine(69723).values, deposit_type_encoded: 'Non Refund' };
+        await waitFor(() => expect(said()).toContain(chanceOf(changed)));
+        expect(screen.getAllByText('Changed by you').length).toBeGreaterThan(0);
+        expect(screen.getByText(/there is no real outcome/)).toBeInTheDocument();
+        expect(document.querySelector('.stamp')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'They canceled' })).not.toBeInTheDocument();
+        expect(screen.getByText(/14,494 of all 14,587/)).toHaveTextContent('cannot say why');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Put it back' }));
+        await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
+        expect(document.querySelector('.stamp')).toHaveTextContent('Canceled');
+    });
+
+    it('is not a change when a fact is set back by hand', async () => {
+        await scan();
+        pick('lead_time');
+        const lead = () => screen.getByRole('slider', { name: 'Booked ahead' });
+        fireEvent.change(lead(), { target: { value: '20' } });
+        expect(screen.getAllByText('Changed by you').length).toBeGreaterThan(0);
+        fireEvent.change(lead(), { target: { value: '315' } });
+        expect(screen.queryByText('Changed by you')).not.toBeInTheDocument();
+    });
+
+    it('starts over clean', async () => {
+        await scan();
+        fireEvent.click(screen.getByRole('button', { name: 'They canceled' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
+        expect(document.querySelector('.sum')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
+        await screen.findByRole('button', { name: 'They canceled' });
+        expect(document.querySelector('.stamp')).toBeNull();
+    });
+
+    it('says so when the model cannot be loaded, and works after trying again', async () => {
+        file.broken = true;
+        render(<Scanner />);
+        expect(await screen.findByRole('alert')).toHaveTextContent('The scanner could not start');
+        file.broken = false;
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
+        await waitFor(() => expect(said()).toContain('% chance of canceling'));
+        expect(vi.mocked(explain)).toHaveBeenCalled();
+    });
+});
+
+describe('track record', () => {
+    it('comes from all test bookings, not from the 40 on the belt', () => {
+        const total = facts.calibration.reduce((sum, band) => sum + band.count, 0);
+        expect(total).toBe(facts.heldOut.count);
+        expect(trackRecord(0.9978).text).toBe('Of 3,778 test bookings that scored 90 to 100%, 3,777 were canceled.');
+        expect(trackRecord(1).count).toBe(3778);
+        expect(trackRecord(0.05).from).toBe(0);
     });
 });

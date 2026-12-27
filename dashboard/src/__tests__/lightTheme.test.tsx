@@ -61,11 +61,16 @@ describe('light theme text contrast', () => {
         expect(className).toMatch(/dark:text-[a-z]+-500/);
     });
 
-    it.each([0.1, 0.5, 0.9])('churn badge at %s is readable and keeps its dark color', (probability) => {
+    it.each([0.1, 0.5, 0.9])('demo score badge at %s is readable in both themes', (probability) => {
         const { container } = render(<ChurnBadge probability={probability} />);
         const { className } = container.firstElementChild!;
         expect(pillContrast(className)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-        expect(className).toMatch(/dark:text-[a-z]+-500/);
+        const [, color, shade] = className.match(/dark:text-([a-z]+)-(\d+)/)!;
+        const darkBlock = css.split(':root {')[1].split('}')[0];
+        for (const surface of surfaces) {
+            const hex = darkBlock.match(new RegExp(`${surface}: (#[0-9a-f]{6});`))![1];
+            expect(contrast(rgb(palette[color][shade]), rgb(hex)), surface).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        }
     });
 });
 
