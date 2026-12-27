@@ -151,7 +151,7 @@ unit_tests:
           - {user_id: "u1", first_seen_at: "2024-01-01 00:00:00", last_seen_at: "2024-03-01 00:00:00", days_since_last_seen: 5, account_age_days: 60, total_sessions: 50, lifetime_searches: 200, lifetime_clicks: 150, lifetime_conversions: 30, lifetime_revenue: 3000.0, lifetime_commission: 300.0, primary_platform: "web", primary_device: "desktop", primary_country: "US", avg_session_duration: 15.0, avg_ctr: 0.75, avg_conversion_rate: 0.2, lifetime_ctr: 0.75, lifetime_conversion_rate: 0.2, revenue_per_session: 60.0, avg_order_value: 100.0}
       - input: ref('stg_search_events')
         rows: []
-      - input: ref('stg_conversion_events')
+      - input: ref('int_user_journeys')
         rows: []
     expect:
       rows:
@@ -177,20 +177,13 @@ unit_tests:
     description: "Recommendation scores should be between 0 and 1"
     model: mart_recommendations
     given:
-      - input: ref('stg_click_events')
+      - input: ref('int_user_journeys')
         rows:
-          - {event_id: "c1", user_id: "u1", result_destination: "Paris"}
-          - {event_id: "c2", user_id: "u1", result_destination: "London"}
-          - {event_id: "c3", user_id: "u2", result_destination: "Paris"}
-          - {event_id: "c4", user_id: "u2", result_destination: "London"}
-          - {event_id: "c5", user_id: "u1", result_destination: "Rome"}
-      - input: ref('stg_conversion_events')
-        rows:
-          - {event_id: "cv1", click_event_id: "c1"}
-          - {event_id: "cv2", click_event_id: "c2"}
-          - {event_id: "cv3", click_event_id: "c3"}
-          - {event_id: "cv4", click_event_id: "c4"}
-          - {event_id: "cv5", click_event_id: "c5"}
+          - {click_event_id: "c1", conversion_event_id: "cv1", user_id: "u1", result_destination: "Paris"}
+          - {click_event_id: "c2", conversion_event_id: "cv2", user_id: "u1", result_destination: "London"}
+          - {click_event_id: "c3", conversion_event_id: "cv3", user_id: "u2", result_destination: "Paris"}
+          - {click_event_id: "c4", conversion_event_id: "cv4", user_id: "u2", result_destination: "London"}
+          - {click_event_id: "c5", conversion_event_id: "cv5", user_id: "u1", result_destination: "Rome"}
     expect:
       rows:
         - {user_id: "u2", recommended_destination: "Rome", recommendation_score: 1.0}
@@ -199,28 +192,19 @@ unit_tests:
     description: "Higher scores rank first and equal scores rank by destination, so rebuilds give the same list"
     model: mart_recommendations
     given:
-      - input: ref('stg_click_events')
+      - input: ref('int_user_journeys')
         rows:
-          - {event_id: "c1", user_id: "u1", result_destination: "Paris"}
-          - {event_id: "c2", user_id: "u1", result_destination: "London"}
-          - {event_id: "c3", user_id: "u1", result_destination: "Rome"}
-          - {event_id: "c4", user_id: "u2", result_destination: "Paris"}
-          - {event_id: "c5", user_id: "u2", result_destination: "London"}
-          - {event_id: "c6", user_id: "u2", result_destination: "Rome"}
-          - {event_id: "c7", user_id: "u2", result_destination: "Oslo"}
-          - {event_id: "c8", user_id: "u2", result_destination: "Madrid"}
-          - {event_id: "c9", user_id: "u2", result_destination: "Lima"}
-          - {event_id: "c10", user_id: "u2", result_destination: "Berlin"}
-          - {event_id: "c11", user_id: "u2", result_destination: "Zurich"}
-      - input: ref('stg_conversion_events')
-        rows:
-          - {event_id: "cv1", click_event_id: "c1"}
-          - {event_id: "cv2", click_event_id: "c2"}
-          - {event_id: "cv3", click_event_id: "c3"}
-          - {event_id: "cv4", click_event_id: "c4"}
-          - {event_id: "cv5", click_event_id: "c5"}
-          - {event_id: "cv6", click_event_id: "c6"}
-          - {event_id: "cv7", click_event_id: "c11"}
+          - {click_event_id: "c1", conversion_event_id: "cv1", user_id: "u1", result_destination: "Paris"}
+          - {click_event_id: "c2", conversion_event_id: "cv2", user_id: "u1", result_destination: "London"}
+          - {click_event_id: "c3", conversion_event_id: "cv3", user_id: "u1", result_destination: "Rome"}
+          - {click_event_id: "c4", conversion_event_id: "cv4", user_id: "u2", result_destination: "Paris"}
+          - {click_event_id: "c5", conversion_event_id: "cv5", user_id: "u2", result_destination: "London"}
+          - {click_event_id: "c6", conversion_event_id: "cv6", user_id: "u2", result_destination: "Rome"}
+          - {click_event_id: "c7", user_id: "u2", result_destination: "Oslo"}
+          - {click_event_id: "c8", user_id: "u2", result_destination: "Madrid"}
+          - {click_event_id: "c9", user_id: "u2", result_destination: "Lima"}
+          - {click_event_id: "c10", user_id: "u2", result_destination: "Berlin"}
+          - {click_event_id: "c11", conversion_event_id: "cv7", user_id: "u2", result_destination: "Zurich"}
     expect:
       rows:
         - {user_id: "u1", recommended_destination: "Zurich", rank: 1, recommendation_score: 1.0}

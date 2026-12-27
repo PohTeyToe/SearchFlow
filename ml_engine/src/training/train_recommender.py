@@ -81,7 +81,8 @@ def load_interaction_data(duckdb_path: str) -> pd.DataFrame:
         FROM main_staging.stg_search_events
         UNION ALL
         SELECT user_id, result_destination AS item_id, 3.0 AS rating
-        FROM main_staging.stg_click_events
+        FROM main_intermediate.int_user_journeys
+        WHERE click_event_id IS NOT NULL
     )
     WHERE user_id IS NOT NULL AND NULLIF(TRIM(item_id), '') IS NOT NULL
     GROUP BY user_id, item_id
