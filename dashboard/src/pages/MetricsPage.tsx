@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { MainLayout } from '../components/layout';
 import { MetricNumber } from '../components/motion/MetricNumber';
 import { Barcode } from '../components/dashboard/BagTag';
@@ -19,7 +19,11 @@ const Mark: React.FC<{ status: Status; size?: number }> = ({ status, size = 26 }
     </svg>
 );
 
+/** Tests listed at first. Failures and warnings come first, so nothing urgent is folded away. */
+const FIRST = 15;
+
 export const MetricsPage: React.FC = () => {
+    const [showAll, setShowAll] = useState(false);
     const { data: qualityMetrics, isLoading: qualityLoading } = useDataQualityMetrics();
     const { data: recordCounts, isLoading: countsLoading } = useRecordCounts();
 
@@ -79,7 +83,7 @@ export const MetricsPage: React.FC = () => {
                     <table className="list tests">
                         <thead><tr><th>Test</th><th>Model</th><th className="num">Time</th><th>Status</th></tr></thead>
                         <tbody>
-                            {testsByUrgency.map((metric) => (
+                            {(showAll ? testsByUrgency : testsByUrgency.slice(0, Math.max(FIRST, failCount + warnCount))).map((metric) => (
                                 <tr key={metric.testName} className={metric.status}>
                                     <td>
                                         <b>{metric.testName}</b>
@@ -92,6 +96,9 @@ export const MetricsPage: React.FC = () => {
                             ))}
                         </tbody>
                     </table>
+                )}
+                {!showAll && totalTests > Math.max(FIRST, failCount + warnCount) && (
+                    <button type="button" className="more" onClick={() => setShowAll(true)}>Show all {totalTests} tests</button>
                 )}
             </section>
 
