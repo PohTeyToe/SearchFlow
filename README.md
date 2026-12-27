@@ -31,7 +31,7 @@ python -m scripts.check_warehouse
 
 The [replay test](tests/test_event_replay.py) sends duplicate IDs, rotates an input file, leaves out parents, adds a late search and runs again. Children stay in staging until a matching parent exists. The event ID identifies an immutable event. A later payload with the same ID cannot correct a stored event.
 
-The warehouse check builds the actual dbt models on 10,000 generated events and two synthetic hotel records. It checks the results of 117 dbt tests, including 13 unit tests, and fails on warnings. Pass `--snapshot results.json` to inspect the same format used by Metrics. The two hotel records exercise the feature mart. Evaluating a model requires a separate benchmark.
+The warehouse check builds the actual dbt models on 10,000 generated events and two synthetic hotel records. It checks the results of 117 dbt tests, including 13 unit tests, and fails if a test warns, fails or is skipped. Pass `--snapshot results.json` to inspect the same format used by Metrics. The two hotel records exercise the feature mart. Evaluating a model requires a separate benchmark.
 
 ## Run the dashboard
 
@@ -80,7 +80,7 @@ The dashboard runs separately. See the [architecture](docs/ARCHITECTURE.md), [pi
 
 ## Models
 
-The [FastAPI service](ml_engine/api/main.py) loads artifacts at startup. A missing model returns HTTP 503. See [training instructions](docs/ML_MODELS.md) and [API examples](docs/API.md).
+The [FastAPI service](ml_engine/api/main.py) loads artifacts at startup. An uncached prediction needs a loaded model. If it is missing, the API returns HTTP 503. Recommendations check Redis first. See [training instructions](docs/ML_MODELS.md) and [API examples](docs/API.md).
 
 | Task | What runs | What the evaluation means |
 |---|---|---|
@@ -90,9 +90,15 @@ The [FastAPI service](ml_engine/api/main.py) loads artifacts at startup. A missi
 
 ### Cancellation benchmark
 
-[Hotel Booking Demand](https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11) contains 119,390 booking rows. Training and evaluation exclude bookings without guests. The [shared split](ml_engine/src/models/churn.py) reserves 20% of the distinct feature vectors with seed 42. All copies stay together, even with conflicting labels. The split tests unseen inputs, without isolating future dates or individual guests.
+[Hotel Booking Demand](https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11) contains 119,390 booking rows. Training and evaluation exclude bookings without guests. The [shared split](ml_engine/src/models/churn.py) reserves 20% of the distinct feature vectors with seed 42. All copies stay together, even with conflicting labels. The split tests unseen inputs. It does not isolate future dates or individual guests.
 
-The [model evaluation job](.github/workflows/ci.yml) reports AUC-ROC, accuracy, precision, recall and F1. It fails below 0.83 AUC-ROC. To repeat it with a local copy of the dataset in `data/raw/hotel_bookings.csv` run
+In the [CI benchmark](https://github.com/PohTeyToe/SearchFlow/actions/runs/52125878022/job/161182517272), 95,069 rows went into training and 24,141 into testing. The cancellation rate in the test set was 38.34%.
+
+| AUC-ROC | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| 0.8765 | 0.8217 | 0.8510 | 0.6485 | 0.7361 |
+
+The [model evaluation job](.github/workflows/ci.yml) fails below 0.83 AUC-ROC. To repeat the benchmark, put a local copy of the dataset in `data/raw/hotel_bookings.csv` and run these commands from the repository root.
 
 ```bash
 python -m pip install numpy pandas scikit-learn xgboost shap joblib

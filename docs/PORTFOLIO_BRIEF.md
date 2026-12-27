@@ -11,7 +11,7 @@ Travel search analytics with file and Kafka ingestion, dbt funnel metrics and a 
 
 SearchFlow simulates a travel search platform's analytics backend. It answers questions like: "Why are users churning?", "Which destinations should we promote?", and "How do users feel about our search results?" — from raw event capture through ML inference and business intelligence.
 
-The public dashboard uses generated traffic. Only the separate cancellation benchmark uses Hotel Booking Demand.
+The public dashboard uses generated traffic. The separate cancellation benchmark uses Hotel Booking Demand.
 
 ## Tech Stack
 
@@ -48,7 +48,8 @@ The public dashboard uses generated traffic. Only the separate cancellation benc
 - Synced segments to PostgreSQL and recommendations to Redis via Airflow, with a separate command for email triggers
 
 ### For ML Engineering roles
-- Built an XGBoost cancellation benchmark on Hotel Booking Demand (119,390 raw rows), grouping identical model inputs before the train/test split, and built training and serving for a TF-IDF/DistilBERT sentiment classifier and a hybrid recommendation engine on generated data, all tracked in MLflow
+- Evaluated XGBoost on Hotel Booking Demand (119,390 raw rows). Grouping identical booking inputs yielded [0.8765 AUC-ROC on 24,141 held-out rows](../README.md#cancellation-benchmark). This retrospective split does not measure future bookings.
+- Built training and serving for sentiment classification and hybrid recommendations with MLflow tracking and generated examples
 - Built automated ML pipeline: Evidently drift detection → conditional retraining → MLflow artifact logging → SHAP explainability reports, orchestrated by Airflow DAG
 - Served ML predictions via FastAPI with Redis caching, rate limiting, Prometheus instrumentation, and API key authentication
 

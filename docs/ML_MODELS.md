@@ -2,11 +2,11 @@
 
 ## Overview
 
-SearchFlow includes three models served through a FastAPI endpoint at `http://localhost:8000`. No trained model is in the repository. Until one is trained, its endpoint answers 503 and names the missing model.
+SearchFlow includes three models served through a FastAPI endpoint at `http://localhost:8000`. No trained model is in the repository. An uncached prediction returns 503 if the model is missing. Recommendations can still return a cached response until it expires.
 
 | Model | Trained on | Scores |
 |-|-|-|
-| Churn | Hotel Booking Demand, 119,390 raw rows | See the evaluation job |
+| Churn | Hotel Booking Demand, 119,390 raw rows | [Grouped holdout results](../README.md#cancellation-benchmark) |
 | Sentiment | Generated reviews, or your own CSV | None: generated text says nothing about real reviews |
 | Recommendations | Warehouse interactions, synthetic data or Booking.com trips | Ranking metrics depend on the chosen data and eligible users |
 
