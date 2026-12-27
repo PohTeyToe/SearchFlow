@@ -57,6 +57,9 @@ try{
  if(!await link('user_1118').count()) await search.fill('user_1008');
  await p.getByRole('link',{name:/user_/i}).first().click();
  await p.getByText('Recent Search History').waitFor();await shot('profile',2400);
+ const label=await p.getByText(/^(High|Medium|Low) demo score$/).boundingBox();
+ const arc=await p.locator('svg[viewBox="0 0 140 82"] path').first().boundingBox();
+ check(label.y>arc.y+arc.height+4,'label overlaps arc');
  await p.getByText('Recent Search History').evaluate(e=>e.scrollIntoView({block:'start'}));await p.evaluate(()=>scrollBy(0,-95));
  await shot('history',800);await table('history');
  await button(/what does this mean/i).click();await shot('rules',500);
