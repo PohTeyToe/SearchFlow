@@ -34,6 +34,7 @@ def ingest_events(event_type: str, **context):
     import os
 
     import duckdb
+    from warehouse.event_tables import ensure_event_table
 
     duckdb_path = os.getenv('DUCKDB_PATH', '/data/searchflow.duckdb')
     source_dir = Path('/data/raw')
@@ -43,19 +44,7 @@ def ingest_events(event_type: str, **context):
     conn = duckdb.connect(duckdb_path)
 
     try:
-        # Ensure schema exists
-        conn.execute("CREATE SCHEMA IF NOT EXISTS raw")
-
-        # Ensure table exists
-        conn.execute(f"""
-            CREATE TABLE IF NOT EXISTS raw.{event_type}_events (
-                event_id VARCHAR PRIMARY KEY,
-                payload JSON,
-                ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                source_file VARCHAR,
-                batch_id VARCHAR
-            )
-        """)
+        ensure_event_table(conn, f"raw.{event_type}_events")
 
         # dbt needs a relation for every stream, even before its first file.
         rows_ingested = 0

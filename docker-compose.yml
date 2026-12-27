@@ -23,6 +23,7 @@ x-airflow-common: &airflow-common
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - ./airflow/plugins:/opt/airflow/plugins
+    - ./warehouse:/opt/airflow/dags/warehouse:ro
     - ./airflow/config:/opt/airflow/config
     - ./dbt_transform:/dbt
     - ./data:/data
@@ -275,8 +276,8 @@ services:
 
   kafka-consumer:
     build:
-      context: ./kafka_consumer
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: kafka_consumer/Dockerfile
     container_name: searchflow-kafka-consumer
     # The same user as Airflow, because both write the DuckDB file
     user: "${AIRFLOW_UID:-50000}:0"

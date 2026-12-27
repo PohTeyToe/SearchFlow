@@ -80,3 +80,14 @@ def test_legacy_table_survives_replay(legacy, monkeypatch, writer):
                 WHERE schema_name = 'raw' AND table_name = 'search_events' AND constraint_type = 'PRIMARY KEY'
             """).fetchall() == [(["event_id"],)]
             assert conn.sql("SELECT source_file, batch_id FROM raw.search_events WHERE event_id = 'a'").fetchone() == (None, None)
+
+
+def test_bad_legacy_payload_rolls_back_the_entire_upgrade(legacy):
+    from warehouse.event_tables import ensure_event_table
+
+    with duckdb.connect(str(legacy / "searchflow.duckdb")) as conn:
+        conn.execute("INSERT INTO raw.search_events VALUES ('bad', NULL, now())")
+        with pytest.raises(duckdb.ConstraintException):
+            ensure_event_table(conn, "raw.search_events")
+        assert conn.sql("SELECT count(*) FROM raw.search_events").fetchone() == (7,)
+        assert len(conn.sql("SELECT * FROM raw.search_events").columns) == 3

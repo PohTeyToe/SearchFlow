@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """Append new JSONL events to DuckDB without replacing earlier batches."""
 
+import sys
 from pathlib import Path
 
 import duckdb
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from warehouse.event_tables import EVENT_TABLES, ensure_event_table
 
 
 def load_jsonl_to_duckdb(data: Path = Path("data")) -> dict[str, int]:
@@ -11,37 +17,24 @@ def load_jsonl_to_duckdb(data: Path = Path("data")) -> dict[str, int]:
     data.mkdir(exist_ok=True)
     results = {}
     with duckdb.connect(str(data / "searchflow.duckdb")) as conn:
-        conn.execute("CREATE SCHEMA IF NOT EXISTS raw")
-        for name in ("search_events", "click_events", "conversion_events"):
-            # Create even absent streams so a search-only batch is queryable.
-            conn.execute(f"""
-                CREATE TABLE IF NOT EXISTS raw.{name} (
-                    event_id VARCHAR PRIMARY KEY,
-                    payload JSON NOT NULL,
-                    ingested_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    source_file VARCHAR,
-                    batch_id VARCHAR
-                )
-            """)
+        for table in EVENT_TABLES:
+            ensure_event_table(conn, table)
+            name = table.split(".")[1]
             path = data / "raw" / f"{name}.jsonl"
             if path.exists() and path.stat().st_size:
-                # Older local imports lack the primary key and metadata columns.
-                # Exclude stored IDs and select one row per ID within the file.
+                # Choose the first payload within the file and ignore stored IDs.
                 conn.execute(
                     f"""
-                    INSERT INTO raw.{name} (event_id, payload, ingested_at)
+                    INSERT OR IGNORE INTO {table} (event_id, payload)
                     WITH incoming AS (
                         SELECT json->>'event_id' AS id, json AS payload,
                                ROW_NUMBER() OVER () AS line_no
                         FROM read_ndjson_objects(?, ignore_errors=true)
                         WHERE json_valid(json)
                     )
-                    SELECT id, payload, CURRENT_TIMESTAMP
+                    SELECT id, payload
                     FROM incoming
                     WHERE TRIM(id) <> ''
-                      AND NOT EXISTS (
-                          SELECT 1 FROM raw.{name} stored WHERE stored.event_id = id
-                      )
                     QUALIFY ROW_NUMBER() OVER (PARTITION BY id ORDER BY line_no) = 1
                     """,
                     [str(path)],
