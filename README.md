@@ -1,255 +1,98 @@
-<p align="center">
-  <img src="dashboard/public/favicon.svg" width="48" height="48" alt="SearchFlow" />
-</p>
+# SearchFlow
 
-<h1 align="center">SearchFlow</h1>
+[Explore the travel search demo](https://searchflow-app.vercel.app) · [Run the warehouse checks](#reproduce-the-funnel) · [See how the models are evaluated](#models)
 
-<p align="center">
-  <strong>Turn search abandonment into retained revenue.</strong><br>
-  Streaming search events through ML models that explain why users leave and what to do about it.
-</p>
+SearchFlow follows a travel search from the first query through clicks and bookings. It answers two different questions. Where do travelers leave the funnel? And, given the details of a hotel reservation, how likely is a cancellation?
 
-<p align="center">
-  <a href="https://searchflow-app.vercel.app"><strong>Live Demo</strong></a>
-</p>
+The [React demo](dashboard) runs on simulated activity in your browser. The [warehouse](dbt_transform) and [model API](ml_engine) run separately. The demo needs no login or API key.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Python-3.11-blue?logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=black" alt="React" />
-  <img src="https://img.shields.io/badge/TypeScript-5.5-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Kafka-4.0-231F20?logo=apachekafka&logoColor=white" alt="Kafka" />
-  <img src="https://img.shields.io/badge/Docker-20%20services-2496ED?logo=docker&logoColor=white" alt="Docker" />
-  <img src="https://img.shields.io/badge/Tests-500%2B%20passing-brightgreen" alt="Tests" />
-  <img src="https://img.shields.io/badge/License-MIT-yellow" alt="License" />
-</p>
+![SearchFlow showing the gap to an assumed booking target](docs/screenshots/dashboard-hero.png)
 
----
+## Read the demo
 
-## Dashboard
+- **Dashboard and Search Analytics** count the last seven UTC dates, including today so far. The headline shows how many more bookings would reach an assumed 8% booking rate, valued at $450 each. It measures a hypothetical gap. There is no measurement of lost or recovered revenue.
+- **Users** shows an illustrative activity score. Open [a profile](docs/screenshots/user-score.png) to see how the segment, time away and share of unclicked searches affect it. Suggestions come from search history and popular destinations. The browser has no hotel reservation features or trained models.
+- **Pipelines** simulates runs on the schedules of the [five Airflow DAGs](airflow/dags). **Metrics** shows browser row counts separately from [saved dbt results](dashboard/src/services/dbtTests.json).
+- **Ctrl+K or Cmd+K** opens the [assistant](docs/screenshots/command-palette.png). The hosted demo answers a fixed set of questions from the same sample traffic. A local dashboard can ask a separately configured LangChain service on port 8001.
 
-A cinematic dark-mode analytics experience built with React, Framer Motion, and Recharts. Every chart animates in, and the SHAP waterfall explains *why* a user is predicted to cancel a booking.
+[Desktop user table](docs/screenshots/users-table.png) · [Phone user table](docs/screenshots/users-phone.png)
 
-<p align="center">
-  <img src="docs/demo.gif" alt="SearchFlow demo — Dashboard, Users table, SHAP waterfall, AI command palette" width="100%" />
-</p>
+## Reproduce the funnel
 
-<details>
-<summary><strong>More screenshots</strong></summary>
+Two clicks on one of two searches make a 50% click-through rate. Both clicks count toward volume. Only one search advances. The [session model](dbt_transform/models/intermediate/int_search_sessions.sql) links events by parent ID and session, and the [daily mart](dbt_transform/models/marts/analytics/fct_search_funnel.sql) aggregates those counts by session start date.
 
-#### Users Table
-Sortable cancellation risk table with inline risk bars, segment filter tabs, and animated row entry.
-<img src="docs/screenshots/users-table.png" alt="Users page with cancellation risk table" width="100%" />
+From a clone, run these commands with Python 3.11 in a fresh environment. They use temporary DuckDB files. The first dbt run downloads its packages.
 
-#### User Profile — SHAP Explainability
-The "aha moment" — click any user to see *why* they're predicted to cancel a booking. Animated SHAP waterfall chart with value annotations, risk gauge, search history, and AI-generated recommendations.
-<img src="docs/screenshots/user-profile-shap.png" alt="User profile with SHAP waterfall and risk gauge" width="100%" />
-
-#### Pipelines — Bento Grid
-Airflow DAG monitoring with sparklines, status indicators, and animated metrics.
-<img src="docs/screenshots/pipelines-bento.png" alt="Pipeline monitoring bento grid" width="100%" />
-
-#### AI Command Palette
-Press `Cmd+K` to ask about the data. The live demo answers from its sample data. On your own computer, the LangChain assistant answers if it is running.
-<img src="docs/screenshots/command-palette.png" alt="AI command palette" width="100%" />
-
-</details>
-
----
-
-## What It Does
-
-Travel platforms lose most users between search and booking. SearchFlow captures the full funnel, identifies where drop-off happens, and activates interventions.
-
-| Capability | Implementation |
-|-|-|
-| Funnel tracking | Search, click, and conversion events with session context |
-| Churn prediction | XGBoost scores how likely a hotel booking is to be cancelled, with SHAP explanations |
-| Recommendations | Hybrid collaborative + content-based filtering (SVD) |
-| Real-time streaming | Kafka 4.0 (KRaft) event pipeline with DuckDB consumer |
-| Experiment tracking | MLflow 3.x for model versioning and metrics |
-| AI assistant | LangChain/LangGraph agent for natural-language analytics queries |
-| Batch analytics | PySpark session analysis and user segmentation |
-| Reverse-ETL | Syncs insights back to CRM, email queue, and Redis cache |
-
-## Architecture
-
-```mermaid
-flowchart LR
-    EG["Event Generator"] --> K["Kafka 4.0\n(KRaft)"]
-    K --> KC["Kafka Consumer\n(DuckDB)"]
-    K --> AF["Airflow"]
-    AF --> DBT["dbt\nstaging → marts"]
-    DBT --> DDB[("DuckDB\n10,000 events\n1,221 users")]
-    DDB --> RETL["Reverse-ETL\nRedis · Postgres"]
-    DDB --> ML["ML Engine\n(FastAPI)"]
-    ML --> MLFLOW["MLflow 3.x\nExperiments"]
-    ML --> SA["Search Assistant\nLangGraph + Claude"]
-    SA --> DASH["React Dashboard\nFramer Motion"]
-
-    style K fill:#231f20,color:#fff
-    style ML fill:#6366f1,color:#fff
-    style DASH fill:#6366f1,color:#fff
-    style DDB fill:#10b981,color:#fff
+```bash
+python -m pip install pytest 'dbt-duckdb>=1.8.0' 'pandas<3'
+python -m pytest tests/test_event_replay.py -q
+python -m scripts.check_warehouse
 ```
 
-| Layer | Technology |
-|-|-|
-| Orchestration | Airflow |
-| Streaming | Apache Kafka 4.0 (KRaft mode) |
-| Transformations | dbt-core + DuckDB |
-| ML Serving | FastAPI + Redis caching |
-| Experiment Tracking | MLflow 3.x |
-| Churn | XGBoost + SHAP explainability |
-| Recommendations | Scikit-learn SVD (hybrid CF + content-based) |
-| Sentiment | TF-IDF baseline + PyTorch DistilBERT |
-| Batch Analytics | PySpark |
-| AI Assistant | LangChain + LangGraph + Claude |
-| Dashboard | React 18 + TypeScript + Framer Motion + Recharts + Cobe |
-| Load Testing | Locust |
+The [replay test](tests/test_event_replay.py) sends duplicate IDs, rotates an input file, leaves out parents, adds a late search and runs again. Children stay in staging until a matching parent exists. The event ID identifies an immutable event. A later payload with the same ID cannot correct a stored event.
 
-## Dashboard Features
+The warehouse check builds the actual dbt models on 10,000 generated events and two synthetic hotel records. It checks the results of 117 dbt tests, including 13 unit tests, and fails on warnings. Pass `--snapshot results.json` to inspect the same format used by Metrics. The records exercise the feature mart, not the quality of a trained model.
 
-The live demo is the React app on its own, on Vercel. No backend is connected, and every page says so: the traffic, users, cancellation scores and pipeline runs are simulated in the browser. All pages count from the same simulated events, so their figures agree. The dbt test list is the exception: it is the output of a real run of `dbt_transform`.
-
-| Feature | Details |
-|-|-|
-| Animated metrics | Sparklines, border beam effects |
-| SHAP waterfall | Animated bars grow from center with scan line reveal |
-| Risk gauge | Semi-circular SVG arc with color-coded glow |
-| 3D globe | Cobe WebGL globe showing travel route markers |
-| AI command palette | `Cmd+K` opens a cmdk-based assistant |
-| Latest events feed | The newest simulated searches, clicks and bookings, the same ones the funnel counts |
-| Pipelines | The five DAGs from `airflow/dags` with their real schedules and simulated runs |
-| Data quality | The 117 dbt tests with the results of a real run on 10,000 generated events (114 pass, 3 warn) |
-| Code splitting | Every page loads on demand via React.lazy + Vite |
-| Mobile responsive | Menu panel on small screens, stacked layouts |
-
-## Quick Start
+## Run the dashboard
 
 ```bash
 git clone https://github.com/PohTeyToe/SearchFlow.git
-cd SearchFlow
-
-# Full stack (20 Docker services)
-cp .env.example .env
-docker compose up -d
-
-# Dashboard only (no backend needed)
-cd dashboard && npm install && npm run dev
+cd SearchFlow/dashboard
+npm ci
+npm run dev
 ```
 
-| Service | URL |
-|-|-|
-| Dashboard | http://localhost:5173 |
-| Airflow | http://localhost:8080 (admin/admin) |
+Open [localhost:5173](http://localhost:5173). Run `npm test` for Vitest and `npm run build` for TypeScript and the production bundle.
+
+## Local data pipeline
+
+```mermaid
+flowchart LR
+    Generator --> Files[JSONL files] --> Ingestion[Airflow ingestion] --> Raw[(DuckDB raw)]
+    Generator -. optional .-> Kafka[Kafka 4.0] --> Consumer --> Raw
+    Raw --> dbt --> Marts[(DuckDB marts)]
+    Marts --> Sync[Reverse ETL] --> Postgres[PostgreSQL]
+    Sync --> Redis
+    Marts --> Assistant[Local search assistant]
+    Bookings[Hotel booking features] --> API[FastAPI models] --> Assistant
+```
+
+The [Compose file](docker-compose.yml) defines 20 services, including initialization. The generator writes files by default. The Kafka consumer provides a second ingestion path. DuckDB allows one writing process at a time, so pause other writers before a manual import. Airflow schedules transformations and syncs segments and recommendations to PostgreSQL and Redis. Training starts paused.
+
+From the repository root, copy `.env.example` to `.env` on a fresh checkout and run `docker compose up -d`. The dashboard runs separately. See the [pipeline guide](docs/DATA_PIPELINE.md), [script reference](scripts/README.md) and [incident runbook](docs/INCIDENT_RUNBOOK.md).
+
+| Service | Local address |
+|---|---|
+| Airflow | http://localhost:8080 |
 | ML API | http://localhost:8000 |
 | MLflow | http://localhost:5000 |
-| Search Assistant | http://localhost:8001 |
+| Search assistant | http://localhost:8001 |
 | Metabase | http://localhost:3000 |
-| Grafana | http://localhost:3001 (admin/admin) |
+| Grafana | http://localhost:3001 |
 
-## ML Engine
+## Models
 
-Three models served via FastAPI, with recommendations cached in Redis. No trained model is in the repository: train them first (see [docs/ML_MODELS.md](docs/ML_MODELS.md)). Until then the prediction endpoints answer 503 and say which model is missing.
+The [FastAPI service](ml_engine/api/main.py) loads artifacts at startup. A missing model returns HTTP 503. See [training instructions](docs/ML_MODELS.md) and [API examples](docs/API.md).
 
-| Model | Algorithm | Purpose |
-|-|-|-|
-| Churn | XGBoost + SHAP | Chance that a hotel booking is cancelled, with the reasons |
-| Recommendations | Hybrid CF + Content-based (SVD) | Personalized destination suggestions |
-| Sentiment | TF-IDF + DistilBERT | Review classification |
+| Task | What runs | What the evaluation means |
+|---|---|---|
+| Hotel cancellation | XGBoost on 14 features, with signed SHAP contributions in log-odds | The test set holds out distinct booking inputs. Booking changes and waiting times may only be known later in the reservation. |
+| Recommendations | Truncated SVD and cosine similarity over TF-IDF character sequences in item names | A held-out positive item tests ranking for a known user. Unseen users get an empty list. |
+| Review sentiment | TF-IDF and logistic regression by default, with an optional DistilBERT training path | Generated reviews exercise the code. They cannot establish accuracy on real reviews. |
 
-```bash
-curl -X POST http://localhost:8000/recommend/user_123     # Get recommendations
-curl -X POST http://localhost:8000/sentiment \
-  -H "Content-Type: application/json" \
-  -d '{"text": "Amazing hotel!"}'                         # Analyze sentiment
-```
+### Cancellation benchmark
 
-`POST /churn/{user_id}` needs the booking's 14 features in the request: [docs/API.md](docs/API.md) has an example.
+[Hotel Booking Demand](https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11) contains 119,390 booking rows. Training and evaluation exclude bookings without guests. The [shared split](ml_engine/src/models/churn.py) reserves 20% of the distinct feature vectors with seed 42. All copies stay together, even with conflicting labels. The split tests unseen inputs, without isolating future dates or individual guests.
 
-### Model Performance
-
-The churn model trains on the [Hotel Booking Demand](https://www.kaggle.com/datasets/jessemostipak/hotel-booking-demand) dataset (119,390 bookings, CC BY 4.0). It predicts cancellations. Scores on the fifth of the bookings it was not trained on:
-
-| Metric | Score |
-|-|-|
-| AUC-ROC | 0.89 |
-| Accuracy | 0.83 |
-| Precision | 0.85 |
-| Recall | 0.65 |
-| F1 | 0.74 |
-
-To get the same numbers:
+The [model evaluation job](.github/workflows/ci.yml) reports AUC-ROC, accuracy, precision, recall and F1. It fails below 0.83 AUC-ROC. To repeat it with a local copy of the dataset in `data/raw/hotel_bookings.csv` run
 
 ```bash
-pip install numpy pandas scikit-learn xgboost shap joblib
-bash scripts/download_datasets.sh
+python -m pip install numpy pandas scikit-learn xgboost shap joblib
 python scripts/evaluate_model.py
 ```
 
-Every push runs the same script in the "Model Evaluation Gate" job, which fails below an AUC-ROC of 0.83.
-
-The sentiment and recommendation models have no scores here. Out of the box they train on generated reviews and generated search traffic, so a score would say nothing about real travelers.
-
-## Testing
-
-```bash
-# Backend (Python)
-cd ml_engine && python -m pytest tests/ -v
-cd event_generator && python -m pytest tests/ -v
-cd kafka_consumer && python -m pytest tests/ -v
-cd search_assistant && python -m pytest tests/ -v
-
-# Frontend (TypeScript)
-cd dashboard && npm test
-
-# Load testing
-./benchmarks/run_benchmark.sh http://localhost:8000 100 10 60s
-```
-
-| Suite | Count |
-|-|-|
-| Python tests (pytest) | 400+ |
-| dbt tests | 117 (104 data tests, 13 unit tests) |
-| Frontend tests (Vitest) | 150+ |
-| Docker services | 20 |
-
-## Architecture Decisions
-
-<details>
-<summary>Why these technologies?</summary>
-
-- **FastAPI over Flask** — Async support for concurrent ML predictions, automatic OpenAPI docs, Pydantic validation
-- **dbt for transforms** — Version-controlled SQL with built-in testing, easier to audit than pandas pipelines
-- **Redis for caching** — A repeated recommendation request skips the model, and entries expire on their own
-- **Kafka 4.0 KRaft** — No ZooKeeper dependency, single container deployment, built-in consensus
-- **MLflow 3.x** — Centralized experiment tracking with visual comparison and artifact lineage
-- **LangGraph ReAct agent** — Structured tool-calling with state management for multi-turn analytics queries
-- **Framer Motion** — Spring-based animations with `useReducedMotion` accessibility, layout animations for tab indicators
-- **Cobe globe** — A small WebGL globe without Three.js
-- **cmdk** — Linear/Vercel-style command palette, unstyled for full design control
-- **OKLCH color tokens** — Wider gamut than sRGB, perceptually uniform for programmatic palette generation
-
-</details>
-
-## Project Structure
-
-```
-SearchFlow/
-├── dashboard/             React + TypeScript + Framer Motion (Vercel)
-├── ml_engine/             Churn, sentiment, recommendations (FastAPI + MLflow)
-├── event_generator/       Synthetic search traffic (Kafka producer)
-├── airflow/               DAG orchestration (ingestion, transform, training)
-├── dbt_transform/         SQL transforms (staging -> intermediate -> marts)
-├── kafka_consumer/        Real-time Kafka consumer (DuckDB analytics)
-├── search_assistant/      LangChain + LangGraph AI agent
-├── spark/                 PySpark batch analytics
-├── reverse_etl/           Sync marts to CRM, email, Redis
-├── warehouse/             DuckDB schema init
-├── benchmarks/            Locust load testing
-└── docker-compose.yml     20 services
-```
+[CI](https://github.com/PohTeyToe/SearchFlow/actions/workflows/ci.yml) runs on pull requests targeting main and pushes to main. It also runs Python tests, the dbt build, dashboard tests, the production build and linting.
 
 ## License
 
-MIT
+[MIT](LICENSE)

@@ -5,7 +5,7 @@
 
 ## One-Liner
 
-Search analytics platform that streams user behavior through Kafka, predicts booking cancellations with explainable ML, and surfaces insights via a LangChain AI assistant — built end-to-end from event generation to Grafana dashboards.
+Travel search analytics with file and Kafka ingestion, dbt funnel metrics and a separate XGBoost hotel cancellation benchmark. The hosted React demo simulates activity and uses transparent scoring rules.
 
 ## What It Is
 
@@ -35,7 +35,7 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 - 500+ automated tests (Python and TypeScript), plus 117 dbt tests
 - 20 Docker Compose services
 - 5 Airflow DAGs (ingestion, transformation, reverse-ETL, training, monitoring)
-- 3 ML models: hotel booking cancellation, called churn in the code (0.89 AUC, 0.74 F1 on held-out bookings), sentiment (TF-IDF or DistilBERT) and hybrid recommendations. Only the first is trained on real data, so the other two have no scores
+- 3 ML models: hotel booking cancellation, called churn in the code (evaluated on unseen booking inputs), sentiment (TF-IDF or DistilBERT) and hybrid recommendations. Only the first is trained on real data, so the other two have no scores
 - 5 CI jobs with a model evaluation gate (AUC >= 0.83)
 - 4 Grafana dashboards (pipeline health, ML serving, Kafka metrics, system overview)
 - Written docs: ADRs, an incident runbook, a scaling analysis
@@ -43,12 +43,12 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 ## Resume Bullet Points
 
 ### For Data Engineering roles
-- Built end-to-end data pipeline: Kafka 4.0 streaming → Airflow orchestration → DuckDB warehouse → dbt transformations (staging/intermediate/marts) with 117 dbt tests
+- Built end-to-end data pipeline: Kafka 4.0 consumer and Airflow file ingestion → DuckDB warehouse → dbt transformations (staging/intermediate/marts) with 117 dbt tests
 - Designed real-time + batch ingestion architecture with a Kafka consumer service, DuckDB write-lock retry, and INSERT OR IGNORE deduplication
 - Implemented reverse-ETL syncing analytics marts to PostgreSQL CRM, Redis recommendation cache, and email trigger queue via Airflow DAG
 
 ### For ML Engineering roles
-- Trained an XGBoost model on 119,390 real hotel bookings to predict cancellations (0.89 AUC on held-out data), and built training and serving for a TF-IDF/DistilBERT sentiment classifier and a hybrid recommendation engine on generated data, all tracked in MLflow
+- Built an XGBoost cancellation benchmark on Hotel Booking Demand (119,390 raw rows), grouping identical model inputs before the train/test split, and built training and serving for a TF-IDF/DistilBERT sentiment classifier and a hybrid recommendation engine on generated data, all tracked in MLflow
 - Built automated ML pipeline: Evidently drift detection → conditional retraining → MLflow artifact logging → SHAP explainability reports, orchestrated by Airflow DAG
 - Served ML predictions via FastAPI with Redis caching, rate limiting, Prometheus instrumentation, and API key authentication
 
@@ -67,7 +67,7 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 Lead with: Kafka streaming, Airflow orchestration, dbt transformations, data quality testing. Emphasize the pipeline architecture and production patterns (monitoring, retry logic, deduplication).
 
 ### ML/AI Engineering roles (Altera, Ember, Bild AI)
-Lead with: 3 ML models with SHAP explainability, MLflow tracking, Evidently drift detection, LangChain agent. Emphasize the full MLOps lifecycle (train → track → monitor → retrain).
+Lead with: 3 ML models with SHAP explanations for booking cancellation, MLflow tracking, Evidently drift detection, LangChain agent. Emphasize the full MLOps lifecycle (train → track → monitor → retrain).
 
 ### SWE roles (Valsoft, Hootsuite, Intuit)
 Lead with: Full-stack architecture, React dashboard, FastAPI APIs, Docker infrastructure, CI/CD pipeline. Emphasize testing depth (500+ tests), observability and error handling.

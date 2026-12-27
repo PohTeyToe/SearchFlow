@@ -68,7 +68,11 @@ python scripts/load_to_duckdb.py
 
 It has no options and ignores any that you pass, including `--source` and `--target`. It reads `search_events.jsonl`, `click_events.jsonl` and `conversion_events.jsonl` from `data/raw/`, and writes each one to the table of the same name in the `raw` schema of `data/searchflow.duckdb`.
 
-Each file that loads replaces its whole table, so rows already in it are lost. The new table has no primary key, so the ingestion DAG and the Kafka consumer can no longer add events to it. Do not run this on a database that the Docker stack uses. If a file is missing or cannot be loaded, the script prints a message, continues with the others and still exits with status 0, so check the output.
+Each run appends previously unseen event IDs and reports the table totals. Missing files leave their tables untouched. New tables have the primary key and metadata columns used by ingestion. Blank IDs and malformed lines are skipped. A partial line can load on a later run once complete. Database errors stop the command. Pause other DuckDB writers before importing.
+
+### check_warehouse.py
+
+Run `python -m scripts.check_warehouse` from the root to generate 10,000 events and two mock hotel rows in a temporary warehouse, build the dbt models and check the results. For a new Metrics snapshot, add `--snapshot dashboard/src/services/dbtTests.json` and update the run date in `MetricsPage.tsx`. A warning or failure stops the export.
 
 ### verify_data.py
 

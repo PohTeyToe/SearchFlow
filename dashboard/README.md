@@ -36,7 +36,7 @@ src/
 
 ## Features
 
-The dashboard runs without a backend. `src/services/sampleData.ts` simulates 400 travelers and what they did in the last 60 days, and every page counts from that list. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events.
+The dashboard runs without a backend. `src/services/sampleData.ts` simulates 400 travelers and what they did in the last 60 days, and every page counts from that list. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events and two synthetic hotel bookings. Run `python -m scripts.check_warehouse` from the repository root to reproduce the checks.
 
 - **Dark and light mode**: system preference or manual choice
 - **Phone and desktop**: the navigation becomes a menu panel on small screens
@@ -49,8 +49,8 @@ The dashboard runs without a backend. `src/services/sampleData.ts` simulates 400
 |------|-------------|
 | **Dashboard** | Headline figures, booking funnel, latest events, top routes, users at risk |
 | **Search Analytics** | Funnel, top queries, user segments |
-| **Users** | Cancellation risk scores with search and segment filters |
-| **User profile** | Cancellation risk factors, search history, recommendations, activity |
+| **Users** | Rule-based activity scores with search and segment filters |
+| **User profile** | Score breakdown, recent search history, destination suggestions and activity |
 | **Pipelines** | Schedule, latest run and run durations per DAG |
 | **Metrics** | dbt test results, rows per table |
 | **Settings** | Theme, refresh interval |

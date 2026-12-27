@@ -6,7 +6,7 @@ SearchFlow includes three models served through a FastAPI endpoint at `http://lo
 
 | Model | Trained on | Scores |
 |-|-|-|
-| Churn | Hotel Booking Demand, 119,390 real bookings | Below, reproducible |
+| Churn | Hotel Booking Demand, 119,390 raw rows | See the evaluation job |
 | Sentiment | Generated reviews, or your own CSV | None: generated text says nothing about real reviews |
 | Recommendations | The warehouse, which holds generated traffic, or the Booking.com trips dataset | None, for the same reason |
 
@@ -19,10 +19,14 @@ SearchFlow includes three models served through a FastAPI endpoint at `http://lo
 Hybrid approach combining collaborative filtering and content-based filtering:
 
 - **Collaborative filtering**: truncated SVD on the user-item ratings (a search counts 1, a click 3)
-- **Content-based filtering**: cosine similarity between items. The item features (price level, popularity, beach, city, family, luxury) are random numbers for now, so this half adds no real knowledge about a destination
+- **Content-based filtering**: cosine similarity between items. TF-IDF uses character sequences from item names and queries. Name similarity gives little information for opaque IDs
 - **Hybrid blending**: 0.6 collaborative + 0.4 content-based
 
-A user the model has not seen gets an empty list.
+A user the model has not seen gets an empty list. Ranking excludes items in the user’s training history.
+
+### Evaluation
+
+Duplicate user-item pairs keep the strongest rating. The trainer hides one positive pair (rating at least 3) for up to 100 users, keeping both the user and item represented in training. It reports recall, precision and NDCG at 10 on that sample. Each user has one relevant item, so precision at 10 has a ceiling of 0.1. No eligible users means no metrics. The saved model is then fitted on all pairs. This measures recovery of missing interactions, without testing new users or future behavior.
 
 ### Serving
 
@@ -80,25 +84,9 @@ XGBoost classifier (200 trees, max depth 6) with SHAP explanations. "Churn" here
 
 ### Evaluation
 
-Scores on the fifth of the bookings that was held out of training:
+Training and the [benchmark](../scripts/evaluate_model.py) exclude zero-guest rows. The same split holds out 20% of unique 14-feature inputs with seed 42. It groups without the outcome and keeps the test rows out of fitting. This is a retrospective comparison. Booking changes and waiting-list duration can include information accumulated after the initial reservation.
 
-| Metric | Score |
-|-|-|
-| AUC-ROC | 0.89 |
-| Accuracy | 0.83 |
-| Precision | 0.85 |
-| Recall | 0.65 |
-| F1 | 0.74 |
-
-To get the same numbers, from the project root:
-
-```bash
-pip install numpy pandas scikit-learn xgboost shap joblib
-bash scripts/download_datasets.sh
-python scripts/evaluate_model.py
-```
-
-CI runs the same script on every push and fails below an AUC-ROC of 0.83.
+See the [benchmark instructions](../README.md#cancellation-benchmark). The CI gate requires AUC-ROC of at least 0.83.
 
 ### Serving
 
@@ -108,7 +96,7 @@ CI runs the same script on every push and fails below an AUC-ROC of 0.83.
 
 ### SHAP Explanations
 
-Every prediction includes the top contributing features via SHAP. The `top_factors` array shows which features increased or decreased churn risk, enabling targeted interventions.
+XGBoost returns the five largest absolute SHAP contributions in `top_factors`. Their signs show the direction of change in the model’s log-odds. The subset cannot reconstruct the probability by itself. The public demo uses separate activity rules.
 
 ### Risk Levels
 
