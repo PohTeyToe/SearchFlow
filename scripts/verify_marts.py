@@ -26,19 +26,22 @@ DBT_MODELS = (
 def print_funnel_totals(conn):
     """Print totals over the whole funnel table. Returns False if it could not be read."""
     try:
-        latest, sessions, searches, clicks, conversions = conn.execute("""
+        latest, sessions, searches, clicks, conversions, clicked, converted = conn.execute("""
             SELECT MAX(funnel_date),
                    COALESCE(SUM(total_sessions), 0), COALESCE(SUM(total_searches), 0),
-                   COALESCE(SUM(total_clicks), 0), COALESCE(SUM(total_conversions), 0)
+                   COALESCE(SUM(total_clicks), 0), COALESCE(SUM(total_conversions), 0),
+                   COALESCE(SUM(click_through_rate * total_searches), 0),
+                   COALESCE(SUM(conversion_rate * total_clicks), 0)
             FROM main_analytics.fct_search_funnel
         """).fetchone()
     except duckdb.Error as e:
         print(f"Funnel totals: {type(e).__name__}")
         return False
 
-    # Same definitions as the rates in fct_search_funnel
-    ctr = clicks / searches if searches else 0
-    cvr = conversions / clicks if clicks else 0
+    # The mart stores unrounded rates per slice. Weight each by its parent
+    # count so repeat clicks and bookings affect volumes only.
+    ctr = clicked / searches if searches else 0
+    cvr = converted / clicks if clicks else 0
     print(
         f"Funnel totals up to {latest or 'no date'}: {sessions:,} sessions, {searches:,} searches, {clicks:,} clicks, "
         f"{conversions:,} conversions (CTR: {ctr:.2%}, CVR: {cvr:.2%})"
