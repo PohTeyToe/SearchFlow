@@ -1,7 +1,6 @@
 """The benchmark must evaluate unseen inputs, even with conflicting labels."""
 
 import pandas as pd
-
 from src.models.churn import ChurnPredictor, split_bookings
 
 

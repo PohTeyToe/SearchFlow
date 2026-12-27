@@ -95,7 +95,7 @@ def train_churn(
             "n_rows": len(raw),
             "n_train": len(X_train),
             "n_test": len(X_test),
-            "cancel_rate": round(float(y.mean()), 4),
+            "cancel_rate": round(float(features["is_canceled"].mean()), 4),
         })
 
         print(f"\n  AUC:       {metrics.auc:.4f}")
@@ -151,7 +151,7 @@ def train_churn(
             "n_rows": len(raw),
             "n_train": len(X_train),
             "n_test": len(X_test),
-            "cancel_rate": round(float(y.mean()), 4),
+            "cancel_rate": round(float(features["is_canceled"].mean()), 4),
             "auc": round(float(metrics.auc), 4),
             "accuracy": round(float(metrics.accuracy), 4),
             "precision": round(float(metrics.precision), 4),
