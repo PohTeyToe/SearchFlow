@@ -1,11 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { RiskGauge } from '../components/charts/RiskGauge';
-
-// Mock useReducedMotion so AnimatedNumber renders immediately
-vi.mock('../hooks/useReducedMotion', () => ({
-  useReducedMotion: () => true,
-}));
 
 describe('RiskGauge', () => {
   it('renders "Low Risk" for probability < 0.3', () => {

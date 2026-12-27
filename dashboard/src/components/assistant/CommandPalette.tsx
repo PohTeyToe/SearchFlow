@@ -233,8 +233,8 @@ function ResponseView({
     inputRef,
 }: ResponseViewProps) {
     const toolLabels: Record<string, string> = {
-        query_churn_model: 'Churn Model',
-        churn_prediction: 'Churn Model',
+        query_churn_model: 'Cancellation Model',
+        churn_prediction: 'Cancellation Model',
         shap_explainer: 'SHAP Explainer',
         sql_query: 'SQL Query',
         funnel_analysis: 'Funnel Analysis',

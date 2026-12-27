@@ -26,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('assistant reply format', () => {
     it('shows the answer and tools of an actual service reply, not marked as demo', async () => {
-        expect(await badgesFor(WIRE_REPLY)).toEqual(['Churn Model']);
+        expect(await badgesFor(WIRE_REPLY)).toEqual(['Cancellation Model']);
         expect(screen.getByText(WIRE_REPLY.answer)).toBeInTheDocument();
         expect(screen.queryByText('Demo answer.')).not.toBeInTheDocument();
     });

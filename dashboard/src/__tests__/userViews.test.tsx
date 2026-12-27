@@ -86,7 +86,7 @@ describe('Users page', () => {
     it('shows the sort direction and sorts from the keyboard-reachable header', async () => {
         renderAt('/users');
         await screen.findByText('3 of 3 users');
-        const header = () => screen.getByRole('columnheader', { name: 'Churn Risk' });
+        const header = () => screen.getByRole('columnheader', { name: 'Cancellation Risk' });
         const firstRow = () => screen.getAllByRole('row')[1];
         expect(header()).toHaveAttribute('aria-sort', 'descending');
         expect(within(firstRow()).getByRole('link')).toHaveTextContent('user_2');
@@ -135,7 +135,7 @@ describe('User profile', () => {
         await screen.findByText('+0.450');
         await waitFor(() => expect(screen.getByText('+0.450')).not.toHaveStyle({ opacity: '0' }));
         fireEvent.click(screen.getByRole('button', { name: /What does this mean/ }));
-        expect(await screen.findByText(/churn risk by 45\.0 percentage points/)).toBeInTheDocument();
+        expect(await screen.findByText(/cancellation risk by 45\.0 percentage points/)).toBeInTheDocument();
     });
 
     it('says when a user does not exist', async () => {

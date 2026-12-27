@@ -60,7 +60,7 @@ describe('UsersPage', () => {
         renderWithProviders(<UsersPage />);
         expect(await screen.findByText('Total Users')).toBeInTheDocument();
         expect(screen.getByText('High Risk Users')).toBeInTheDocument();
-        expect(screen.getByText('Avg Churn %')).toBeInTheDocument();
+        expect(screen.getByText('Avg Cancellation Risk')).toBeInTheDocument();
     });
 
     it('renders user rows in the table', async () => {

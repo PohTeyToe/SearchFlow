@@ -22,18 +22,18 @@ function generateExplanation(shapValues: ShapFactor[], riskLevel: string): strin
 
     // Opening sentence with risk level context
     if (riskLevel === 'high') {
-        parts.push('This user is at high risk of churning. Several behavioral signals point to disengagement.');
+        parts.push('This user is at high risk of canceling a booking. Several signals point that way.');
     } else if (riskLevel === 'medium') {
-        parts.push('This user shows moderate churn risk with a mix of concerning and healthy signals.');
+        parts.push('This user shows moderate cancellation risk with a mix of concerning and healthy signals.');
     } else {
-        parts.push('This user has a low probability of churning and appears well-engaged.');
+        parts.push('This user has a low probability of canceling a booking.');
     }
 
     // Detail the top risk-increasing factors with specific values
     if (topIncreasers.length > 0) {
         const factorDescriptions = topIncreasers.map((f, i) => {
             const rank = i === 0 ? '#1' : i === 1 ? '#2' : '#3';
-            return `${f.featureLabel.toLowerCase()} (${f.feature}) is the ${rank} factor increasing their churn risk by ${formatFactorValue(f)}`;
+            return `${f.featureLabel.toLowerCase()} (${f.feature}) is the ${rank} factor increasing their cancellation risk by ${formatFactorValue(f)}`;
         });
         parts.push(factorDescriptions.join('. ') + '.');
     }

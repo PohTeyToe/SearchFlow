@@ -10,7 +10,7 @@ import { ShapExplainer } from '../components/users/ShapExplainer';
 import { SearchHistory } from '../components/users/SearchHistory';
 import { RecommendationsList } from '../components/users/RecommendationsList';
 import { ActivityTimeline } from '../components/users/ActivityTimeline';
-import { AnimatedNumber } from '../components/motion/AnimatedNumber';
+import { MetricNumber } from '../components/motion/MetricNumber';
 import { BlurFade } from '../components/effects/BlurFade';
 import { mockApi } from '../services';
 import { SkeletonCard } from '../components/ui';
@@ -31,11 +31,10 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, format, icon, delay }
                 {icon}
                 <span className="text-xs font-medium uppercase tracking-wider">{label}</span>
             </div>
-            <AnimatedNumber
+            <MetricNumber
                 value={value}
                 format={format || ((n) => Math.round(n).toLocaleString())}
                 className="text-2xl font-bold text-[var(--text-primary)]"
-                duration={0.8}
             />
         </div>
     </BlurFade>

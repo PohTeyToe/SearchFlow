@@ -27,7 +27,7 @@
 
 ## Dashboard
 
-A cinematic dark-mode analytics experience built with React, Framer Motion, and Recharts. Every number counts up, every chart animates in, and the SHAP waterfall explains *why* each user is predicted to churn.
+A cinematic dark-mode analytics experience built with React, Framer Motion, and Recharts. Every chart animates in, and the SHAP waterfall explains *why* a user is predicted to cancel a booking.
 
 <p align="center">
   <img src="docs/demo.gif" alt="SearchFlow demo — Dashboard, Users table, SHAP waterfall, AI command palette" width="100%" />
@@ -37,11 +37,11 @@ A cinematic dark-mode analytics experience built with React, Framer Motion, and 
 <summary><strong>More screenshots</strong></summary>
 
 #### Users Table
-Sortable churn risk table with inline risk bars, segment filter tabs, and animated row entry.
-<img src="docs/screenshots/users-table.png" alt="Users page with churn risk table" width="100%" />
+Sortable cancellation risk table with inline risk bars, segment filter tabs, and animated row entry.
+<img src="docs/screenshots/users-table.png" alt="Users page with cancellation risk table" width="100%" />
 
 #### User Profile — SHAP Explainability
-The "aha moment" — click any user to see *why* they're predicted to churn. Animated SHAP waterfall chart with value annotations, risk gauge, search history, and AI-generated recommendations.
+The "aha moment" — click any user to see *why* they're predicted to cancel a booking. Animated SHAP waterfall chart with value annotations, risk gauge, search history, and AI-generated recommendations.
 <img src="docs/screenshots/user-profile-shap.png" alt="User profile with SHAP waterfall and risk gauge" width="100%" />
 
 #### Pipelines — Bento Grid
@@ -109,11 +109,11 @@ flowchart LR
 
 ## Dashboard Features
 
-The live demo is the React app on its own, on Vercel. No backend is connected, and every page says so: the traffic, users, churn scores and pipeline runs are simulated in the browser. All pages count from the same simulated events, so their figures agree. The dbt test list is the exception: it is the output of a real run of `dbt_transform`.
+The live demo is the React app on its own, on Vercel. No backend is connected, and every page says so: the traffic, users, cancellation scores and pipeline runs are simulated in the browser. All pages count from the same simulated events, so their figures agree. The dbt test list is the exception: it is the output of a real run of `dbt_transform`.
 
 | Feature | Details |
 |-|-|
-| Animated metrics | Count-up numbers, sparklines, border beam effects |
+| Animated metrics | Sparklines, border beam effects |
 | SHAP waterfall | Animated bars grow from center with scan line reveal |
 | Risk gauge | Semi-circular SVG arc with color-coded glow |
 | 3D globe | Cobe WebGL globe showing travel route markers |

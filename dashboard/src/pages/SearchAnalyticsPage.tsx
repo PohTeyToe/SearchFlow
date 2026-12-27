@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MainLayout } from '../components/layout';
-import { AnimatedNumber } from '../components/motion/AnimatedNumber';
+import { MetricNumber } from '../components/motion/MetricNumber';
 import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
 import { ScrollReveal } from '../components/motion/ScrollReveal';
@@ -110,10 +110,9 @@ export const SearchAnalyticsPage: React.FC = () => {
                                             border: '1px solid var(--border-subtle)',
                                         }}
                                     >
-                                        <AnimatedNumber
+                                        <MetricNumber
                                             value={funnel?.searches}
                                             className="text-2xl font-bold tabular-nums block"
-                                            duration={1.2}
                                         />
                                         <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                                             Total Searches
@@ -126,11 +125,10 @@ export const SearchAnalyticsPage: React.FC = () => {
                                             border: '1px solid var(--border-subtle)',
                                         }}
                                     >
-                                        <AnimatedNumber
+                                        <MetricNumber
                                             value={funnel?.clickRate}
                                             format={(n) => formatShare(n, 100)}
                                             className="text-2xl font-bold tabular-nums block"
-                                            duration={1.2}
                                         />
                                         <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                                             Click-Through Rate
@@ -143,11 +141,10 @@ export const SearchAnalyticsPage: React.FC = () => {
                                             border: '1px solid var(--border-subtle)',
                                         }}
                                     >
-                                        <AnimatedNumber
+                                        <MetricNumber
                                             value={funnel?.bookingRate}
                                             format={(n) => formatShare(n, 100)}
                                             className="text-2xl font-bold tabular-nums block"
-                                            duration={1.2}
                                         />
                                         <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                                             Search-to-Booking Rate
@@ -295,28 +292,25 @@ export const SearchAnalyticsPage: React.FC = () => {
                                     </h3>
                                     <div className="grid grid-cols-3 gap-4">
                                         <div>
-                                            <AnimatedNumber
+                                            <MetricNumber
                                                 value={segment.userCount}
                                                 className="text-2xl font-bold tabular-nums block"
-                                                duration={1}
                                             />
                                             <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Users</p>
                                         </div>
                                         <div>
-                                            <AnimatedNumber
+                                            <MetricNumber
                                                 value={segment.avgSearches}
                                                 format={(n) => n.toFixed(1)}
                                                 className="text-2xl font-bold tabular-nums block"
-                                                duration={1}
                                             />
                                             <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Searches each</p>
                                         </div>
                                         <div>
-                                            <AnimatedNumber
+                                            <MetricNumber
                                                 value={segment.conversionRate}
                                                 format={(n) => `${n.toFixed(1)}%`}
                                                 className="text-2xl font-bold tabular-nums block"
-                                                duration={1}
                                             />
                                             <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Booked</p>
                                         </div>

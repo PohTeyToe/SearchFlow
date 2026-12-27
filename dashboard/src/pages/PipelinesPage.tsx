@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { MainLayout } from '../components/layout';
-import { AnimatedNumber } from '../components/motion/AnimatedNumber';
+import { MetricNumber } from '../components/motion/MetricNumber';
 import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { AnimatedSparkline } from '../components/charts/AnimatedSparkline';
 import { Badge } from '../components/ui';
@@ -95,11 +95,10 @@ export const PipelinesPage: React.FC = () => {
 
                     <div className="flex-1 flex items-center justify-center">
                         <div className="text-center">
-                            <AnimatedNumber
+                            <MetricNumber
                                 value={successRate}
                                 format={(n) => formatShare(n, 100, 0)}
                                 className="text-5xl font-bold tabular-nums block"
-                                duration={1.6}
                             />
                             <p className="text-xs mt-2" style={{ color: 'var(--text-muted)' }}>
                                 {metrics?.totalRuns === 0 ? 'no runs recorded' : 'success rate'}
@@ -245,10 +244,9 @@ export const PipelinesPage: React.FC = () => {
                         <Activity className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Finished Runs</span>
                     </div>
-                    <AnimatedNumber
+                    <MetricNumber
                         value={metrics?.totalRuns}
                         className="text-2xl font-bold tabular-nums block"
-                        duration={1.2}
                     />
                 </motion.div>
 
@@ -264,11 +262,10 @@ export const PipelinesPage: React.FC = () => {
                         <Clock className="w-3.5 h-3.5" style={{ color: 'var(--warning)' }} />
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Avg Duration</span>
                     </div>
-                    <AnimatedNumber
+                    <MetricNumber
                         value={metrics && metrics.totalRuns > 0 ? metrics.averageDuration : undefined}
                         format={(n) => `${Math.round(n)}s`}
                         className="text-2xl font-bold tabular-nums block"
-                        duration={1.2}
                     />
                 </motion.div>
 
@@ -284,10 +281,9 @@ export const PipelinesPage: React.FC = () => {
                         <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success)' }} />
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Successful</span>
                     </div>
-                    <AnimatedNumber
+                    <MetricNumber
                         value={metrics?.successfulRuns}
                         className="text-2xl font-bold tabular-nums block"
-                        duration={1.2}
                     />
                 </motion.div>
 
@@ -303,10 +299,9 @@ export const PipelinesPage: React.FC = () => {
                         <XCircle className="w-3.5 h-3.5" style={{ color: 'var(--danger)' }} />
                         <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Failed</span>
                     </div>
-                    <AnimatedNumber
+                    <MetricNumber
                         value={metrics?.failedRuns}
                         className="text-2xl font-bold tabular-nums block"
-                        duration={1.2}
                     />
                 </motion.div>
             </StaggerContainer>

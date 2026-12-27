@@ -130,7 +130,7 @@ const HoverPreviewCard: React.FC<{ user: User; topY: number }> = ({ user, topY }
                         className="text-xs"
                         style={{ color: 'var(--text-muted)' }}
                     >
-                        Churn Probability
+                        Cancellation Probability
                     </span>
                     <span
                         className="text-xs font-semibold"
@@ -370,7 +370,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                 }}
                             >
                                 <SortHeader field="userId" sortField={sortField} sortDir={sortDir} onSort={handleSort}>User ID</SortHeader>
-                                <SortHeader field="churnProbability" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Churn Risk</SortHeader>
+                                <SortHeader field="churnProbability" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Cancellation Risk</SortHeader>
                                 <th
                                     className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider"
                                     style={{ color: 'var(--text-muted)' }}
