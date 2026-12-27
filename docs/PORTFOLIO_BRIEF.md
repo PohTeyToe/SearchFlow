@@ -9,7 +9,7 @@ Travel search analytics with file and Kafka ingestion, dbt funnel metrics and a 
 
 ## What It Is
 
-SearchFlow simulates a travel search platform's analytics backend. It answers questions like: "Why are users churning?", "Which destinations should we promote?", and "How do users feel about our search results?" — from raw event capture through ML inference and business intelligence.
+SearchFlow follows a travel search through clicks and bookings. It links each booking to its parent events, measures funnel drop-off and compares ranking methods on held-out interactions.
 
 The public dashboard uses generated traffic. The separate cancellation benchmark uses Hotel Booking Demand.
 
@@ -49,7 +49,7 @@ The public dashboard uses generated traffic. The separate cancellation benchmark
 
 ### For ML Engineering roles
 - Evaluated XGBoost on Hotel Booking Demand (119,390 raw rows). Grouping identical booking inputs yielded [0.8765 AUC-ROC on 24,141 held-out rows](../README.md#cancellation-benchmark). This retrospective split does not measure future bookings.
-- Built training and serving for sentiment classification and hybrid recommendations with MLflow tracking and generated examples
+- Compared hybrid ranking with a popularity baseline and logged both to MLflow. On a [generated sample](ML_MODELS.md#evaluation), popular unseen items reached 0.31 recall@10 and the hybrid reached 0.03. The sentiment trainer uses template data by default.
 - Built automated ML pipeline: Evidently drift detection → conditional retraining → MLflow artifact logging → SHAP explainability reports, orchestrated by Airflow DAG
 - Served ML predictions via FastAPI with Redis caching, rate limiting, Prometheus instrumentation, and API key authentication
 

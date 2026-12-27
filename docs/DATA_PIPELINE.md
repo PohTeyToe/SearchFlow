@@ -145,6 +145,8 @@ In addition to file-based ingestion, SearchFlow supports real-time streaming via
 Event Generator → Kafka (one topic per event type) → Kafka Consumer → DuckDB raw tables
 ```
 
+For a local consumer outside Compose, install `kafka_consumer/requirements.txt` and run `python -m kafka_consumer.src.main` from the repository root so the shared `warehouse` package is on the import path.
+
 **Configuration**: `KAFKA_BOOTSTRAP_SERVERS=kafka:9092`, consumer group `searchflow-consumers`.
 
 ---
