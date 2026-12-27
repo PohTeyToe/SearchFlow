@@ -26,7 +26,6 @@ const nav=async name=>{
 if(mobile&&!await p.getByRole("link",{name,exact:true}).isVisible())await button(/menu|navigation|sidebar/i);
 await click(p.getByRole("link",{name,exact:true}));
 };
-await p.clock.install({time:new Date("2026-12-27T14:22:25Z")});
 await p.route("**/*", r=>r.request().url().startsWith("http://127.0.0.1:4173/")?r.continue():r.abort());
 await p.goto("http://127.0.0.1:4173/",{timeout:30000});
 await p.getByText(/flight & hotel searches/i).first().waitFor({timeout:10000}).catch(()=>{});
@@ -63,13 +62,13 @@ await button(/^Clear$/);
 const q=p.getByPlaceholder(/Ask anything/i);
 await q.fill('Tell me about user_9999');await q.press("Enter");await wait(1300);
 if(!await p.getByText(/couldn.t find/i).count())problems.push("missing user");
-await p.keyboard.press("Escape");await wait(550);
+await p.keyboard.press("Escape");await p.getByTestId("palette-overlay").waitFor({state:"detached",timeout:6000});
 log(await p.evaluate(()=>[document.elementFromPoint(26,60).outerHTML.slice(0,450), document.querySelector('[data-testid=palette-overlay]')?.outerHTML.slice(0,350)]));
 await shot('closed');
-await nav("Dashboard");await wait(700);
+await nav("Dashboard");await wait(1200);await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await wait(750);await shot("lower");
 await click(p.getByRole("link",{name:/view all users/i}));await wait(500);
 log(p.url());
-await nav("Dashboard");await wait(900);await click(p.getByRole("link",{name:/Details/}));await wait(800);log(p.url());
+await nav("Dashboard");await wait(1200);await p.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));await wait(700);await click(p.getByRole("link",{name:/Details/}));await wait(800);log(p.url());
 log(JSON.stringify(problems));if(problems.length)throw Error(problems.join(" "));
 }finally{await browser.close()}
 })()
