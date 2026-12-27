@@ -76,3 +76,19 @@ def test_popularity_baseline_excludes_seen_items_and_holdout_labels():
     assert baseline["popular_recall_at_10"] == 1
     assert baseline["popular_ndcg_at_10"] == 1 / log2(3)
     assert trainer.popularity_baseline(pairs, held.iloc[:0]) == {}
+
+
+def test_training_logs_and_saves_both_results_before_refitting(monkeypatch, tmp_path):
+    import json
+    from unittest.mock import MagicMock
+
+    tracker = MagicMock()
+    monkeypatch.setattr(trainer, "mlflow", tracker)
+    monkeypatch.setattr(trainer, "load_training_data", lambda *args: (ratings(), "synthetic"))
+    model, _ = trainer.train_recommender(model_path=str(tmp_path / "models" / "recommendation"))
+    results = json.loads((tmp_path / "training_results/recommender_results.json").read_text())
+    logged = tracker.log_metrics.call_args.args[0]
+    for prefix in ("", "popular_"):
+        for metric in ("recall_at_10", "precision_at_10", "ndcg_at_10"):
+            assert logged[prefix + metric] == results[prefix + metric]
+    assert set(model.user_history["x"]) == {"A", "B", "C"}

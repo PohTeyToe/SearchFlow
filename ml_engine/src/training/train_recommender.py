@@ -8,6 +8,8 @@ trains collaborative + content-based models, and evaluates precision@10 + NDCG@1
 import json
 import os
 import sys
+from collections.abc import Iterable
+from itertools import islice
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -178,14 +180,12 @@ def split_interactions(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return pairs[~mask], pairs[mask]
 
 
-def evaluate_ranking(model: HybridRecommender, test: pd.DataFrame) -> dict[str, float]:
+def ranking_metrics(predictions: Iterable[tuple[str, list[str]]]) -> dict[str, float]:
     """With one held-out positive, recall at ten is the hit rate."""
     hits, gains = [], []
-    for row in test.itertuples():
-        result = model.predict(row.user_id, top_n=10)
-        predicted = [item["item_id"] for item in result.recommendations]
-        hits.append(row.item_id in predicted)
-        gains.append(ndcg_at_k(predicted, [row.item_id], k=10))
+    for target, predicted in predictions:
+        hits.append(target in predicted)
+        gains.append(ndcg_at_k(predicted, [target], k=10))
     if not hits:
         return {}
     return {
@@ -193,6 +193,25 @@ def evaluate_ranking(model: HybridRecommender, test: pd.DataFrame) -> dict[str, 
         "recall_at_10": float(np.mean(hits)),
         "ndcg_at_10": float(np.mean(gains)),
     }
+
+
+def evaluate_ranking(model: HybridRecommender, test: pd.DataFrame) -> dict[str, float]:
+    return ranking_metrics(
+        (row.item_id, [item["item_id"] for item in model.predict(row.user_id, top_n=10).recommendations])
+        for row in test.itertuples()
+    )
+
+
+def popularity_baseline(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, float]:
+    """Rank by distinct training users, breaking ties by item ID. Skip seen items."""
+    counts = train.groupby("item_id", sort=True).user_id.nunique()
+    ranked = counts.sort_values(ascending=False, kind="stable").index
+    seen = train[train.user_id.isin(test.user_id)].groupby("user_id").item_id.agg(set)
+    metrics = ranking_metrics(
+        (row.item_id, list(islice((item for item in ranked if item not in seen[row.user_id]), 10)))
+        for row in test.itertuples()
+    )
+    return {f"popular_{name}": value for name, value in metrics.items()}
 
 
 def train_recommender(
@@ -244,10 +263,12 @@ def train_recommender(
         recommender = HybridRecommender(n_factors=factors)
         recommender.fit(train_df, items_df, feature_cols)
         metrics = evaluate_ranking(recommender, test_df)
+        metrics.update(popularity_baseline(train_df, test_df))
         mlflow.log_params(params)
         if metrics:
             mlflow.log_metrics(metrics)
             print(f"  Recall@10: {metrics['recall_at_10']:.2%} on {len(test_df)} users")
+            print(f"  Most popular unseen items, same users: {metrics['popular_recall_at_10']:.2%}")
             # The saved model can use all the interactions after evaluation.
             all_pairs = pd.concat([train_df, test_df]).sort_index()
             recommender.fit(all_pairs, items_df, feature_cols)
