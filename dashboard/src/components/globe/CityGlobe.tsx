@@ -128,23 +128,26 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     >
       {/* Without a working graphics card the canvas stays empty and the cities would float in the air */}
       <span className="globe-body" />
-      {/* A canvas of its own for each globe. A second globe on the same one finds the first one's leftovers and loses its land. */}
-      <canvas
-        key={`${dark} ${reducedMotion} ${size}`}
-        ref={canvasRef}
-        width={size * 2}
-        height={size * 2}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerOut={handlePointerUp}
-        style={{
-          position: 'relative',
-          width: '100%',
-          height: '100%',
-          cursor: 'grab',
-        }}
-      />
+      {/*
+        A canvas of its own for each globe: a second globe on the same one finds the first one's leftovers and loses
+        its land. The library moves the canvas into a wrapper of its own, so the box around both is what gets replaced.
+      */}
+      <div key={`${dark} ${reducedMotion} ${size}`} style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <canvas
+          ref={canvasRef}
+          width={size * 2}
+          height={size * 2}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerOut={handlePointerUp}
+          style={{
+            width: '100%',
+            height: '100%',
+            cursor: 'grab',
+          }}
+        />
+      </div>
     </div>
   );
 }

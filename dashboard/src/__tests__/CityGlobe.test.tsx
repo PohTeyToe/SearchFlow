@@ -1,9 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import CityGlobe from '../components/globe/CityGlobe';
+import { useThemeStore } from '../stores';
 
 const { update } = vi.hoisted(() => ({ update: vi.fn() }));
-vi.mock('cobe', () => ({ default: () => ({ update, destroy: vi.fn() }) }));
+vi.mock('cobe', () => ({
+    default: (canvas: HTMLCanvasElement) => {
+        // Like the real one, it moves the canvas into a wrapper of its own and leaves it there
+        const wrapper = document.createElement('div');
+        canvas.parentElement!.insertBefore(wrapper, canvas);
+        wrapper.append(canvas);
+        return { update, destroy: vi.fn() };
+    },
+}));
 
 let report: (...visible: boolean[]) => void;
 let disconnect: ReturnType<typeof vi.fn>;
@@ -64,5 +73,19 @@ describe('CityGlobe', () => {
         fireEvent.pointerUp(canvas);
         drawsIn(3);
         expect(drawsIn(5)).toBe(0);
+    });
+
+    it('survives a change of theme and starts on a fresh canvas', () => {
+        const { container, unmount } = render(<CityGlobe />);
+        const before = container.querySelector('canvas');
+        act(() => useThemeStore.getState().toggleTheme());
+        const after = container.querySelector('canvas');
+        expect(after).not.toBeNull();
+        expect(after).not.toBe(before);
+        expect(container.querySelectorAll('canvas')).toHaveLength(1);
+        report(true);
+        expect(drawsIn(3)).toBe(3);
+        expect(() => unmount()).not.toThrow();
+        act(() => useThemeStore.getState().toggleTheme());
     });
 });
