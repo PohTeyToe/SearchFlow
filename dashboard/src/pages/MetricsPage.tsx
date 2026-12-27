@@ -4,6 +4,7 @@ import { MetricNumber } from '../components/motion/MetricNumber';
 import { Barcode } from '../components/dashboard/BagTag';
 import { LoadingRows, Notice } from '../components/ui/Notice';
 import { useDataQualityMetrics, useRecordCounts } from '../hooks';
+import { readableTable, readableTest } from '../services/readableTests';
 import { formatShare } from '../utils';
 import type { DataQualityMetric } from '../types';
 
@@ -77,19 +78,20 @@ export const MetricsPage: React.FC = () => {
                     </strong>
                 </div>
                 {totalTests > 0 && (
-                    <div className="stamps" aria-hidden="true">{testsByUrgency.map((m) => <span key={m.testName} title={m.testName}><Mark status={m.status} /></span>)}</div>
+                    <div className="stamps" aria-hidden="true">{testsByUrgency.map((m) => <span key={m.testName} title={readableTest(m.testName, m.model)}><Mark status={m.status} /></span>)}</div>
                 )}
                 {qualityLoading ? <LoadingRows label="Loading test results" /> : totalTests === 0 ? <Notice text="There is nothing to inspect yet." /> : (
                     <table className="list tests">
-                        <thead><tr><th>Test</th><th>Model</th><th className="num">Time</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Test</th><th>Table</th><th className="num">Time</th><th>Status</th></tr></thead>
                         <tbody>
                             {(showAll ? testsByUrgency : testsByUrgency.slice(0, Math.max(FIRST, failCount + warnCount))).map((metric) => (
                                 <tr key={metric.testName} className={metric.status}>
                                     <td>
-                                        <b>{metric.testName}</b>
+                                        <b>{readableTest(metric.testName, metric.model)}</b>
+                                        <code>{metric.testName}</code>
                                         {metric.message && <p>{metric.message}</p>}
                                     </td>
-                                    <td>{metric.model}</td>
+                                    <td>{readableTable(metric.model)}<code>{metric.model}</code></td>
                                     <td className="num">{metric.executionTime.toFixed(2)}s</td>
                                     <td><span className="verdict"><Mark status={metric.status} size={22} /> {metric.status}</span></td>
                                 </tr>
@@ -110,7 +112,7 @@ export const MetricsPage: React.FC = () => {
                         {(recordCounts || []).map((rc) => (
                             <li key={rc.table} className="bagtag">
                                 <Barcode text={rc.table} />
-                                <p className="bagtag-route"><b>{rc.table}</b><span>{rc.deltaPercent > 0 ? '▲ +' : rc.deltaPercent < 0 ? '▼ ' : ''}{rc.deltaPercent.toFixed(1)}%</span></p>
+                                <p className="bagtag-route"><b>{readableTable(rc.table)}</b><code>{rc.table}</code><span>{rc.deltaPercent > 0 ? '▲ +' : rc.deltaPercent < 0 ? '▼ ' : ''}{rc.deltaPercent.toFixed(1)}%</span></p>
                                 <p className="bagtag-code"><MetricNumber value={rc.count} /></p>
                             </li>
                         ))}

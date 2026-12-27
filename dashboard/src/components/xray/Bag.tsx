@@ -99,7 +99,7 @@ export const BagOutside = React.memo(({ id, place, hotel, nights, guests }: {
             <g transform="translate(158 54) rotate(-5)">
                 <rect width="96" height="38" rx="5" fill="#fff" />
                 <circle cx="10" cy="10" r="3.5" fill="#17191E" />
-                <text x="52" y="17" textAnchor="middle" className="mono" fontSize="15" fill="#17191E">{idNumber(id)}</text>
+                <text x="52" y="17" textAnchor="middle" className="mono" fontSize="12.5" fill="#17191E">{id.slice(0, 11)}</text>
                 <path d="M14 24v9M18 24v9M20 24v9M26 24v9M30 24v9M32 24v9M38 24v9M41 24v9M47 24v9M50 24v9M56 24v9M58 24v9M63 24v9M69 24v9M72 24v9M78 24v9M81 24v9" stroke="#17191E" strokeWidth="1.8" />
             </g>
         </svg>

@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
+import { useMediaQuery } from '../../hooks/useCustomHooks';
 import { bookings, type Booking, type BookingValues } from '../../model';
 import { clamp } from '../../utils';
 import { BagInside, BagOutside } from './Bag';
+import { applyEdit, changedFacts, type Edit } from './edits';
 import { ObjectIcon } from './objects';
-import { Outcome, type Guess } from './Outcome';
+import { Record as TrackRecord, Verdict, type Guess } from './Outcome';
 import { BAG, packBag, type Placed } from './pack';
 import { effect, featureOf, logit, pushes, showChance, showFact, type Reading } from './reading';
 import { SideLabels } from './SideLabels';
@@ -26,32 +28,33 @@ const PICKED: Record<number, { hint: string; after?: string }> = {
     4784: { hint: 'Picked example.', after: 'Picked as the worst miss where the guest canceled.' },
 };
 const SAMPLED = 'From a random sample that mirrors all test bookings.';
-const FIRST = [69723, 25334, 1149, 1260, 27468, 4784];
-const BELT: readonly Booking[] = [
-    ...FIRST.flatMap((line) => bookings.find((b) => b.line === line) ?? []),
-    ...bookings.filter((b) => !FIRST.includes(b.line)),
-];
+/** Bags that a hint compares with each other */
+const PAIRS = [[69723, 25334], [1149, 1260]];
+const placeOf = (b: Booking) => Number(b.id.replace(/\D/g, ''));
+const BELT: readonly Booking[] = [...bookings].sort((a, b) => placeOf(a) - placeOf(b));
 const last = BELT.length - 1;
 const NOTHING: Placed[] = [];
 const NAMED = 4;
 
-/** Sizes in pixels for a scanner window this wide */
-function measure(width: number) {
+/** Sizes in pixels for a scanner window this wide, with this much room from its middle to the right edge of the page */
+function measure(width: number, room = width) {
     const narrow = width < 560;
     const unit = narrow ? (width - 8) / BAG.w : clamp((width - 312) / (BAG.w - 40), 0.72, 1);
     return {
         narrow,
         width,
+        room,
         unit,
         height: Math.round(BAG.h * unit + (narrow ? 10 : 18)),
         /** Free space left and right of the bag */
         side: narrow ? 0 : (width - (BAG.w - 40) * unit) / 2,
-        pitch: Math.max(width, width / 2 + (BAG.w / 2) * unit + 50),
+        // While one bag is read, the next one waits just out of sight
+        pitch: Math.max(width, room + (BAG.w / 2) * unit + 12),
     };
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const show = (values: BookingValues) => (feature: string) => showFact(feature, values[feature as keyof BookingValues]);
+const show = (values: BookingValues) => (feature: string) => showFact(feature, values);
 const orderOf = (reading: Reading) => [...reading.factors].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map((f) => f.feature);
 
 /**
@@ -66,6 +69,9 @@ export const Scanner: React.FC = () => {
     const insideRef = useRef<HTMLDivElement>(null);
     const plateRef = useRef<HTMLDivElement>(null);
     const beltRef = useRef<HTMLDivElement>(null);
+    const verdictRef = useRef<HTMLDivElement>(null);
+    /** On phones and small tablets the answer and the next bag stay at the thumb */
+    const stacked = useMediaQuery('(max-width: 1023px)');
 
     const [size, setSize] = useState(() => measure(700));
     const [lane, setLane] = useState({ x: 0, y: 0 });
@@ -73,16 +79,17 @@ export const Scanner: React.FC = () => {
 
     // Position on the belt, counted in bags. The first case waits half way in.
     const belt = useRef({ pos: waiting, target: waiting, speed: 0, frame: 0, time: 0, held: false });
+    /** The bag in the window, and the one the belt is on its way to */
     const [index, setIndex] = useState(0);
+    const [aim, setAim] = useState(-1);
     const [started, setStarted] = useState(false);
     const [settled, setSettled] = useState(false);
     /** A slider is being dragged: things take their new size at once instead of easing towards it */
     const [sliding, setSliding] = useState(false);
     const [hovered, setHovered] = useState<string>();
     const [picked, setPicked] = useState<string>();
-    const [changes, setChanges] = useState<Record<string, Partial<BookingValues>>>({});
+    const [changes, setChanges] = useState<Record<string, Edit>>({});
     const [guesses, setGuesses] = useState<Record<string, Guess>>({});
-    const modelSaid = useRef(new Map<string, boolean>());
 
     const paint = useCallback(() => {
         const { pos } = belt.current;
@@ -123,6 +130,7 @@ export const Scanner: React.FC = () => {
         const b = belt.current;
         if (target !== b.target) setPicked(undefined);
         b.target = target;
+        setAim(target < 0 ? -1 : target);
         setHovered(undefined);
         if (reducedMotion()) {
             b.pos = target;
@@ -142,11 +150,25 @@ export const Scanner: React.FC = () => {
         travel(clamp(next, 0, last));
     }, [travel]);
 
+    // Counted from where the belt is going, not from the bag that happens to be passing, so quick presses all count
+    const move = useCallback((by: number) => {
+        const { target } = belt.current;
+        goTo(target < 0 ? 0 : target + by);
+    }, [goTo]);
+    /** The button that was pressed is about to disappear, so hand the keyboard on */
+    const focusScreen = () => screenRef.current?.focus({ preventScroll: true });
+    const focusVerdict = () => requestAnimationFrame(() => verdictRef.current?.focus({ preventScroll: true }));
+    const pull = () => {
+        goTo(0);
+        focusScreen();
+    };
+
     const startOver = useCallback(() => {
         setStarted(false);
         setChanges({});
         setGuesses({});
         travel(waiting);
+        screenRef.current?.focus({ preventScroll: true });
     }, [travel, waiting]);
 
     useLayoutEffect(() => {
@@ -158,7 +180,8 @@ export const Scanner: React.FC = () => {
             if (width === 0) return;
             const outer = root.getBoundingClientRect();
             const inner = screen.getBoundingClientRect();
-            setSize((old) => (old.width === width ? old : measure(width)));
+            const room = Math.round(outer.right - inner.left - width / 2);
+            setSize((old) => (old.width === width && old.room === room ? old : measure(width, room)));
             setLane((old) => {
                 const next = { x: inner.left - outer.left + width / 2, y: inner.bottom - outer.top };
                 return Math.abs(old.x - next.x) + Math.abs(old.y - next.y) < 0.5 ? old : next;
@@ -186,7 +209,7 @@ export const Scanner: React.FC = () => {
     // Dragging. The pointer is only captured once it moves, so a plain click still reaches the thing under it.
     const drag = useRef<{ x: number; pos: number; at: number; time: number; moved: boolean }>();
     const onPointerDown = (e: React.PointerEvent) => {
-        if (e.button !== 0 || !(e.target as Element).closest('[data-belt]') || (e.target as Element).closest('button')) return;
+        if (e.button !== 0 || !(e.target as Element).closest('[data-belt]')) return;
         drag.current = { x: e.clientX, pos: belt.current.pos, at: e.clientX, time: e.timeStamp, moved: false };
     };
     const onPointerMove = (e: React.PointerEvent) => {
@@ -234,38 +257,39 @@ export const Scanner: React.FC = () => {
 
     const onKeyDown = (e: React.KeyboardEvent) => {
         if (e.target !== e.currentTarget) return;
-        const next = {
-            ArrowRight: started ? index + 1 : 0, ArrowUp: started ? index + 1 : 0,
-            ArrowLeft: index - 1, ArrowDown: index - 1, Home: 0, End: last,
-            PageUp: index + 10, PageDown: index - 10,
-        }[e.key];
-        if (next === undefined) return;
+        const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+        if (by === undefined && e.key !== 'Home' && e.key !== 'End') return;
         e.preventDefault();
-        goTo(next);
+        if (by) move(by);
+        else goTo(e.key === 'Home' ? 0 : last);
     };
 
     const firstNear = Math.max(0, index - 1);
     const near = BELT.slice(firstNear, index + 3);
     const booking = BELT[index];
-    const change = changes[booking.id];
-    const valuesOf = useCallback((b: Booking): BookingValues => ({ ...b.values, ...changes[b.id] }), [changes]);
+    const valuesOf = useCallback((b: Booking): BookingValues => (changes[b.id] ? applyEdit(b.values, changes[b.id]) : b.values), [changes]);
+    const isChanged = (b?: Booking) => !!b && changedFacts(b.values, valuesOf(b)).length > 0;
     const values = valuesOf(booking);
-    const changed = (Object.keys(change ?? {}) as (keyof BookingValues)[]).filter((f) => values[f] !== booking.values[f]);
+    const changed = changedFacts(booking.values, values);
+    const untouched = changed.length === 0;
 
-    const { readings, failed, retry } = useReadings(near.map((b) => ({ id: b.id, values: valuesOf(b) })));
+    const { readings, originals, failed, stuck, retry } = useReadings(near.map((b) => ({ id: b.id, values: valuesOf(b), original: b.values })));
     // The order of the first reading, so that a change moves the other things as little as possible
     const orders = useRef(new Map<string, string[]>());
     // Packed once per reading, so moving a slider only touches the one bag it changes
     const packs = useRef(new WeakMap<Reading, Placed[]>());
-    const bags = useMemo(() => new Map([...readings].map(([id, reading]) => {
-        if (!orders.current.has(id)) orders.current.set(id, orderOf(reading));
+    const pack = (id: string, reading?: Reading) => {
+        if (!reading) return NOTHING;
+        if (!orders.current.has(id)) orders.current.set(id, orderOf(originals.get(id) ?? reading));
         const packed = packs.current.get(reading) ?? packBag(reading.factors, { order: orders.current.get(id) });
         packs.current.set(reading, packed);
-        return [id, packed];
-    })), [readings]);
+        return packed;
+    };
+    // A booking put back shows its own reading at once, not the last one of the changed booking
+    const readingOf = (b: Booking) => (isChanged(b) ? readings.get(b.id) : originals.get(b.id));
 
-    const reading = readings.get(booking.id);
-    const packed = bags.get(booking.id) ?? [];
+    const reading = readingOf(booking);
+    const packed = pack(booking.id, reading);
     const open = started && settled && !!reading;
     const chosen = picked ?? orders.current.get(booking.id)?.[0] ?? '';
     const chosenFactor = reading?.factors.find((f) => f.feature === chosen);
@@ -274,22 +298,50 @@ export const Scanner: React.FC = () => {
     const raising = reading?.factors.filter((f) => f.value >= 0).length ?? 0;
     const score = reading ? showChance(reading.chance) : '';
 
-    // What the model said when the guess was made, before any change
-    const known = BELT.filter((b) => guesses[b.id] && readings.has(b.id));
+    // Judged by what the model says about the booking as it was made, whatever is on the screen by now
+    const saidCanceled = (b: Booking) => (originals.get(b.id)?.chance ?? 0) > 0.5;
+    const guessed = BELT.filter((b) => guesses[b.id]);
     const tally = {
-        guesses: known.length,
-        you: known.filter((b) => (guesses[b.id] === 'canceled') === b.canceled).length,
-        model: known.filter((b) => modelSaid.current.get(b.id) === b.canceled).length,
+        guesses: guessed.length,
+        you: guessed.filter((b) => (guesses[b.id] === 'canceled') === b.canceled).length,
+        model: guessed.filter((b) => saidCanceled(b) === b.canceled).length,
     };
+
+    const { hint = SAMPLED, after } = PICKED[booking.line] ?? {};
+    const partner = PAIRS.find((pair) => pair.includes(booking.line))?.find((line) => line !== booking.line);
+    const note = !untouched
+        ? 'You changed this booking. What it says now is only what the model would say.'
+        : isChanged(BELT.find((b) => b.line === partner)) ? 'Picked example.' : (guesses[booking.id] && after) || hint;
 
     const setValue = (feature: string, value: number | string) => {
         setPicked(feature);
-        setChanges((old) => ({ ...old, [booking.id]: { ...old[booking.id], [feature]: value } }));
+        const key = feature === 'weekend_stay_ratio' ? 'weekendNights' : feature;
+        setChanges((old) => ({ ...old, [booking.id]: { ...old[booking.id], [key]: value } }));
     };
     const place = (i: number) => ({ left: i * size.pitch - (BAG.w * size.unit) / 2, width: BAG.w * size.unit });
     const bagRow = (draw: (b: Booking, i: number) => React.ReactNode) => near.map((b, n) => (
         <div key={b.id} className="on-belt" style={place(firstNear + n)}>{draw(b, firstNear + n)}</div>
     ));
+
+    const verdict = open && (
+        <Verdict
+            ref={verdictRef}
+            canceled={booking.canceled}
+            modelSaid={saidCanceled(booking)}
+            changed={!untouched}
+            guess={guesses[booking.id]}
+            onGuess={(guess) => {
+                setGuesses((old) => ({ ...old, [booking.id]: guess }));
+                focusVerdict();
+            }}
+            onUndo={() => {
+                setChanges((old) => ({ ...old, [booking.id]: {} }));
+                focusVerdict();
+            }}
+            onNext={stacked ? () => move(1) : undefined}
+            hasNext={aim < last}
+        />
+    );
 
     return (
         <section
@@ -318,21 +370,21 @@ export const Scanner: React.FC = () => {
             <div className="monitor-head">
                 <h2>{booking.id}</h2>
                 <p className="hotel">{booking.hotel}</p>
-                <p className="hint">{(guesses[booking.id] && PICKED[booking.line]?.after) || PICKED[booking.line]?.hint || SAMPLED}</p>
+                <p className="hint">{note}</p>
                 <p className="score" aria-live="polite">
                     {open ? <><strong>{score}<small>%</small></strong><span>chance of canceling</span></> : <><strong>?</strong><span>{started && !failed ? 'Reading the bag' : 'chance of canceling'}</span></>}
                 </p>
-                {changed.length > 0 && <p className="tape">Changed by you</p>}
+                {!untouched && <p className="tape">Changed by you</p>}
             </div>
 
             <div className="tunnel">
                 <div className="tunnel-top">
                     <span className="tunnel-name">Real past bookings</span>
                     <span className="keys">
-                        <button type="button" onClick={() => goTo(index - 1)} disabled={!started || index === 0} aria-label="Previous bag"><ArrowLeft /></button>
+                        <button type="button" onClick={() => move(-1)} aria-disabled={aim <= 0} aria-label="Previous bag"><ArrowLeft /></button>
                         <span>{index + 1} of {last + 1}</span>
-                        <button type="button" onClick={() => goTo(started ? index + 1 : 0)} disabled={index === last} aria-label="Next bag"><ArrowRight /></button>
-                        <button type="button" onClick={startOver} disabled={!started} aria-label="Start over"><RotateCcw /></button>
+                        <button type="button" onClick={() => (started ? move(1) : pull())} aria-disabled={aim === last} aria-label="Next bag"><ArrowRight /></button>
+                        <button type="button" onClick={startOver} aria-disabled={!started} aria-label="Start over"><RotateCcw /></button>
                     </span>
                 </div>
                 <div
@@ -359,12 +411,12 @@ export const Scanner: React.FC = () => {
                         </div>
                     )}
                     <div className="plate" ref={plateRef}>
-                        <div className="row" ref={insideRef} onClick={started ? undefined : () => goTo(0)}>
+                        <div className="row" ref={insideRef} onClick={started ? undefined : pull}>
                             {bagRow((b) => (
                                 <BagInside
                                     id={b.id}
                                     place={BELT.indexOf(b)}
-                                    packed={bags.get(b.id) ?? NOTHING}
+                                    packed={pack(b.id, readingOf(b))}
                                     named={NAMED}
                                     ranked={open && b === booking}
                                     active={open && b === booking ? hovered ?? chosen : undefined}
@@ -382,8 +434,8 @@ export const Scanner: React.FC = () => {
                     </div>
                     {failed && (
                         <div className="screen-note" role="alert">
-                            <p>The scanner could not start.</p>
-                            <button type="button" onClick={retry}>Try again</button>
+                            <p>{stuck ? 'Still no luck. A fresh copy of the page may help.' : 'The scanner could not start.'}</p>
+                            <button type="button" onClick={stuck ? () => window.location.reload() : retry}>{stuck ? 'Reload the page' : 'Try again'}</button>
                         </div>
                     )}
                 </div>
@@ -397,19 +449,19 @@ export const Scanner: React.FC = () => {
                             <ThingEditor
                                 key={`${booking.id}${chosen}`}
                                 factor={chosenFactor}
-                                value={values[chosen as keyof BookingValues]}
-                                original={booking.values[chosen as keyof BookingValues]}
+                                values={values}
+                                original={booking.values}
                                 onChange={(value) => setValue(chosen, value)}
                                 onSlide={setSliding}
                             />
-                            <ThingStrip factors={reading.factors} values={{ ...values }} changed={changed} chosen={chosen} onPick={setPicked} />
+                            <ThingStrip factors={reading.factors} values={values} changed={changed} chosen={chosen} onPick={setPicked} />
                             <p className="tray-note">Change anything. The chance shows what the model would say, not what the guest would have done.</p>
                         </>
                     ) : started ? (
                         <p className="tray-note">{failed ? 'Nothing can be read until the scanner runs.' : 'Reading the bag…'}</p>
                     ) : (
                         <div className="pull">
-                            <button type="button" onClick={() => goTo(0)}><ArrowLeft /> Pull the bag through</button>
+                            {!stacked && <button type="button" onClick={pull}><ArrowLeft /> Pull the bag through</button>}
                             <p>
                                 <span className="up"><ObjectIcon feature="lead_time" up size={34} /> raises the risk</span>
                                 <span className="down"><ObjectIcon feature="total_of_special_requests" up={false} size={34} /> lowers it</span>
@@ -431,18 +483,12 @@ export const Scanner: React.FC = () => {
                             texts={[`${showChance(reading.base)}%`, '▲', '▼', `${score}%`]}
                             names={['Start', `${raising} raise`, `${reading.factors.length - raising} lower`, 'Result']}
                         />
-                        <Outcome
-                            canceled={booking.canceled}
-                            chance={reading.chance}
-                            changed={changed.length > 0}
-                            guess={guesses[booking.id]}
-                            tally={tally}
-                            onGuess={(guess) => {
-                                modelSaid.current.set(booking.id, reading.chance > 0.5);
-                                setGuesses((old) => ({ ...old, [booking.id]: guess }));
-                            }}
-                            onUndo={() => setChanges((old) => ({ ...old, [booking.id]: {} }))}
-                        />
+                        <p className="sum-key">
+                            Start is what the model says before it looks at anything. <span className="up">▲ Orange</span> pushes the
+                            chance up, <span className="down">▼ blue</span> pushes it down.
+                        </p>
+                        {!stacked && verdict}
+                        <TrackRecord chance={reading.chance} tally={tally} />
                     </>
                 ) : (
                     <dl className="desk">
@@ -452,6 +498,21 @@ export const Scanner: React.FC = () => {
                     </dl>
                 )}
             </div>
+
+            {started && !stacked && (
+                <div className="wall-key" aria-hidden="true">
+                    <p className="up"><ObjectIcon feature="lead_time" up size={52} /> <span>Orange pushes the chance up</span></p>
+                    <p className="down"><ObjectIcon feature="total_of_special_requests" up={false} size={52} /> <span>Blue pushes it down</span></p>
+                    <p>Bigger pushes harder.</p>
+                    <p><b>Start{reading ? `, ${showChance(reading.base)}%` : ''}</b> is what the model says before it looks at anything.</p>
+                </div>
+            )}
+
+            {stacked && (verdict || !started) && (
+                <div className="thumb">
+                    {started ? verdict : <button type="button" className="thumb-pull" onClick={pull}><ArrowLeft /> Pull the bag through</button>}
+                </div>
+            )}
         </section>
     );
 };

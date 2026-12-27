@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import CityGlobe from '../components/globe/CityGlobe';
 
 const { update } = vi.hoisted(() => ({ update: vi.fn() }));
@@ -51,5 +51,18 @@ describe('CityGlobe', () => {
         unmount();
         expect(disconnect).toHaveBeenCalledOnce();
         expect(drawsIn(3)).toBe(0);
+    });
+
+    it('stops drawing once it has come to rest, and draws again while it is dragged', () => {
+        const { container } = render(<CityGlobe />);
+        report(true);
+        drawsIn(1000);
+        expect(drawsIn(5)).toBe(0);
+        const canvas = container.querySelector('canvas')!;
+        fireEvent.pointerDown(canvas, { clientX: 0 });
+        expect(drawsIn(5)).toBe(5);
+        fireEvent.pointerUp(canvas);
+        drawsIn(3);
+        expect(drawsIn(5)).toBe(0);
     });
 });

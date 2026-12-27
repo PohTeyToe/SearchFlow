@@ -4,6 +4,8 @@ import { MetricNumber } from '../components/motion/MetricNumber';
 import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
 import { Crowd } from '../components/charts/Crowd';
 import { LoadingRows, Notice } from '../components/ui/Notice';
+import { FunnelSteps } from '../components/dashboard/WeekFunnel';
+import { useMediaQuery } from '../hooks/useCustomHooks';
 import { useSearchFunnel, useTopQueries, useUserSegments } from '../hooks';
 import type { SearchFunnelData } from '../types';
 import { formatShare } from '../utils';
@@ -19,22 +21,20 @@ const tabs: { id: TabId; label: string }[] = [
 
 const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
 
-/** The same crowd as on the dashboard, sorted into the days it arrived on */
-const Days: React.FC<{ days: SearchFunnelData[] }> = ({ days }) => (
-        <ol className="days">
-            {days.map(({ date, searches, clicks, conversions }) => (
+/** One suitcase per search, sorted into the days it arrived on. Stacks side by side, or on a phone one strip per day. */
+const Days: React.FC<{ days: SearchFunnelData[]; strips: boolean }> = ({ days, strips }) => (
+    <ol className={strips ? 'days strips' : 'days'}>
+        {days.map(({ date, searches, clicks, conversions }) => {
+            const kinds = [
+                { count: conversions, className: 'k-booked' },
+                { count: clicks - conversions, className: 'k-clicked' },
+                { count: searches - clicks, className: 'k-left' },
+            ];
+            return (
                 <li key={date}>
                     <div>
                         {searches > 0 && clicks <= searches && conversions <= clicks && (
-                            <Crowd
-                                byRow
-                                columns={7}
-                                groups={[
-                                    { count: searches - clicks, className: 'k-left' },
-                                    { count: clicks - conversions, className: 'k-clicked' },
-                                    { count: conversions, className: 'k-booked' },
-                                ]}
-                            />
+                            strips ? <Crowd flow="rows" columns={20} groups={kinds} /> : <Crowd flow="stack" columns={7} groups={kinds.reverse()} />
                         )}
                     </div>
                     <b>{dayName(date)}</b>
@@ -42,13 +42,15 @@ const Days: React.FC<{ days: SearchFunnelData[] }> = ({ days }) => (
                     <span>{clicks} clicked</span>
                     <span>{conversions} booked</span>
                 </li>
-            ))}
-        </ol>
+            );
+        })}
+    </ol>
 );
 
 export const SearchAnalyticsPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState<TabId>('funnel');
-    const [byDay, setByDay] = useState(false);
+    const [plain, setPlain] = useState(false);
+    const phone = useMediaQuery('(max-width: 639px)');
 
     const { data: funnelData } = useSearchFunnel();
     const { data: topQueries } = useTopQueries();
@@ -80,20 +82,27 @@ export const SearchAnalyticsPage: React.FC = () => {
             {activeTab === 'funnel' && (
                 <section>
                     <h2>Booking Funnel</h2>
-                    <p className="lead">Search → Click → Book, last 7 days (UTC), including today so far</p>
+                    <p className="lead">Search → Click → Book, last 7 days (UTC), including today so far. One suitcase is one search.</p>
                     {funnel && funnelData && funnel.searches > 0 ? (
                         <>
-                            <AnimatedFunnel
-                                steps={[
-                                    { label: 'Searches', value: funnel.searches, color: 'var(--k-left)' },
-                                    { label: 'Clicks', value: funnel.clicks, color: 'var(--k-clicked)' },
-                                    { label: 'Conversions', value: funnel.conversions, color: 'var(--k-booked)' },
-                                ]}
-                            />
-                            <button type="button" className="button days-button" aria-expanded={byDay} onClick={() => setByDay(!byDay)}>
-                                {byDay ? 'Hide the days' : 'Sort them by day'}
-                            </button>
-                            {byDay && <Days days={funnelData} />}
+                            <div className="segments view" role="group" aria-label="Show the funnel as">
+                                <button type="button" aria-pressed={!plain} onClick={() => setPlain(false)}>Suitcases by day</button>
+                                <button type="button" aria-pressed={plain} onClick={() => setPlain(true)}>Plain bars</button>
+                            </div>
+                            {plain ? (
+                                <AnimatedFunnel
+                                    steps={[
+                                        { label: 'Searches', value: funnel.searches, color: 'var(--k-left)' },
+                                        { label: 'Clicks', value: funnel.clicks, color: 'var(--k-clicked)' },
+                                        { label: 'Conversions', value: funnel.conversions, color: 'var(--k-booked)' },
+                                    ]}
+                                />
+                            ) : (
+                                <>
+                                    <FunnelSteps funnel={funnel} />
+                                    <Days days={funnelData} strips={phone} />
+                                </>
+                            )}
                         </>
                     ) : funnel
                         ? <Notice text="No searches recorded in the last 7 days" />
@@ -115,13 +124,13 @@ export const SearchAnalyticsPage: React.FC = () => {
                                         <tr key={query.query}>
                                             <td>
                                                 <b>{query.query}</b>
-                                                <div style={{ width: `${(query.count / mostSearched) * 100}%` }}>
-                                                    <Crowd columns={query.count} groups={[{ count: clicked, className: 'k-booked' }, { count: query.count - clicked, className: 'k-left' }]} />
+                                                <div style={{ width: phone ? undefined : `${(query.count / mostSearched) * 100}%` }}>
+                                                    <Crowd {...(phone ? { flow: 'rows', columns: 20 } as const : { columns: query.count })} groups={[{ count: clicked, className: 'k-booked' }, { count: query.count - clicked, className: 'k-left' }]} />
                                                 </div>
                                             </td>
-                                            <td className="num">{query.count.toLocaleString()}</td>
-                                            <td className="num">{query.avgPosition.toFixed(1)}</td>
-                                            <td className="num"><strong>{(query.clickRate * 100).toFixed(0)}%</strong></td>
+                                            <td className="num" data-name="Count">{query.count.toLocaleString()}</td>
+                                            <td className="num" data-name="Avg position">{query.avgPosition.toFixed(1)}</td>
+                                            <td className="num" data-name="Click rate"><strong>{(query.clickRate * 100).toFixed(0)}%</strong></td>
                                         </tr>
                                     );
                                 })}
@@ -142,7 +151,7 @@ export const SearchAnalyticsPage: React.FC = () => {
                             {userSegments.map((segment) => (
                                 <li key={segment.segmentId}>
                                     <h3>{segment.name}</h3>
-                                    <div className="trolley"><Crowd byRow columns={30} groups={[{ count: segment.userCount, className: 'k-clicked' }]} /></div>
+                                    <div className="trolley"><Crowd flow="stack" columns={30} groups={[{ count: segment.userCount, className: 'k-clicked' }]} /></div>
                                     <div className="figures">
                                         <p><span className="label">Users</span><strong>{segment.userCount.toLocaleString()}</strong></p>
                                         <p><span className="label">Searches each</span><strong>{segment.avgSearches.toFixed(1)}</strong></p>

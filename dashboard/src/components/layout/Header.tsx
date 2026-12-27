@@ -19,7 +19,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu, origin }) => {
 
     return (
         <>
-            <p className="origin">{origin ?? <><strong>Demo: simulated data.</strong> No real travelers or bookings.</>}</p>
+            <p className="origin">{origin ?? <><strong>This page: simulated data.</strong> No real travelers or bookings on it.</>}</p>
             <header className="bar">
                 {onOpenMenu && (
                     <button type="button" className="bar-icon" onClick={onOpenMenu} aria-label="Open menu"><Menu /></button>

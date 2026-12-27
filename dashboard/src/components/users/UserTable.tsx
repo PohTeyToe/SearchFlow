@@ -1,15 +1,15 @@
-import React, { useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { churnRiskLevel, describeFactor, formatRelativeTime } from '../../utils';
 import { useMediaQuery } from '../../hooks/useCustomHooks';
-import type { User } from '../../types';
+import type { User, UserSegment2 } from '../../types';
 import { ObjectIcon } from '../xray/objects';
 import { Notice } from '../ui/Notice';
 import { BagReport } from './BagReport';
 import { ChurnBadge } from './ChurnBadge';
 import { RiskSpread } from './RiskSpread';
-import { SEGMENT_LABELS } from './segments';
+import { SEGMENT_LABELS, SEGMENT_RULES } from './segments';
 
 interface UserTableProps {
     users: User[];
@@ -58,6 +58,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
     const [params, setParams] = useSearchParams();
     const [search, setSearch] = useState('');
     const [segmentFilter, setSegmentFilter] = useState<string>('all');
+    const searchRef = useRef<HTMLInputElement>(null);
     const [highOnly, setHighOnly] = useState(false);
     const [sortField, setSortField] = useState<SortField>('riskScore');
     const [sortDir, setSortDir] = useState<SortDirection>('desc');
@@ -137,7 +138,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                     <div className="filters">
                         <label className="field">
                             <Search />
-                            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search users..." aria-label="Search users" />
+                            <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search users..." aria-label="Search users" />
                         </label>
                         <div className="segments" role="group" aria-label="Segment">
                             {SEGMENT_FILTERS.map((seg) => (
@@ -150,6 +151,12 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                             <input type="checkbox" checked={highOnly} onChange={(e) => setHighOnly(e.target.checked)} /> High score only
                         </label>
                     </div>
+
+                    <p className="segment-rule">
+                        {segmentFilter === 'all'
+                            ? <><b>Inactive</b> means: {SEGMENT_RULES.at_risk.toLowerCase()} Pick a segment to see its rule.</>
+                            : <><b>{segmentLabel}:</b> {SEGMENT_RULES[segmentFilter as UserSegment2]}</>}
+                    </p>
 
                     <div className="list-head">
                         <p role="status">
@@ -174,7 +181,8 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         )}
                     </div>
 
-                    {stacked && !openInRow && report}
+                    {/* Not above an empty list, where it would hide that nobody matches */}
+                    {stacked && !openInRow && (!selected || filtered.includes(selected)) && report}
 
                     {filtered.length > 0 ? (
                         <table className="list">
@@ -235,7 +243,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                         <Notice
                             text={emptyMessage}
                             action={users.length > 0 && (
-                                <button type="button" className="button" onClick={() => { setSearch(''); setSegmentFilter('all'); setHighOnly(false); }}>Clear filters</button>
+                                <button type="button" className="button" onClick={() => { setSearch(''); setSegmentFilter('all'); setHighOnly(false); searchRef.current?.focus(); }}>Clear filters</button>
                             )}
                         />
                     )}

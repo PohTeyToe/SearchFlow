@@ -8,9 +8,24 @@ import type { SearchFunnelData } from '../../types';
 import { formatShare } from '../../utils';
 import type { summarizeFunnel } from '../../utils/funnel';
 
+type Funnel = ReturnType<typeof summarizeFunnel>;
+
+/** How much of a step is lost before the next one. A real feed can have more clicks than searches. */
+const loss = (before: number, after: number, name: string) =>
+    before === 0 ? undefined : after <= before ? `${formatShare(before - after, before, 0)} drop-off` : `more than one per ${name}`;
+
+/** The three counts, each with the colour of its suitcases */
+export const FunnelSteps: React.FC<{ funnel: Funnel }> = ({ funnel: { searches, clicks, conversions } }) => (
+    <ol className="week-steps short">
+        <li className="k-left"><span>Searches</span><strong>{searches.toLocaleString()}</strong></li>
+        <li className="k-clicked"><span>Clicks</span><strong>{clicks.toLocaleString()}</strong><small>{loss(searches, clicks, 'search')}</small></li>
+        <li className="k-booked"><span>Conversions</span><strong>{conversions.toLocaleString()}</strong><small>{loss(clicks, conversions, 'click')}</small></li>
+    </ol>
+);
+
 interface WeekFunnelProps {
     days: SearchFunnelData[];
-    funnel: ReturnType<typeof summarizeFunnel>;
+    funnel: Funnel;
     /** How the gap is worked out, in a sentence */
     gap: string;
 }
@@ -34,11 +49,11 @@ export const WeekFunnel: React.FC<WeekFunnelProps> = ({ days, funnel, gap }) => 
                 </li>
                 <li className="k-clicked">
                     <span>Clicks</span><strong>{clicks.toLocaleString()}</strong>
-                    <small>{clicks <= searches ? `${formatShare(searches - clicks, searches, 0)} drop-off` : 'more than one per search'}</small>
+                    <small>{loss(searches, clicks, 'search')}</small>
                 </li>
                 <li className="k-booked">
                     <span>Bookings</span><strong>{conversions.toLocaleString()}</strong>
-                    {clicks > 0 && conversions <= clicks && <small>{formatShare(clicks - conversions, clicks, 0)} drop-off</small>}
+                    {clicks > 0 && <small>{loss(clicks, conversions, 'click')}</small>}
                     <small><MetricNumber value={bookingRate} format={(n) => formatShare(n, 100)} /> search-to-booking rate</small>
                     <AnimatedSparkline data={days.filter((d) => d.searches > 0).map((d) => (d.conversions / d.searches) * 100)} color="currentColor" width={110} />
                 </li>

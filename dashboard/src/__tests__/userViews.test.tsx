@@ -103,6 +103,28 @@ describe('Users page', () => {
         expect(screen.getByText('Bag of user_3')).toBeInTheDocument();
     });
 
+    it('explains what Inactive means, and each segment once it is picked', async () => {
+        renderAt('/users');
+        await screen.findByText('3 of 3 users');
+        expect(screen.getByText(/booked before, and away for more than 30 days/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'New User' }));
+        expect(screen.getByText(/first time in the last 7 days/)).toBeInTheDocument();
+    });
+
+    it('does not leave an open bag above a list that matches nobody on a phone', async () => {
+        const original = window.matchMedia;
+        window.matchMedia = ((query: string) => ({ ...original(query), matches: query.includes('max-width') })) as typeof window.matchMedia;
+        try {
+            renderAt('/users?user=user_2');
+            expect(await screen.findByText('Bag of user_2')).toBeInTheDocument();
+            fireEvent.change(screen.getByPlaceholderText('Search users...'), { target: { value: 'zzz' } });
+            expect(screen.getByText('No users match "zzz"')).toBeInTheDocument();
+            expect(screen.queryByText('Bag of user_2')).not.toBeInTheDocument();
+        } finally {
+            window.matchMedia = original;
+        }
+    });
+
     it('shows the sort direction and sorts from the keyboard-reachable header', async () => {
         renderAt('/users');
         await screen.findByText('3 of 3 users');

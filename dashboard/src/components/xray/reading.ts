@@ -1,5 +1,6 @@
 import type { ScoreFactor } from '../../types';
-import { features, type Explanation, type FeatureId } from '../../model';
+import { features, type BookingValues, type Explanation, type FeatureId } from '../../model';
+import { weekendNights } from './edits';
 
 /**
  * What the scanner shows for one booking. `value` of a factor is the model's own contribution in log-odds.
@@ -22,8 +23,12 @@ const WORDS: Record<string, string> = {
     'No Deposit': 'No deposit',
     'Transient-Party': 'Transient, part of a party',
 };
-export const showFact = (id: string, value: number | string) => {
-    const text = featureOf(id).show(value);
+export const showFact = (id: string, values: BookingValues) => {
+    if (id === 'weekend_stay_ratio') {
+        const nights = values.total_stay_nights;
+        return nights > 0 ? `${weekendNights(values)} of ${nights} night${nights === 1 ? '' : 's'}` : 'No nights';
+    }
+    const text = featureOf(id).show(values[id as FeatureId]);
     return WORDS[text] ?? text;
 };
 

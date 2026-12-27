@@ -22,6 +22,10 @@ const MARKERS: Marker[] = [
   { location: [51.18, -115.57], size: 0.04 },  // Banff
 ];
 
+/** Frames of turning, and frames that are drawn in any case */
+const TURNS = 600;
+const SETTLE = 90;
+
 interface CityGlobeProps {
   size?: number;
   className?: string;
@@ -32,6 +36,8 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
   const phiRef = useRef(0);
   const pointerDown = useRef(false);
   const pointerX = useRef(0);
+  /** Starts drawing again after a rest */
+  const wake = useRef(() => {});
   const reducedMotion = useReducedMotion();
   const dark = useThemeStore((state) => state.resolvedTheme === 'dark');
 
@@ -40,7 +46,9 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     if (!canvas) return;
 
     let animationId = 0;
+    let inView = false;
     let turns = 0;
+    let drawn = 0;
 
     const globe = createGlobe(canvas, {
       devicePixelRatio: 2,
@@ -51,27 +59,34 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       dark: 1,
       diffuse: 1.2,
       mapSamples: 16000,
-      mapBrightness: 5,
-      baseColor: [0.3, 0.33, 0.38],
+      mapBrightness: dark ? 9 : 5,
+      baseColor: dark ? [0.42, 0.45, 0.5] : [0.3, 0.33, 0.38],
       markerColor: [1, 0.79, 0.12],
-      glowColor: dark ? [0.09, 0.1, 0.12] : [0.93, 0.95, 0.93],
+      glowColor: dark ? [0.34, 0.36, 0.4] : [0.93, 0.95, 0.93],
       markers: MARKERS,
     });
 
     function animate() {
+      animationId = 0;
       // Turns for about ten seconds, then rests until someone drags it
-      if (!pointerDown.current && !reducedMotion && turns++ < 600) {
-        phiRef.current += 0.003;
-      }
+      const turning = !pointerDown.current && !reducedMotion && turns++ < TURNS;
+      if (turning) phiRef.current += 0.003;
       globe.update({ phi: phiRef.current });
-      animationId = requestAnimationFrame(animate);
+      // At rest nothing changes, so nothing is drawn. The first frames always are: the map arrives a moment later.
+      if (turning || pointerDown.current || drawn++ < SETTLE) draw();
     }
+    function draw() {
+      if (inView && !animationId) animationId = requestAnimationFrame(animate);
+    }
+    wake.current = draw;
 
     // Without a graphics card every frame costs a lot of CPU, enough to stall leaving the page,
     // so draw only while the globe is in view
     const observer = new IntersectionObserver((entries) => {
       cancelAnimationFrame(animationId);
-      if (entries.at(-1)?.isIntersecting) animationId = requestAnimationFrame(animate);
+      animationId = 0;
+      inView = !!entries.at(-1)?.isIntersecting;
+      draw();
     });
     observer.observe(canvas);
 
@@ -84,6 +99,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
 
   const handlePointerDown = (e: React.PointerEvent) => {
     pointerDown.current = true;
+    wake.current();
     pointerX.current = e.clientX;
   };
 
@@ -109,6 +125,8 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
         aspectRatio: '1',
       }}
     >
+      {/* Without a working graphics card the canvas stays empty and the cities would float in the air */}
+      <span className="globe-body" />
       <canvas
         ref={canvasRef}
         width={size * 2}
@@ -118,6 +136,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
         onPointerUp={handlePointerUp}
         onPointerOut={handlePointerUp}
         style={{
+          position: 'relative',
           width: '100%',
           height: '100%',
           cursor: 'grab',

@@ -10,9 +10,9 @@ describe('themeStore', () => {
     });
   });
 
-  it('has correct default state', () => {
-    const state = useThemeStore.getState();
-    expect(state.theme).toBe('system');
+  it('starts in the light theme for someone who never chose one', () => {
+    // The state before any test or visitor touched it
+    expect(useThemeStore.getInitialState()).toMatchObject({ theme: 'light', resolvedTheme: 'light' });
   });
 
   it('setTheme updates theme and resolvedTheme', () => {

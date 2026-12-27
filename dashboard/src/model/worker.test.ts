@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { bookings, explain, load, type BookingValues, type Explanation } from './index'
+import { bookings, explain, load, PATIENCE, type BookingValues, type Explanation } from './index'
 
 test('retries a failed load and snapshots quick edits before the worker is ready', async () => {
   let starts = 0
@@ -33,6 +33,34 @@ test('retries a failed load and snapshots quick edits before the worker is ready
     expect(order).toEqual([0.01, 0.02, 0.03, 0.04])
     expect(bookings[0].values.lead_time).toBe(15)
   } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('gives up on a download that never answers, and a later call starts afresh', async () => {
+  vi.resetModules()
+  const model = await import('./index')
+  vi.useFakeTimers()
+  let starts = 0
+  const stopped = vi.fn()
+  vi.stubGlobal('Worker', class {
+    onmessage!: (event: { data: 'ready' }) => void
+    terminate = stopped
+    constructor() {
+      if (++starts > 1) queueMicrotask(() => this.onmessage({ data: 'ready' }))
+    }
+  })
+  try {
+    const first = expect(model.load()).rejects.toThrow('took too long')
+    await vi.advanceTimersByTimeAsync(PATIENCE + 1)
+    await first
+    expect(stopped).toHaveBeenCalledOnce()
+    await model.load()
+    await vi.advanceTimersByTimeAsync(PATIENCE * 2) // an answered download must not time out later
+    expect(stopped).toHaveBeenCalledOnce()
+    expect(starts).toBe(2)
+  } finally {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   }
 })

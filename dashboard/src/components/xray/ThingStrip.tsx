@@ -1,4 +1,5 @@
 import React from 'react';
+import type { BookingValues } from '../../model';
 import type { ScoreFactor } from '../../types';
 import { ObjectIcon } from './objects';
 import { effect, featureOf, showFact } from './reading';
@@ -7,7 +8,7 @@ import { Push } from './SideLabels';
 interface ThingStripProps {
     /** In the fixed order of the model, so a thing is always found in the same place */
     factors: ScoreFactor[];
-    values: Record<string, number | string>;
+    values: BookingValues;
     changed: string[];
     chosen: string;
     onPick: (feature: string) => void;
@@ -26,7 +27,7 @@ export const ThingStrip: React.FC<ThingStripProps> = ({ factors, values, changed
                     type="button"
                     data-tray={f.feature}
                     aria-pressed={f.feature === chosen}
-                    aria-label={`${spec.label}: ${showFact(f.feature, values[f.feature])}, ${effect(f.value)}${changed.includes(f.feature) ? ', changed' : ''}`}
+                    aria-label={`${spec.label}: ${showFact(f.feature, values)}, ${effect(f.value)}${changed.includes(f.feature) ? ', changed' : ''}`}
                     title={spec.label}
                     className={changed.includes(f.feature) ? 'changed' : ''}
                     onClick={() => onPick(f.feature)}
