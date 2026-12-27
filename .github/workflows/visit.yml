@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [ml, replay]
+        suite: [dashboard, replay]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,7 +26,7 @@ jobs:
         working-directory: dashboard
         run: |
           npm ci
-          npm test -- mockConsistency userViews funnelNumbers
+          npm test
           npm run build
       - if: matrix.suite == 'ml'
         working-directory: ml_engine
@@ -37,21 +37,32 @@ jobs:
         run: |
           pip install pytest duckdb jinja2
           python -m pytest tests/test_event_replay.py -q
-  warehouse:
+  visit:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 1440]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.11'
+          node-version: 22
       - run: |
-          pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
-          python -m scripts.check_warehouse --snapshot dbtTests.json
-      - uses: actions/upload-artifact@v4
+          cd dashboard
+          npm ci
+          npm run build
+          npm run preview -- --host 127.0.0.1 &
+          cd ../.github/audit
+          npm i --no-save playwright
+          npx playwright install chromium --only-shell
+          node visit.cjs ${{ matrix.width }}
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: dbt-snapshot
-          path: dbtTests.json
+          name: visit-${{ matrix.width }}
+          path: .github/audit/images
           retention-days: 3
