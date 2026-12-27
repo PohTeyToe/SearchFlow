@@ -4,7 +4,7 @@ import { AVERAGE_BOOKING_VALUE } from '../utils/funnel';
 /**
  * The demo's simulated traffic: a fixed set of travelers and everything they did in the last 60 days.
  * Every figure in the dashboard is counted from this one list, so the pages cannot disagree.
- * The dates move with the calendar. Within a UTC day the past never changes, and events planned for
+ * Each UTC date has its own seed. A finished day never changes, and events planned for
  * later today only appear when their time comes.
  */
 
@@ -68,20 +68,17 @@ interface Traveler {
 /** What a traveler is like. The segment is not set here: it follows from what they did. */
 interface Habit {
     share: number;
-    /** Days ago, [earliest, latest] */
-    first: [number, number];
-    last: [number, number];
-    sessions: [number, number];
+    dailyChance: number;
     clickRate: number;
     bookingRate: number;
-    booksOnce?: boolean;
+    bookingCycle?: number;
 }
 
 const HABITS: Habit[] = [
-    { share: 0.17, first: [40, 59], last: [0, 8], sessions: [7, 14], clickRate: 0.46, bookingRate: 0.2 },
-    { share: 0.17, first: [0, 6], last: [0, 3], sessions: [1, 3], clickRate: 0.3, bookingRate: 0.07 },
-    { share: 0.22, first: [46, 59], last: [32, 45], sessions: [2, 5], clickRate: 0.22, bookingRate: 0, booksOnce: true },
-    { share: 0.44, first: [12, 59], last: [0, 16], sessions: [3, 9], clickRate: 0.26, bookingRate: 0.05 },
+    { share: 0.17, dailyChance: 0.18, clickRate: 0.46, bookingRate: 0.2 },
+    { share: 0.17, dailyChance: 0.025, clickRate: 0.3, bookingRate: 0.07 },
+    { share: 0.22, dailyChance: 0.04, clickRate: 0.22, bookingRate: 0, bookingCycle: 52 },
+    { share: 0.44, dailyChance: 0.12, clickRate: 0.26, bookingRate: 0.05 },
 ];
 
 function planTraffic(today: number) {
@@ -89,26 +86,26 @@ function planTraffic(today: number) {
     const events: TrafficEvent[] = [];
 
     for (let id = FIRST_ID; id < FIRST_ID + TRAVELERS; id++) {
-        const rng = seededRandom(id + 3000);
-        const whole = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
-        const pick = <T,>(items: T[]) => items[Math.floor(rng() * items.length)];
-
+        // Identity and preferences are stable even when the oldest date rolls off.
+        const identity = seededRandom(id + 3000);
+        const home = (items: string[]) => items[Math.floor(identity() * items.length)];
         const userId = `user_${id}`;
-        travelers.set(userId, { userId, city: pick(CITIES), platform: pick(PLATFORMS) });
+        travelers.set(userId, { userId, city: home(CITIES), platform: home(PLATFORMS) });
+        let roll = identity();
+        const habit = HABITS.find(h => (roll -= h.share) < 0) ?? HABITS[HABITS.length - 1];
+        const favorites = Array.from({ length: 1 + Math.floor(identity() * 3) },
+            () => DESTINATIONS[Math.floor(identity() ** 1.6 * DESTINATIONS.length)]);
 
-        let roll = rng();
-        const habit = HABITS.find((h) => (roll -= h.share) < 0) ?? HABITS[HABITS.length - 1];
-        const first = whole(...habit.first);
-        const last = Math.min(first, whole(...habit.last));
-        // Squaring favors the start of the list, so some destinations are more popular than others
-        const favorites = Array.from({ length: whole(1, 3) }, () => DESTINATIONS[Math.floor(rng() ** 1.6 * DESTINATIONS.length)]);
+        for (let day = today - 59 * DAY; day <= today; day += DAY) {
+            const date = day / DAY;
+            const rng = seededRandom(date * TRAVELERS + id);
+            const bookingDay = habit.bookingCycle !== undefined && (date + id) % habit.bookingCycle === 0;
+            if (!bookingDay && rng() >= habit.dailyChance) continue;
 
-        const sessionDays = Array.from({ length: whole(...habit.sessions) }, (_, i) =>
-            i === 0 ? first : i === 1 ? last : whole(last, first));
-        const bookingSession = habit.booksOnce ? whole(0, sessionDays.length - 1) : -1;
-
-        sessionDays.forEach((daysAgo, sessionIndex) => {
-            let time = today - daysAgo * DAY + rng() * (DAY - 60 * MINUTE);
+            // One session per traveler per date. Reserve time to finish before midnight.
+            const whole = (low: number, high: number) => low + Math.floor(rng() * (high - low + 1));
+            const pick = <T,>(items: T[]) => items[Math.floor(rng() * items.length)];
+            let time = day + whole(0, DAY - 60 * MINUTE);
             const add = (type: ActivityEvent['type'], description: string, search?: TrafficEvent['search']) => {
                 events.push({ userId, type, description, time, timestamp: new Date(time).toISOString(), search });
                 return search;
@@ -118,7 +115,7 @@ function planTraffic(today: number) {
             let clicks = 0;
             let booked = false;
             for (let i = 0; i < searches && !booked; i++) {
-                const mustBook = sessionIndex === bookingSession && i === searches - 1;
+                const mustBook = bookingDay && i === searches - 1;
                 const destination = rng() < 0.8 ? pick(favorites) : undefined;
                 const query = destination ? pick(destination.queries) : pick(OPEN_QUERIES);
                 const clicked = mustBook || rng() < habit.clickRate;
@@ -130,20 +127,20 @@ function planTraffic(today: number) {
                     destination: destination?.name,
                     clickedDestination: target?.name,
                 });
-                time += 0.5 * MINUTE + rng() * (MAX_CLICK_DELAY - 0.5 * MINUTE);
+                time += whole(0.5 * MINUTE, MAX_CLICK_DELAY);
                 if (!target || !search) continue;
                 search.clickedAt = time;
 
                 clicks++;
                 add('click', `Opened the ${target.listing}`);
-                time += (2 + rng() * 5) * MINUTE;
+                time += whole(2 * MINUTE, 7 * MINUTE);
                 if (mustBook || rng() < habit.bookingRate) {
                     add('booking', target.booking);
                     booked = true;
                 }
             }
             if (!booked) add('abandonment', clicks === 0 ? 'Left the search results without clicking' : 'Left without booking');
-        });
+        }
     }
 
     events.sort((a, b) => a.time - b.time);
@@ -254,6 +251,7 @@ export interface TravelerActivity extends Traveler {
     /** Oldest first, never empty */
     events: TrafficEvent[];
     searches: number;
+    clicks: number;
     bookings: number;
     lastActive: number;
 }
@@ -285,6 +283,7 @@ export function travelerActivity(now = Date.now()): TravelerActivity[] {
             segment: segmentOf(own, now),
             events: own,
             searches: ofType(own, 'search').length,
+            clicks: ofType(own, 'click').length,
             bookings: ofType(own, 'booking').length,
             lastActive: own[own.length - 1].time,
         }] : [];
