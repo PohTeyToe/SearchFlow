@@ -1,0 +1,48 @@
+"""Synthetic interactions for ranking evaluation and serving."""
+
+import pandas as pd
+from src.models.recommendation import HybridRecommender
+from src.training import train_recommender as trainer
+
+
+def ratings() -> pd.DataFrame:
+    return pd.DataFrame(
+        [(user, item, score) for user in ("x", "y", "z")
+         for item, score in [("A", 1), ("A", 5), ("B", 3), ("C", 1)]]
+        + [("one", "A", 5), ("lonely", "D", 1)],
+        columns=["user_id", "item_id", "rating"],
+    )
+
+
+def test_holdout_hides_pairs_not_entire_users():
+    train, test = trainer.split_interactions(ratings())
+    assert len(test) > 0
+    assert test.user_id.is_unique
+    assert set(test.user_id) <= {"x", "y", "z"}
+    assert set(test.user_id) <= set(train.user_id)
+    assert set(test.item_id) <= set(train.item_id)
+    assert test.rating.ge(3).all()
+    assert train.merge(test, on=["user_id", "item_id"]).empty
+    assert len(train) + len(test) == 11
+    assert pd.concat([train, test]).query("item_id == 'A'").rating.eq(5).all()
+    again = trainer.split_interactions(ratings().iloc[::-1])
+    for first, second in zip((train, test), again, strict=True):
+        pd.testing.assert_frame_equal(first, second)
+
+
+def test_ranking_does_not_repeat_training_items():
+    data = ratings()
+    features = trainer.generate_item_features(["A", "B", "C", "D"])
+    model = HybridRecommender(n_factors=2)
+    model.fit(data, features, [c for c in features if c != "item_id"])
+    items = [r["item_id"] for r in model.predict("x").recommendations]
+    assert items == ["D"]
+
+
+def test_content_comes_from_item_text_and_is_order_independent():
+    names = ["Paris", "Paris hotels", "Tokyo"]
+    features = trainer.generate_item_features(names).set_index("item_id")
+    reversed_features = trainer.generate_item_features(names[::-1]).set_index("item_id")
+    pd.testing.assert_frame_equal(features, reversed_features.loc[names])
+    scores = features @ features.loc["Paris"]
+    assert scores["Paris hotels"] > scores["Tokyo"]
