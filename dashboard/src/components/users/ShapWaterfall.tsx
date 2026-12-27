@@ -36,7 +36,7 @@ export const ShapWaterfall: React.FC<ShapWaterfallProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full">
                     <div>
                         <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                            What drives this churn score?
+                            What drives this cancellation score?
                         </h3>
                         <p className="text-sm text-[var(--text-muted)] mt-1">
                             Base: {(baseValue * 100).toFixed(0)}% &rarr; Final: {(finalPrediction * 100).toFixed(0)}%

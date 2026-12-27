@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
-import { AnimatedNumber } from '../motion/AnimatedNumber';
+import { MetricNumber } from '../motion/MetricNumber';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { formatShare } from '../../utils';
 
@@ -75,7 +75,7 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
                     backgroundColor: step.color,
                   }}
                   initial={{ width: 0 }}
-                  animate={inView ? { width: `${pct}%` } : { width: 0 }}
+                  animate={inView || reducedMotion ? { width: `${pct}%` } : { width: 0 }}
                   transition={
                     reducedMotion
                       ? { duration: 0 }
@@ -85,10 +85,9 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
               </div>
 
               {/* Value */}
-              <AnimatedNumber
+              <MetricNumber
                 value={step.value}
                 className="text-sm font-medium"
-                duration={0.8}
               />
             </div>
           </div>

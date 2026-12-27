@@ -7,7 +7,7 @@ import { SkeletonTable } from '../components/ui';
 import { formatShare } from '../utils';
 import { Users, AlertTriangle, TrendingDown } from 'lucide-react';
 import { GradientBorder } from '../components/effects/GradientBorder';
-import { AnimatedNumber } from '../components/motion/AnimatedNumber';
+import { MetricNumber } from '../components/motion/MetricNumber';
 
 export const UsersPage: React.FC = () => {
     const { data: users } = useQuery({
@@ -24,7 +24,7 @@ export const UsersPage: React.FC = () => {
     return (
         <MainLayout
             title="Users"
-            subtitle="Monitor churn risk and user segments"
+            subtitle="Monitor cancellation risk and user segments"
         >
             {/* Stat cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -42,10 +42,9 @@ export const UsersPage: React.FC = () => {
                                     Total Users
                                 </p>
                                 <div className="mt-1">
-                                    <AnimatedNumber
+                                    <MetricNumber
                                         value={users?.length}
                                         className="text-3xl font-bold"
-                                        duration={1}
                                     />
                                 </div>
                             </div>
@@ -73,10 +72,9 @@ export const UsersPage: React.FC = () => {
                                     High Risk Users
                                 </p>
                                 <div className="mt-1">
-                                    <AnimatedNumber
+                                    <MetricNumber
                                         value={users && highRiskCount}
                                         className="text-3xl font-bold"
-                                        duration={1}
                                     />
                                 </div>
                                 <p
@@ -107,15 +105,14 @@ export const UsersPage: React.FC = () => {
                                     className="text-sm font-medium"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    Avg Churn %
+                                    Avg Cancellation Risk
                                 </p>
                                 <div className="mt-1 flex items-baseline gap-0.5">
                                     {totalUsers > 0 ? (
                                         <>
-                                            <AnimatedNumber
+                                            <MetricNumber
                                                 value={Math.round(avgChurn * 100)}
                                                 className="text-3xl font-bold"
-                                                duration={1}
                                             />
                                             <span
                                                 className="text-xl font-bold"

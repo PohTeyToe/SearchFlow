@@ -91,9 +91,9 @@ describe('palette keyboard and pointer', () => {
 
 describe('WidgetResponse risk label', () => {
     it.each([
-        ['**user_1014** has a churn probability of **36%** (medium risk).', 'Medium risk'],
+        ['**user_1014** has a cancellation probability of **36%** (medium risk).', 'Medium risk'],
         ['**user_1** has a churn probability of **70%** (medium risk).', 'Medium risk'], // 0.699 rounded
-        ['user_1 has a churn probability of 29%', 'Low risk'],
+        ['user_1 has a cancellation probability of 29%', 'Low risk'],
         ['user_1 has a churn probability of 30%', 'Medium risk'],
         ['user_1 has a churn probability of 70%', 'High risk'],
     ])('%s', (text, label) => {

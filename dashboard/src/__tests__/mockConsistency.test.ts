@@ -104,7 +104,7 @@ describe('demo data', () => {
             expect(segments).toContain(`**${name}:** ${userCount} users`);
         }
         const highRisk = users.filter((u) => u.churnPrediction.riskLevel === 'high').length;
-        expect(await ask('Which users have high churn risk')).toContain(`**${highRisk} users**`);
+        expect(await ask('Which users have high cancellation risk')).toContain(`**${highRisk} users**`);
         expect(await ask('Why is user_9999 at risk?')).toContain("couldn't find **user_9999**");
         const { searches, revenueAtRisk } = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
         const funnel = await ask('Show conversion funnel');

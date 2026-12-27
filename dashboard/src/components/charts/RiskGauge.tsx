@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
-import { AnimatedNumber } from '../motion/AnimatedNumber';
+import { MetricNumber } from '../motion/MetricNumber';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { churnRiskLevel } from '../../utils';
 
@@ -96,11 +96,10 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
           gap: 2,
         }}
       >
-        <AnimatedNumber
+        <MetricNumber
           value={Math.round(probability * 100)}
           format={(n) => `${Math.round(n)}%`}
           className="text-2xl font-bold"
-          duration={1.2}
         />
         <span style={{ color: textColor, fontSize: 12, fontWeight: 600 }}>{label}</span>
       </div>

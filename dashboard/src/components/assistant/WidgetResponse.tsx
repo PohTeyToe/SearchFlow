@@ -7,7 +7,7 @@ interface WidgetResponseProps {
 
 /**
  * Parses AI response text and renders inline widgets.
- * - Detects "user_XXXX" mentions with churn probability and renders a mini user card.
+ * - Detects "user_XXXX" mentions with a cancellation probability and renders a mini user card.
  * - Renders basic markdown-like bold (**text**) formatting.
  */
 export const WidgetResponse: React.FC<WidgetResponseProps> = ({ text }) => {
@@ -32,9 +32,9 @@ const RISK_DISPLAY: Record<RiskLevel, { label: string; className: string }> = {
 function LineRenderer({ line }: { line: string }) {
     if (!line.trim()) return <div className="h-1" />;
 
-    // Check for user mention with churn probability pattern
+    // Check for user mention with a cancellation probability. The assistant service may still call it churn
     const userChurnMatch = line.match(
-        /\*?\*?(user_\d+)\*?\*?\s+has a churn probability of\s+\*?\*?(\d+)%\*?\*?(?:\s+\((low|medium|high) risk\))?/i
+        /\*?\*?(user_\d+)\*?\*?\s+has a (?:cancellation|churn) probability of\s+\*?\*?(\d+)%\*?\*?(?:\s+\((low|medium|high) risk\))?/i
     );
 
     if (userChurnMatch) {
@@ -49,7 +49,7 @@ function LineRenderer({ line }: { line: string }) {
                 <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs font-medium ${risk.className}`}>
                     <span className="font-mono">{userId}</span>
                     <span className="opacity-70">|</span>
-                    <span>{churnPct}% churn</span>
+                    <span>{churnPct}% cancellation risk</span>
                 </span>
                 <span className="text-[var(--color-text-secondary)] text-xs">
                     {risk.label}

@@ -5,6 +5,8 @@ All notable changes to SearchFlow are documented in this file.
 ## [Unreleased]
 
 ### Fixed
+- Dashboard figures show their final value at once. They counted up from 0 when scrolled into view, so the funnel could read "Bookings 0" beside a 4.7% booking rate. With reduced motion, the funnel bars no longer wait for scrolling
+- The dashboard calls the hotel booking model's score cancellation risk, not churn
 - The ML API no longer makes up answers. Without a trained model, the recommendation, sentiment and churn endpoints answer 503 with the reason. A churn request must send the booking's features: before, they were derived from the user ID. `/monitor/drift` answers 404 before the first check
 - The documented model scores are the ones `scripts/evaluate_model.py` prints. Scores that no run reproduces are gone
 - Sorting or filtering the Users table no longer draws old rows over new ones

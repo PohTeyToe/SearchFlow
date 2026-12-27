@@ -49,8 +49,8 @@ The dashboard runs without a backend. `src/services/sampleData.ts` simulates 400
 |------|-------------|
 | **Dashboard** | Headline figures, booking funnel, latest events, top routes, users at risk |
 | **Search Analytics** | Funnel, top queries, user segments |
-| **Users** | Churn scores with search and segment filters |
-| **User profile** | Churn factors, search history, recommendations, activity |
+| **Users** | Cancellation risk scores with search and segment filters |
+| **User profile** | Cancellation risk factors, search history, recommendations, activity |
 | **Pipelines** | Schedule, latest run and run durations per DAG |
 | **Metrics** | dbt test results, rows per table |
 | **Settings** | Theme, refresh interval |

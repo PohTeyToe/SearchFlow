@@ -2,7 +2,7 @@ import React from 'react';
 import { Card, CardHeader, CardContent } from '../ui/Card';
 import { MapPin } from 'lucide-react';
 import { TiltCard } from '../effects/TiltCard';
-import { AnimatedNumber } from '../motion/AnimatedNumber';
+import { MetricNumber } from '../motion/MetricNumber';
 import type { UserRecommendation } from '../../types';
 
 interface RecommendationsListProps {
@@ -33,10 +33,9 @@ export const RecommendationsList: React.FC<RecommendationsListProps> = ({ recomm
                                             {rec.destination}
                                         </p>
                                         <span className="text-xs font-mono ml-2" style={{ color: 'var(--accent)' }}>
-                                            <AnimatedNumber
+                                            <MetricNumber
                                                 value={Math.round(rec.score * 100)}
                                                 format={(n) => `${Math.round(n)}%`}
-                                                duration={0.8}
                                             />{' '}
                                             match
                                         </span>

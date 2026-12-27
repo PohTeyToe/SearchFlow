@@ -177,7 +177,7 @@ function generateRealtimeEvents(): { type: string; message: string; timestamp: s
 function getMockChatResponse(question: string): { answer: string; toolsUsed: string[] } {
     const q = question.toLowerCase();
 
-    if (q.includes('churn') || q.includes('risk') || q.includes('user_')) {
+    if (q.includes('churn') || q.includes('cancel') || q.includes('risk') || q.includes('user_')) {
         const userMatch = q.match(/user_(\d+)/);
         if (userMatch) {
             const user = currentUsers().find(u => u.userId === `user_${userMatch[1]}`);
@@ -188,7 +188,7 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
                 .map(f => `• **${f.featureLabel}**: ${f.value > 0 ? '+' : ''}${f.value.toFixed(3)} (${f.direction} risk)`)
                 .join('\n');
             return {
-                answer: `**${user.userId}** has a churn probability of **${(user.churnPrediction.probability * 100).toFixed(0)}%** (${user.churnPrediction.riskLevel} risk).\n\nSegment: ${user.segment.replace('_', ' ')}\n\nTop contributing factors:\n${factors}\n\nRecommendation: ${user.churnPrediction.riskLevel === 'high' ? 'Trigger a personalized re-engagement campaign with destination deals matching their search history.' : 'Continue monitoring — no immediate action needed.'}`,
+                answer: `**${user.userId}** has a cancellation probability of **${(user.churnPrediction.probability * 100).toFixed(0)}%** (${user.churnPrediction.riskLevel} risk).\n\nSegment: ${user.segment.replace('_', ' ')}\n\nTop contributing factors:\n${factors}\n\nRecommendation: ${user.churnPrediction.riskLevel === 'high' ? 'Trigger a personalized re-engagement campaign with destination deals matching their search history.' : 'Continue monitoring — no immediate action needed.'}`,
                 toolsUsed: ['churn_prediction', 'shap_explainer'],
             };
         }
@@ -197,7 +197,7 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
         const count = (label: string) => leadingFactors.filter(l => l === label).length;
         const [topFactor] = [...new Set(leadingFactors)].sort((a, b) => count(b) - count(a));
         return {
-            answer: `Currently **${highRisk.length} users** are classified as high churn risk (70% probability or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
+            answer: `Currently **${highRisk.length} users** are classified as high cancellation risk (70% probability or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
             toolsUsed: ['churn_prediction', 'sql_query'],
         };
     }
@@ -233,17 +233,17 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
             const avgChurn = members.reduce((sum, u) => sum + u.churnPrediction.probability, 0) / members.length;
             return { name: SEGMENT_NAMES[segment], count: members.length, avgChurn };
         }).filter(s => s.count > 0);
-        const lines = segments.map(s => `• **${s.name}:** ${s.count} users (avg churn ${(s.avgChurn * 100).toFixed(0)}%)`);
+        const lines = segments.map(s => `• **${s.name}:** ${s.count} users (avg cancellation risk ${(s.avgChurn * 100).toFixed(0)}%)`);
         const [first, second] = [...segments].sort((a, b) => b.avgChurn - a.avgChurn);
         const urgent = first.count + second.count;
         return {
-            answer: `User segment breakdown:\n${lines.join('\n')}\n\n${first.name} and ${second.name} have the highest average churn. Together they are ${(urgent / users.length * 100).toFixed(0)}% of users.`,
+            answer: `User segment breakdown:\n${lines.join('\n')}\n\n${first.name} and ${second.name} have the highest average cancellation risk. Together they are ${(urgent / users.length * 100).toFixed(0)}% of users.`,
             toolsUsed: ['sql_query', 'churn_prediction'],
         };
     }
 
     return {
-        answer: `I can help with churn analysis, funnel metrics, destination trends, and user segments. Try asking:\n• "Why is user_1008 at risk of churning?"\n• "What's the conversion rate this week?"\n• "Which destinations are trending?"\n• "Break down the user segments"`,
+        answer: `I can help with cancellation risk, funnel metrics, destination trends, and user segments. Try asking:\n• "Why is user_1008 at risk of canceling?"\n• "What's the conversion rate this week?"\n• "Which destinations are trending?"\n• "Break down the user segments"`,
         toolsUsed: [],
     };
 }

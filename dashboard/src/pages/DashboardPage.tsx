@@ -8,7 +8,7 @@ import { TextShimmer } from '../components/effects/TextShimmer';
 import { BorderBeam } from '../components/effects/BorderBeam';
 import { AnimatedDivider } from '../components/effects/AnimatedDivider';
 import { BlurFade } from '../components/effects/BlurFade';
-import { AnimatedNumber } from '../components/motion/AnimatedNumber';
+import { MetricNumber } from '../components/motion/MetricNumber';
 import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { ScrollReveal } from '../components/motion/ScrollReveal';
 import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
@@ -126,10 +126,9 @@ export const DashboardPage: React.FC = () => {
                         transition={{ delay: 0.4, duration: 0.6, ease: [0.05, 0.7, 0.1, 1] }}
                     >
                         <TextShimmer className="text-5xl md:text-6xl font-bold tracking-tight" as="h1">
-                            <AnimatedNumber
+                            <MetricNumber
                                 value={funnel && funnel.searches > 0 ? funnel.revenueAtRisk : undefined}
                                 format={(n) => `$${Math.round(n).toLocaleString()}`}
-                                duration={1.8}
                             />
                         </TextShimmer>
                         <p className="text-lg mt-2" style={{ color: 'var(--text-secondary)', letterSpacing: '-0.01em' }}>
@@ -165,10 +164,9 @@ export const DashboardPage: React.FC = () => {
                                     </div>
                                     <AnimatedSparkline data={searchTrend} color="var(--accent)" />
                                 </div>
-                                <AnimatedNumber
+                                <MetricNumber
                                     value={funnel?.searches}
                                     className="text-2xl font-bold tabular-nums block"
-                                    duration={1.4}
                                 />
                                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                                     flight & hotel searches
@@ -187,11 +185,10 @@ export const DashboardPage: React.FC = () => {
                                     </div>
                                     <AnimatedSparkline data={conversionTrend} color="var(--success)" />
                                 </div>
-                                <AnimatedNumber
+                                <MetricNumber
                                     value={funnel?.bookingRate}
                                     format={(n) => formatShare(n, 100)}
                                     className="text-2xl font-bold tabular-nums block"
-                                    duration={1.4}
                                 />
                                 <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                                     search-to-booking rate
@@ -215,13 +212,12 @@ export const DashboardPage: React.FC = () => {
                                             <span className="relative inline-flex rounded-full h-3 w-3" style={{ backgroundColor: atRiskCount ? 'var(--danger)' : 'var(--text-muted)' }} />
                                         </span>
                                     </div>
-                                    <AnimatedNumber
+                                    <MetricNumber
                                         value={atRiskCount}
                                         className="text-2xl font-bold tabular-nums block"
-                                        duration={1.4}
                                     />
                                     <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                        users at high churn risk
+                                        users at high cancellation risk
                                     </p>
                                 </div>
                             </BorderBeam>
@@ -341,7 +337,7 @@ export const DashboardPage: React.FC = () => {
                             <div className="flex items-center gap-2 mb-1">
                                 <AlertTriangle className="w-4 h-4" style={{ color: 'var(--danger)' }} />
                                 <span className="text-xs font-medium tracking-[0.1em] uppercase" style={{ color: 'var(--text-muted)' }}>
-                                    Churn Risk
+                                    Cancellation Risk
                                 </span>
                             </div>
                             <h2 className="text-2xl font-bold tracking-tight" style={{ letterSpacing: '-0.02em' }}>
@@ -366,7 +362,7 @@ export const DashboardPage: React.FC = () => {
 
                 {atRiskUsers.length === 0 && (
                     <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                        {users ? 'No users are at high churn risk' : 'Loading users…'}
+                        {users ? 'No users are at high cancellation risk' : 'Loading users…'}
                     </p>
                 )}
                 <StaggerContainer className="space-y-3" staggerDelay={0.06} initialDelay={0.2}>

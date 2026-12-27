@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { MainLayout } from '../components/layout';
-import { AnimatedNumber } from '../components/motion/AnimatedNumber';
+import { MetricNumber } from '../components/motion/MetricNumber';
 import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { Badge } from '../components/ui';
 import { useDataQualityMetrics, useRecordCounts } from '../hooks';
@@ -123,10 +123,9 @@ export const MetricsPage: React.FC = () => {
                                 Record Count
                             </span>
                         </div>
-                        <AnimatedNumber
+                        <MetricNumber
                             value={totalRecords}
                             className="text-3xl font-bold tabular-nums block"
-                            duration={1.2}
                         />
                         <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
                             {recordCounts
@@ -277,10 +276,9 @@ export const MetricsPage: React.FC = () => {
                                     </span>
                                 </div>
                                 <div className="flex items-end justify-between">
-                                    <AnimatedNumber
+                                    <MetricNumber
                                         value={rc.count}
                                         className="text-2xl font-bold tabular-nums block"
-                                        duration={1}
                                     />
                                     <div className="flex items-center gap-1">
                                         {rc.deltaPercent > 0 ? (
