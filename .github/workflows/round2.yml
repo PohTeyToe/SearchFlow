@@ -47,3 +47,33 @@ jobs:
         run: |
           pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
           python - < .github/review/compare.py
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [390, 1440]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: dashboard
+        run: npm ci
+      - working-directory: .github/review
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium --only-shell
+      - run: |
+          (cd dashboard && npm run dev -- --host 127.0.0.1 --port 5173) &
+          curl --retry 8 --retry-connrefused -sSf http://127.0.0.1:5173/ > /dev/null
+          node .github/review/browser.cjs ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: round2-${{ matrix.width }}
+          path: images
+          retention-days: 2
