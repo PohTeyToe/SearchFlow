@@ -34,6 +34,7 @@ def ingest_events(event_type: str, **context):
     import os
 
     import duckdb
+
     from warehouse.event_tables import ensure_event_table
 
     duckdb_path = os.getenv('DUCKDB_PATH', '/data/searchflow.duckdb')
