@@ -70,7 +70,7 @@ export const DashboardPage: React.FC = () => {
                         <h1><span>Some guests book, then cancel.</span> <span>X-ray a bag to see why.</span></h1>
                     </div>
                     <div className="sign where">
-                        <p><strong>These bookings are real</strong> 40 past stays at a resort in the Algarve and a city hotel in Lisbon</p>
+                        <p><strong>These bookings are real</strong> 40 past bookings at a resort in the Algarve and a city hotel in Lisbon</p>
                     </div>
                 </div>
                 <Scanner />

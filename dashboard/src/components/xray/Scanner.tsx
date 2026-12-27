@@ -18,8 +18,8 @@ import { useReadings } from './useReadings';
  * A hint about a miss would give the outcome away, so that one is only said after the guess.
  */
 const PICKED: Record<number, { hint: string; after?: string }> = {
-    69723: { hint: 'Picked example. The next bag differs in one thing: it was booked 15 days ahead, not 315.' },
-    25334: { hint: 'Picked example. Only one thing differs from the bag before: it was booked 15 days ahead, not 315.' },
+    69723: { hint: 'Picked example. Of the model’s 14 facts, the next bag differs in one: booked 15 days ahead, not 315.' },
+    25334: { hint: 'Picked example. Of the model’s 14 facts, only one differs from the bag before: booked 15 days ahead, not 315.' },
     1149: { hint: 'Picked example. The next bag holds exactly the same things.' },
     1260: { hint: 'Picked example. Exactly the same things as in the bag before.' },
     27468: { hint: 'Picked example.', after: 'Picked as the worst miss where the guest stayed.' },
