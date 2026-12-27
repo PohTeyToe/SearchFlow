@@ -72,19 +72,10 @@ export const UserProfilePage: React.FC = () => {
         );
     }
 
-    // The profile carries only recent history, so these are recent counts, not lifetime totals
-    const recentSearches = profile.searchHistory.length;
-    const clickedCount = profile.searchHistory.filter(s => s.clicked).length;
-    const daysSinceActive = Math.max(0, Math.floor(
-        (Date.now() - new Date(profile.lastActive).getTime()) / (1000 * 60 * 60 * 24)
-    ));
-    const bookings = profile.activityEvents.filter(e => e.type === 'booking').length;
+    const { searches, clicks, bookings, daysIdle } = profile.totals;
 
     return (
-        <MainLayout
-            title={profile.userId}
-            subtitle="Up to 8 latest searches and related activity"
-        >
+        <MainLayout title={profile.userId}>
             <motion.div
                 className="space-y-6"
                 initial={{ opacity: 0, y: 8 }}
@@ -95,33 +86,36 @@ export const UserProfilePage: React.FC = () => {
                 <UserHeader user={profile} />
 
                 {/* Stat strip */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                    <StatCard
-                        label="Recent Searches"
-                        value={recentSearches}
-                        icon={<Search className="w-3.5 h-3.5" />}
-                        delay={0.05}
-                    />
-                    <StatCard
-                        label="Click Rate"
-                        value={clickedCount}
-                        format={(n) => formatShare(n, recentSearches, 0)}
-                        icon={<MousePointerClick className="w-3.5 h-3.5" />}
-                        delay={0.15}
-                    />
-                    <StatCard
-                        label="Days Since Active"
-                        value={daysSinceActive}
-                        icon={<CalendarDays className="w-3.5 h-3.5" />}
-                        delay={0.2}
-                    />
-                    <StatCard
-                        label="Recent Bookings"
-                        value={bookings}
-                        icon={<Plane className="w-3.5 h-3.5" />}
-                        delay={0.25}
-                    />
-                </div>
+                <section aria-label="Activity over the last 60 days">
+                    <h3 className="mb-2 text-sm text-[var(--text-secondary)]">Last 60 days · UTC</h3>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <StatCard
+                            label="Searches"
+                            value={searches}
+                            icon={<Search className="w-3.5 h-3.5" />}
+                            delay={0.05}
+                        />
+                        <StatCard
+                            label="Click Rate"
+                            value={clicks}
+                            format={(n) => formatShare(n, searches, 0)}
+                            icon={<MousePointerClick className="w-3.5 h-3.5" />}
+                            delay={0.15}
+                        />
+                        <StatCard
+                            label="Days Since Active"
+                            value={daysIdle}
+                            icon={<CalendarDays className="w-3.5 h-3.5" />}
+                            delay={0.2}
+                        />
+                        <StatCard
+                            label="Bookings"
+                            value={bookings}
+                            icon={<Plane className="w-3.5 h-3.5" />}
+                            delay={0.25}
+                        />
+                    </div>
+                </section>
 
                 {/* Activity score */}
                 <div>
@@ -134,7 +128,7 @@ export const UserProfilePage: React.FC = () => {
                 </div>
 
                 {/* Two-column: Search History + Recommendations */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
                     <SearchHistory searches={profile.searchHistory} />
                     <RecommendationsList recommendations={profile.recommendations} />
                 </div>

@@ -144,6 +144,7 @@ export interface ActivityEvent {
 }
 
 export interface UserProfile extends User {
+    totals: { searches: number; clicks: number; bookings: number; daysIdle: number };
     searchHistory: UserSearchEvent[];
     recommendations: UserRecommendation[];
     activityEvents: ActivityEvent[];

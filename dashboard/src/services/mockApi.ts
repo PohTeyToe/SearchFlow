@@ -49,37 +49,40 @@ function generateUserSegments(): UserSegment[] {
     });
 }
 
-// A transparent engagement example. The browser has no hotel booking features.
-const SEGMENT_POINTS: Record<UserSegment2, number> = {
-    high_value: -18, regular: -6, new_user: -10, at_risk: 23, abandoned_search: 12,
-};
-
-function toUser({ userId, segment, lastActive, events, searches }: TravelerActivity): User {
-    const days = Math.floor((Date.now() - lastActive) / DAY);
-    const unclicked = searches - events.filter(e => e.type === 'click').length;
+// Segment already depends on recency. Only count time away once.
+export function demoScore(daysIdle: number, searches: number, clicks: number) {
+    const missed = searches - clicks;
     const factor = (feature: string, featureLabel: string, points: number): ScoreFactor => ({
-        feature, featureLabel, value: points / 100,
-        direction: points >= 0 ? 'increases' : 'decreases',
+        feature, featureLabel, value: points / 100, direction: points >= 0 ? 'increases' : 'decreases',
     });
     const topFactors = [
-        factor('segment', SEGMENT_NAMES[segment] + ' segment', SEGMENT_POINTS[segment]),
-        factor('inactivity', days + ' days idle', Math.min(25, Math.round(days * 25 / 45))),
-        factor('unclicked', unclicked + ' of ' + searches + ' without a click', Math.round(20 * unclicked / searches) - 10),
+        factor('inactivity', daysIdle + ' days idle', Math.min(45, daysIdle)),
+        factor('unclicked', missed + ' of ' + searches + ' without a click', Math.round(30 * missed / searches) - 15),
     ].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
-    const baseValue = 0.35;
+    const baseValue = 0.40;
     const score = Math.round(100 * topFactors.reduce((sum, f) => sum + f.value, baseValue)) / 100;
+    return { score, riskLevel: churnRiskLevel(score), topFactors, baseValue };
+}
+
+function activityTotals({ lastActive, searches, clicks, bookings }: TravelerActivity, now: number) {
+    return { searches, clicks, bookings, daysIdle: Math.floor((now - lastActive) / DAY) };
+}
+
+function toUser(traveler: TravelerActivity, now: number): User {
+    const { userId, segment, lastActive } = traveler;
+    const { daysIdle, searches, clicks } = activityTotals(traveler, now);
     return {
         userId,
         segment,
         lastActive: new Date(lastActive).toISOString(),
-        riskScore: { score, riskLevel: churnRiskLevel(score), topFactors, baseValue },
+        riskScore: demoScore(daysIdle, searches, clicks),
     };
 }
 
-const currentUsers = (): User[] => travelerActivity().map(toUser);
+const currentUsers = (now = Date.now()): User[] => travelerActivity(now).map(t => toUser(t, now));
 
 /** Places the traveler searched for, then the week's most searched places they have not looked at */
-function recommend(traveler: TravelerActivity): UserRecommendation[] {
+function recommend(traveler: TravelerActivity, now: number): UserRecommendation[] {
     const searched = new Map<string, number>();
     for (const { search } of traveler.events) {
         if (search?.destination) searched.set(search.destination, (searched.get(search.destination) ?? 0) + 1);
@@ -88,7 +91,7 @@ function recommend(traveler: TravelerActivity): UserRecommendation[] {
         destination,
         reason: `Searched ${times === 1 ? 'once' : `${times} times`} in the last 60 days`,
     }));
-    const popular = topDestinations().filter((d) => !searched.has(d.destination)).slice(0, 2).map(d => ({
+    const popular = topDestinations(now).filter((d) => !searched.has(d.destination)).slice(0, 2).map(d => ({
         destination: d.destination,
         reason: `${d.searches} searches by all travelers this week`,
     }));
@@ -96,13 +99,15 @@ function recommend(traveler: TravelerActivity): UserRecommendation[] {
 }
 
 function generateUserProfile(userId: string): UserProfile | null {
-    const traveler = travelerActivity().find(t => t.userId === userId);
+    const now = Date.now();
+    const traveler = travelerActivity(now).find(t => t.userId === userId);
     if (!traveler) return null;
-    const user = toUser(traveler);
+    const user = toUser(traveler, now);
     return {
         ...user,
+        totals: activityTotals(traveler, now),
         ...recentHistory(traveler),
-        recommendations: recommend(traveler),
+        recommendations: recommend(traveler, now),
     };
 }
 
@@ -115,11 +120,18 @@ function generateRealtimeEvents(): { type: string; message: string; timestamp: s
     }));
 }
 
+// The dashboard and Search Analytics share a query. Keep the time and days
+// together so a delayed answer can cite the exact snapshot visible at send.
+function funnelSnapshot(asOf = Date.now()) {
+    return { asOf, days: funnelByDay(asOf) };
+}
+let displayedFunnel: ReturnType<typeof funnelSnapshot> | undefined;
+
 // Mock chat responses
-function getMockChatResponse(question: string): { answer: string; toolsUsed: string[] } {
+function getMockChatResponse(question: string, snapshot: ReturnType<typeof funnelSnapshot>): { answer: string; toolsUsed: string[] } {
     const q = question.toLowerCase();
 
-    if (q.includes('churn') || q.includes('cancel') || q.includes('risk') || q.includes('user_')) {
+    if (q.includes('score') || q.includes('churn') || q.includes('cancel') || q.includes('risk') || q.includes('user_')) {
         const userMatch = q.match(/user_(\d+)/);
         if (userMatch) {
             const user = currentUsers().find(u => u.userId === `user_${userMatch[1]}`);
@@ -127,10 +139,10 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
                 return { answer: `I couldn't find **user_${userMatch[1]}**. Check the ID on the Users page.`, toolsUsed: [] };
             }
             const factors = user.riskScore.topFactors
-                .map(f => `• **${f.featureLabel}** ${f.value > 0 ? '+' : ''}${Math.round(f.value * 100)} points`)
+                .map(f => `• **${f.featureLabel}** ${f.value > 0 ? '+' : ''}${Math.round(f.value * 100)} pts`)
                 .join('\n');
             return {
-                answer: `**${user.userId}** has a demo score of **${Math.round(user.riskScore.score * 100)}%** (${user.riskScore.riskLevel} risk). The rules start at 35 points and use the last 60 days of activity.\n\n${factors}\n\nThe booking model is separate and does not run in this demo.`,
+                answer: `**${user.userId}** has a demo score of **${Math.round(user.riskScore.score * 100)} pts** (${user.riskScore.riskLevel}). The rules start at 40 pts and use the last 60 days of activity.\n\n${factors}\n\nThe booking model is separate and does not run in this demo.`,
                 toolsUsed: [],
             };
         }
@@ -139,20 +151,20 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
         const count = (label: string) => leadingFactors.filter(l => l === label).length;
         const [topFactor] = [...new Set(leadingFactors)].sort((a, b) => count(b) - count(a));
         return {
-            answer: `Currently **${highRisk.length} users** have a high demo score (70% or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
+            answer: `Currently **${highRisk.length} users** have a high demo score (70 pts or more).${topFactor ? ` The most common leading factor is **${topFactor}**, for ${count(topFactor)} of them.` : ''} Check the Users page for the full breakdown.`,
             toolsUsed: [],
         };
     }
 
     if (q.includes('conversion') || q.includes('funnel') || q.includes('rate')) {
-        const { searches, clicks, conversions, revenueAtRisk } = summarizeFunnel(funnelByDay());
+        const { searches, clicks, conversions, revenueAtRisk } = summarizeFunnel(snapshot.days);
         const lostBeforeClick = 1 - clicks / searches;
         const lostBeforeBooking = 1 - conversions / clicks;
         const biggest = lostBeforeBooking > lostBeforeClick
             ? `between click and booking: ${(lostBeforeBooking * 100).toFixed(0)}% of clicks don't end in a booking`
             : `between search and click: ${(lostBeforeClick * 100).toFixed(0)}% of searches don't lead to a click`;
         return {
-            answer: `Over the last 7 days:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Gap to booking target:** $${revenueAtRisk.toLocaleString()} against an assumed ${TARGET_BOOKING_PERCENT}% booking target, at an assumed $${AVERAGE_BOOKING_VALUE} each\n\nThe biggest drop-off is ${biggest}.`,
+            answer: `Last 7 days as of ${new Date(snapshot.asOf).toISOString().slice(0, 19).replace('T', ' ')} UTC:\n• **Total searches:** ${searches.toLocaleString()}\n• **Click-through rate:** ${(clicks / searches * 100).toFixed(1)}%\n• **Search-to-booking rate:** ${(conversions / searches * 100).toFixed(1)}%\n• **Gap to booking target:** $${revenueAtRisk.toLocaleString()} against an assumed ${TARGET_BOOKING_PERCENT}% booking target, at an assumed $${AVERAGE_BOOKING_VALUE} each\n\nThe biggest drop-off is ${biggest}.`,
             toolsUsed: [],
         };
     }
@@ -175,7 +187,7 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
             const avgChurn = members.reduce((sum, u) => sum + u.riskScore.score, 0) / members.length;
             return { name: SEGMENT_NAMES[segment], count: members.length, avgChurn };
         }).filter(s => s.count > 0);
-        const lines = segments.map(s => `• **${s.name}:** ${s.count} users (avg demo score ${(s.avgChurn * 100).toFixed(0)}%)`);
+        const lines = segments.map(s => `• **${s.name}:** ${s.count} users (avg demo score ${(s.avgChurn * 100).toFixed(0)} pts)`);
         const [first, second] = [...segments].sort((a, b) => b.avgChurn - a.avgChurn);
         const urgent = first.count + second.count;
         return {
@@ -185,7 +197,7 @@ function getMockChatResponse(question: string): { answer: string; toolsUsed: str
     }
 
     return {
-        answer: `I can help with demo scores, funnel metrics, destination trends, and user segments. Try asking:\n• "Why is user_1008 at risk?"\n• "What's the conversion rate this week?"\n• "Which destinations are trending?"\n• "Break down the user segments"`,
+        answer: `I can help with demo scores, funnel metrics, destination trends, and user segments. Try asking:\n• "Explain the demo score for user_1008"\n• "What's the conversion rate this week?"\n• "Which destinations are trending?"\n• "Break down the user segments"`,
         toolsUsed: [],
     };
 }
@@ -220,7 +232,8 @@ export const mockApi = {
 
     async getSearchFunnelData(): Promise<SearchFunnelData[]> {
         await sleep(API_DELAY);
-        return funnelByDay();
+        displayedFunnel = funnelSnapshot();
+        return displayedFunnel.days;
     },
 
     async getTopQueries(): Promise<SearchQuery[]> {
@@ -256,10 +269,11 @@ export const mockApi = {
     },
 
     async askAssistant(question: string): Promise<{ answer: string; toolsUsed: string[]; isDemo?: boolean }> {
+        const snapshot = displayedFunnel ?? funnelSnapshot();
         // Try the real assistant first when it can be there, fall back to mock
         if (!runsLocally) {
             await sleep(800);
-            return { ...getMockChatResponse(question), isDemo: true };
+            return { ...getMockChatResponse(question, snapshot), isDemo: true };
         }
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 2000);
@@ -283,7 +297,7 @@ export const mockApi = {
             clearTimeout(timeout);
         }
         await sleep(800);
-        return { ...getMockChatResponse(question), isDemo: true };
+        return { ...getMockChatResponse(question, snapshot), isDemo: true };
     },
 
     async getRealtimeEvents(): Promise<{ type: string; message: string; timestamp: string }[]> {

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { DAY, funnelByDay, latestEvents, travelerActivity, recentHistory } from '../services/sampleData';
-import { mockApi } from '../services/mockApi';
+import { demoScore, mockApi } from '../services/mockApi';
 import { summarizeFunnel } from '../utils/funnel';
 
 const HOUR = 3600000;
@@ -78,15 +78,28 @@ describe('demo data', () => {
         const booking = latestEvents(500, end).find(e => e.type === 'booking' && e.time > end - DAY)!;
         vi.setSystemTime(booking.time - 500);
         const first = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
+        const asOf = new Date().toISOString().slice(0, 19).replace('T', ' ');
         vi.setSystemTime(booking.time + 2500);
         const ask = async () => (await call(mockApi.askAssistant('Show conversion funnel'))).answer;
         const reply = await ask();
+        expect(reply).toContain(asOf);
         expect(reply).toContain('$' + first.revenueAtRisk.toLocaleString());
         expect(reply).toContain(first.bookingRate!.toFixed(1) + '%');
         const second = summarizeFunnel(await call(mockApi.getSearchFunnelData()));
         expect(second.conversions).toBeGreaterThan(first.conversions);
         expect(await ask()).toContain(second.bookingRate!.toFixed(1) + '%');
         vi.setSystemTime(new Date('2026-12-24T12:00:00Z'));
+    });
+
+    it('orders clear cases without a second adjustment for the segment', () => {
+        const active = demoScore(0, 10, 10);
+        const missed = demoScore(0, 10, 0);
+        const away = demoScore(40, 10, 0);
+        expect(active.score).toBeLessThan(missed.score);
+        expect(missed.score).toBeLessThan(away.score);
+        expect(away.riskLevel).toBe('high');
+        expect(demoScore(59, 10, 0).score).toBeLessThanOrEqual(1);
+        expect(away.topFactors.map(f => f.feature)).not.toContain('segment');
     });
 
     it('keeps every profile consistent with its segment, its history and its last activity', async () => {
