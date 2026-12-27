@@ -157,6 +157,25 @@ def test_funnel_without_a_needed_column_fails(change, tmp_path):
     assert result.stdout.endswith("\nFunnel totals: BinderException\n")
 
 
+def test_funnel_totals_weight_parent_rates_instead_of_dividing_event_volumes(change, tmp_path):
+    # First day: two clicks on one search, two bookings on one click.
+    # Second day: one click on a different search, no bookings.
+    change("""
+        UPDATE main_analytics.fct_search_funnel
+        SET total_sessions = 1, total_searches = 2, total_clicks = 2, total_conversions = 2,
+            click_through_rate = 0.5, conversion_rate = 0.5
+        WHERE funnel_date = '2026-01-01'
+    """, """
+        UPDATE main_analytics.fct_search_funnel
+        SET total_sessions = 1, total_searches = 8, total_clicks = 1, total_conversions = 0,
+            click_through_rate = 0.125, conversion_rate = 0
+        WHERE funnel_date = '2026-01-02'
+    """)
+    result = _run("verify_marts.py", tmp_path)
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout.endswith("10 searches, 3 clicks, 2 conversions (CTR: 20.00%, CVR: 33.33%)\n")
+
+
 def test_nulls_in_the_funnel_count_as_zero(change, tmp_path):
     change("UPDATE main_analytics.fct_search_funnel SET total_clicks = NULL, click_through_rate = NULL")
     result = _run("verify_marts.py", tmp_path)

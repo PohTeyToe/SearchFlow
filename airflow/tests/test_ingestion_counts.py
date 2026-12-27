@@ -37,16 +37,31 @@ def ingest(monkeypatch, tmp_path):
     monkeypatch.setenv("DUCKDB_PATH", str(tmp_path / "test.duckdb"))
 
     def run(*event_ids, text=""):
-        with open(tmp_path / "search_events.jsonl", "a") as f:
-            for event_id in event_ids:
-                f.write(json.dumps({"event_id": event_id}) + "\n")
-            f.write(text)
+        if event_ids or text:
+            with open(tmp_path / "search_events.jsonl", "a") as f:
+                for event_id in event_ids:
+                    f.write(json.dumps({"event_id": event_id}) + "\n")
+                f.write(text)
         task = MagicMock()
         result = dag.ingest_events("search", run_id="test", task_instance=task)
         task.xcom_push.assert_called_once_with(key="search_rows", value=result["rows_ingested"])
         return result["rows_ingested"]
 
     return run
+
+
+def test_missing_stream_still_has_a_table_and_zero_count(ingest, tmp_path):
+    # A fresh warehouse may have searches long before its first conversion.
+    assert ingest() == 0
+    assert rows(tmp_path) == []
+    assert ingest("late") == 1
+    (tmp_path / "search_events.jsonl").unlink()
+    assert ingest() == 0
+    assert [key for key, _ in rows(tmp_path)] == ["late"]
+
+
+def test_blank_ids_are_not_events(ingest):
+    assert ingest("  ", None, "", "a") == 1
 
 
 def test_unchanged_file_reports_no_new_events(ingest):
