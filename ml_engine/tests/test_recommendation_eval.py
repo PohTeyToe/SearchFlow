@@ -46,3 +46,18 @@ def test_content_comes_from_item_text_and_is_order_independent():
     pd.testing.assert_frame_equal(features, reversed_features.loc[names])
     scores = features @ features.loc["Paris"]
     assert scores["Paris hotels"] > scores["Tokyo"]
+
+
+def test_metrics_distinguish_no_examples_from_zero_hits():
+    from unittest.mock import Mock
+
+    model = Mock()
+    model.predict.return_value.recommendations = [{"item_id": "A"}, {"item_id": "B"}]
+    empty = ratings().iloc[:0]
+    assert trainer.evaluate_ranking(model, empty) == {}
+    assert trainer.evaluate_ranking(model, ratings().iloc[[0]]) == {
+        "precision_at_10": 0.1, "recall_at_10": 1.0, "ndcg_at_10": 1.0
+    }
+    assert trainer.evaluate_ranking(model, ratings().iloc[[-1]]) == {
+        "precision_at_10": 0.0, "recall_at_10": 0.0, "ndcg_at_10": 0.0
+    }

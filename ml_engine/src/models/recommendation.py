@@ -210,7 +210,8 @@ class HybridRecommender:
         # Fit content-based filter
         self.content_based.fit(items_df, feature_cols)
 
-        # Build user history
+        # Re-fitting replaces the previous history.
+        self.user_history = {}
         for user_id, group in interactions_df.groupby('user_id'):
             self.user_history[user_id] = group['item_id'].tolist()
 
@@ -227,11 +228,14 @@ class HybridRecommender:
         Returns:
             RecommendationResult with recommendations and scores
         """
-        collab_recs = self.collaborative.predict(user_id, top_n * 2)
 
         # Get content-based recommendations
         user_items = self.user_history.get(user_id, [])
-        content_recs = self.content_based.predict(user_items, top_n * 2)
+        seen = set(user_items)
+        # Both candidate lists can contain history, especially in small catalogs.
+        limit = top_n * 2 + len(seen)
+        collab_recs = self.collaborative.predict(user_id, limit)
+        content_recs = self.content_based.predict(user_items, limit)
 
         # Combine scores
         combined_scores = {}
@@ -244,6 +248,9 @@ class HybridRecommender:
                 combined_scores[item_id] += self.content_weight * score
             else:
                 combined_scores[item_id] = self.content_weight * score
+
+        for item in seen:
+            combined_scores.pop(item, None)
 
         # Sort and get top-N
         sorted_items = sorted(combined_scores.items(), key=lambda x: x[1], reverse=True)
