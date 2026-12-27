@@ -8,7 +8,7 @@ SearchFlow includes three models served through a FastAPI endpoint at `http://lo
 |-|-|-|
 | Churn | Hotel Booking Demand, 119,390 raw rows | See the evaluation job |
 | Sentiment | Generated reviews, or your own CSV | None: generated text says nothing about real reviews |
-| Recommendations | The warehouse, which holds generated traffic, or the Booking.com trips dataset | None, for the same reason |
+| Recommendations | Warehouse interactions, synthetic data or Booking.com trips | Ranking metrics depend on the chosen data and eligible users |
 
 ---
 
@@ -103,8 +103,8 @@ XGBoost returns the five largest absolute SHAP contributions in `top_factors`. T
 | Level | Probability Range | Recommended Action |
 |-|-|-|
 | Low | < 0.30 | No action needed |
-| Medium | 0.30 - 0.70 | Monitor, light engagement |
-| High | > 0.70 | Immediate intervention (email, discount) |
+| Medium | 0.30 to below 0.70 | Monitor, light engagement |
+| High | ≥ 0.70 | Immediate intervention (email, discount) |
 
 ---
 
@@ -129,11 +129,12 @@ Training results are saved to `ml_engine/training_results/` and exposed via the 
 ## Training
 
 ```bash
+# Start MLflow locally or set MLFLOW_TRACKING_URI to a running server.
 cd ml_engine
 pip install -r requirements.txt
 
-# Churn. Needs data/raw/hotel_bookings.csv from scripts/download_datasets.sh
-python -m src.training.train_churn
+# Churn. Needs the repository's data/raw/hotel_bookings.csv
+python -m src.training.train_churn --data-dir ../data/raw
 
 # Sentiment: TF-IDF, or DistilBERT with --use-bert
 python -m src.training.train_sentiment

@@ -11,7 +11,7 @@ Travel search analytics with file and Kafka ingestion, dbt funnel metrics and a 
 
 SearchFlow simulates a travel search platform's analytics backend. It answers questions like: "Why are users churning?", "Which destinations should we promote?", and "How do users feel about our search results?" — from raw event capture through ML inference and business intelligence.
 
-The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings), but the architecture applies to any search/e-commerce platform.
+The public dashboard uses generated traffic. Only the separate cancellation benchmark uses Hotel Booking Demand.
 
 ## Tech Stack
 
@@ -35,7 +35,7 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 - 500+ automated tests (Python and TypeScript), plus 117 dbt tests
 - 20 Docker Compose services
 - 5 Airflow DAGs (ingestion, transformation, reverse-ETL, training, monitoring)
-- 3 ML models: hotel booking cancellation, called churn in the code (evaluated on unseen booking inputs), sentiment (TF-IDF or DistilBERT) and hybrid recommendations. Only the first is trained on real data, so the other two have no scores
+- 3 ML models: hotel booking cancellation, called churn in the code (evaluated on unseen booking inputs), sentiment (TF-IDF or DistilBERT) and hybrid recommendations. The cancellation benchmark uses actual reservation records. The other trainers can run on generated examples
 - 5 CI jobs with a model evaluation gate (AUC >= 0.83)
 - 4 Grafana dashboards (pipeline health, ML serving, Kafka metrics, system overview)
 - Written docs: ADRs, an incident runbook, a scaling analysis
@@ -45,7 +45,7 @@ The demo vertical is travel search (Hotel Booking Demand dataset, 119K bookings)
 ### For Data Engineering roles
 - Built end-to-end data pipeline: Kafka 4.0 consumer and Airflow file ingestion → DuckDB warehouse → dbt transformations (staging/intermediate/marts) with 117 dbt tests
 - Designed real-time + batch ingestion architecture with a Kafka consumer service, DuckDB write-lock retry, and INSERT OR IGNORE deduplication
-- Implemented reverse-ETL syncing analytics marts to PostgreSQL CRM, Redis recommendation cache, and email trigger queue via Airflow DAG
+- Synced segments to PostgreSQL and recommendations to Redis via Airflow, with a separate command for email triggers
 
 ### For ML Engineering roles
 - Built an XGBoost cancellation benchmark on Hotel Booking Demand (119,390 raw rows), grouping identical model inputs before the train/test split, and built training and serving for a TF-IDF/DistilBERT sentiment classifier and a hybrid recommendation engine on generated data, all tracked in MLflow

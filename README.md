@@ -31,7 +31,7 @@ python -m scripts.check_warehouse
 
 The [replay test](tests/test_event_replay.py) sends duplicate IDs, rotates an input file, leaves out parents, adds a late search and runs again. Children stay in staging until a matching parent exists. The event ID identifies an immutable event. A later payload with the same ID cannot correct a stored event.
 
-The warehouse check builds the actual dbt models on 10,000 generated events and two synthetic hotel records. It checks the results of 117 dbt tests, including 13 unit tests, and fails on warnings. Pass `--snapshot results.json` to inspect the same format used by Metrics. The records exercise the feature mart, not the quality of a trained model.
+The warehouse check builds the actual dbt models on 10,000 generated events and two synthetic hotel records. It checks the results of 117 dbt tests, including 13 unit tests, and fails on warnings. Pass `--snapshot results.json` to inspect the same format used by Metrics. The two hotel records exercise the feature mart. Evaluating a model requires a separate benchmark.
 
 ## Run the dashboard
 
@@ -59,7 +59,7 @@ flowchart LR
 
 The [Compose file](docker-compose.yml) defines 20 services, including initialization. The generator writes files by default. The Kafka consumer provides a second ingestion path. DuckDB allows one writing process at a time, so pause other writers before a manual import. Airflow schedules transformations and syncs segments and recommendations to PostgreSQL and Redis. Training starts paused.
 
-From the repository root, copy `.env.example` to `.env` on a fresh checkout and run `docker compose up -d`. The dashboard runs separately. See the [pipeline guide](docs/DATA_PIPELINE.md), [script reference](scripts/README.md) and [incident runbook](docs/INCIDENT_RUNBOOK.md).
+With Docker Compose and Make installed, run `make setup` and `make start` from a fresh checkout. On Linux the Makefile supplies the user and Docker group IDs for Airflow. The dashboard runs separately. See the [architecture](docs/ARCHITECTURE.md), [pipeline guide](docs/DATA_PIPELINE.md), [script reference](scripts/README.md) and [incident runbook](docs/INCIDENT_RUNBOOK.md).
 
 | Service | Local address |
 |---|---|

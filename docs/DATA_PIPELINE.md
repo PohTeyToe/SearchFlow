@@ -2,9 +2,9 @@
 
 ## Overview
 
-SearchFlow's data pipeline moves events from generation through transformation to operational activation. The pipeline is orchestrated by Apache Airflow and uses dbt for SQL-based transformations against a DuckDB warehouse.
+Airflow loads generated search events into DuckDB. dbt turns them into daily funnel and user tables. Airflow then syncs segments to PostgreSQL and recommendations to Redis.
 
-End-to-end latency from event creation to mart availability is approximately 68 seconds under default settings.
+The file importer runs every five minutes and the marts rebuild hourly. A search can wait until the next scheduled run of each job. No end-to-end latency has been measured here.
 
 ---
 
@@ -34,11 +34,11 @@ Event Generator  -->  JSONL files  -->  Airflow Ingestion DAG
                                                     Airflow Reverse-ETL DAG
                                                         (every 6 hours)
                                                                 |
-                                    +---------------------------+---------------------------+
-                                    |                           |                           |
-                                    v                           v                           v
-                            PostgreSQL CRM              Redis Cache                 Email Queue
-                         (crm_user_segments)       (searchflow:reco:*)          (email_queue table)
+                                                   +------------+-------------+
+                                                   |                          |
+                                                   v                          v
+                                            PostgreSQL CRM               Redis cache
+                                          (crm_user_segments)         (searchflow:reco:*)
 ```
 
 ---
@@ -58,7 +58,7 @@ Reads JSONL files from `data/raw/` and inserts events into DuckDB raw tables. Us
 start --> ingest_search_events --> ingest_click_events --> ingest_conversion_events --> log_metrics --> end
 ```
 
-Tasks run sequentially because DuckDB uses a single-writer lock.
+Tasks run sequentially because DuckDB permits one writing process. A missing file leaves an empty table on first use and preserves existing rows on later runs. A partial JSON line can load once complete. Each run scans the files again, so keep a batch until a successful import.
 
 **Configuration**:
 - `DUCKDB_PATH`: Path to warehouse file (default `/data/searchflow.duckdb`)
@@ -94,7 +94,7 @@ start --> dbt_deps --> dbt_run_staging --> dbt_run_intermediate --> dbt_run_mart
 **Schedule**: Every 6 hours (`0 */6 * * *`)
 **Max Active Runs**: 1
 
-Syncs mart tables back to operational systems. User segments and email triggers sync to PostgreSQL; recommendation scores sync to Redis.
+Syncs user segments to PostgreSQL and recommendation scores to Redis. Email triggers have a [separate command](../reverse_etl/src/main.py).
 
 **Task flow**:
 ```
@@ -155,7 +155,15 @@ Event Generator → Kafka (one topic per event type) → Kafka Consumer → Duck
 **Profile**: `searchflow` (DuckDB adapter)
 **Packages**: Listed in `dbt_transform/packages.yml`
 
-### Variables
+### How events count
+
+The event producer assigns each session. A click must match the search ID and session. A booking must match the click ID and session. Unmatched events remain in staging. A late parent can change an earlier day's totals on the next build.
+
+The daily funnel groups by session start date and dimensions. Its click rate counts searches with at least one click, divided by searches. Its conversion rate counts clicks with at least one booking, divided by clicks. The search-to-conversion rate uses booked searches over searches. Event totals count every linked event.
+
+### Project variables
+
+These values appear in the project configuration. The current SQL does not apply them. There is no automatic timeout, attribution cutoff or minimum batch size.
 
 | Variable | Default | Description |
 |-|-|-|
@@ -184,38 +192,27 @@ cd /dbt
 # Install packages
 dbt deps
 
-# Run all models
-dbt run
+# Build event models without the separately loaded hotel dataset
+dbt run --exclude mart_ml_features
 
 # Run a specific layer
 dbt run --select staging
 dbt run --select marts.analytics
 
-# Test everything
-dbt test
+# Test the event models
+dbt test --exclude mart_ml_features
 
-# Generate docs (viewable at :8081)
+# Generate documentation under /dbt/target
 dbt docs generate
-dbt docs serve --port 8081
 ```
 
 ---
 
 ## Data Quality
 
-dbt tests enforce data quality at every layer:
+The [warehouse check](../scripts/check_warehouse.py) runs 104 data tests and 13 unit tests on generated events and two synthetic hotel rows. It fails on any test warning. The Airflow transformation skips the hotel mart and uses the project's configured test severity.
 
-- **Unique and not null** on all primary keys
-- **Accepted values** for enums (`event_type`, `platform`, `device_type`)
-- **Referential integrity** between staging tables (e.g., `click.search_event_id` references `stg_search_events`)
-- **Row count thresholds** on mart tables via custom tests
-- **Freshness checks** on raw sources (warn after 1 hour, error after 6 hours)
-- **Unit tests** on transformation logic (12 YAML-based dbt unit tests)
-- **Custom generic tests**: `test_positive_value`, `test_valid_ratio`, `test_referential_integrity`
-- **Model contracts** with `contract: {enforced: true}` on mart models
-- **SLA monitoring** on all DAG tasks (5-30 min thresholds)
-
-Total: 117 dbt tests (104 data tests and 13 unit tests). Three of the generic tests are custom.
+The [source configuration](../dbt_transform/models/staging/_sources.yml) defines freshness thresholds separately. Run `dbt source freshness` to measure them. File ingestion timestamps show when a row arrived in the warehouse.
 
 ---
 

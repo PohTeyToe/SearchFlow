@@ -6,8 +6,9 @@ Helper scripts for setup, data management, and verification.
 
 | Script | Purpose |
 |-|-|
-| `download_datasets.sh` | Download Hotel Booking Demand dataset from Kaggle |
+| `download_datasets.sh` | Fetch Hotel Booking Demand from TidyTuesday and try the optional trip and review downloads |
 | `run_pipeline.sh` | Run the three pipeline DAGs in order (used by `make run-pipeline` and `run_demo.sh`) |
+| `check_warehouse.py` | Build and test dbt on temporary generated data |
 | `evaluate_model.py` | CI model evaluation gate (AUC-ROC >= 0.83) |
 | `seed_metrics.py` | Populate Grafana dashboards with sample Prometheus data |
 | `seed_data.py` | Generate initial seed data for DuckDB |
@@ -82,7 +83,8 @@ Check raw table counts:
 python scripts/verify_data.py
 ```
 
-Output:
+Example output from one warehouse
+
 ```
 raw.search_events: 6,110 rows
 raw.click_events: 3,541 rows
@@ -99,13 +101,16 @@ Check transformed mart data:
 python scripts/verify_marts.py
 ```
 
-Output:
+Example output from one warehouse
+
 ```
 main_analytics.fct_search_funnel: 634 rows
 main_analytics.dim_users: 1,221 rows
 main_marketing.mart_user_segments: 1,221 rows
 main_marketing.mart_recommendations: 11 rows
 ```
+
+The summary weights each slice’s click rate by searches and conversion rate by clicks. Repeat events contribute to the displayed counts, while a parent advances only once.
 
 Before these lines it prints the counts of the raw tables and of the staging and intermediate views, and after them one line of totals over the whole funnel table. It handles errors like `verify_data.py`, and exits with status 1 if any of these tables or views cannot be read. It does not check `main_ml.mart_ml_features`, which needs the hotel dataset.
 
@@ -122,7 +127,7 @@ docker compose exec -T postgres psql -U airflow < scripts/init_databases.sql
 Most scripts are wrapped in Makefile targets:
 
 ```bash
-make setup      # setup_local.sh
-make demo       # run_demo.sh
+make setup      # Create the local environment and build images
+make demo       # Start services, generate a batch and run the pipeline
 make generate   # Generate events
 ```
