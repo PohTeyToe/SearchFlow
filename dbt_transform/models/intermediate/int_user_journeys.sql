@@ -78,8 +78,8 @@ journeys AS (
         END AS search_to_conversion_seconds
         
     FROM searches s
-    LEFT JOIN clicks c ON s.event_id = c.search_event_id
-    LEFT JOIN conversions cv ON c.event_id = cv.click_event_id
+    LEFT JOIN clicks c ON s.event_id = c.search_event_id AND s.session_id = c.session_id
+    LEFT JOIN conversions cv ON c.event_id = cv.click_event_id AND c.session_id = cv.session_id
 )
 
 SELECT

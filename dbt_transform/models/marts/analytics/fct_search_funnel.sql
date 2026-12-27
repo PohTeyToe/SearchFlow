@@ -42,19 +42,19 @@ SELECT
     -- Funnel rates
     CASE 
         WHEN SUM(search_count) > 0 
-        THEN CAST(SUM(click_count) AS DOUBLE) / SUM(search_count)
+        THEN SUM(clicked_searches)::DOUBLE / SUM(search_count)
         ELSE 0 
     END AS click_through_rate,
     
     CASE 
         WHEN SUM(click_count) > 0 
-        THEN CAST(SUM(conversion_count) AS DOUBLE) / SUM(click_count)
+        THEN SUM(converted_clicks)::DOUBLE / SUM(click_count)
         ELSE 0 
     END AS conversion_rate,
     
     CASE 
         WHEN SUM(search_count) > 0 
-        THEN CAST(SUM(conversion_count) AS DOUBLE) / SUM(search_count)
+        THEN SUM(converted_searches)::DOUBLE / SUM(search_count)
         ELSE 0 
     END AS search_to_conversion_rate,
     
