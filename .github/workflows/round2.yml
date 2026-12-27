@@ -5,6 +5,40 @@ on:
 permissions:
   contents: read
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [events, kafka]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 527a9928bd90f3c9ee69b019f198207ca81c1716
+          path: previous
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pytest duckdb jinja2 confluent-kafka python-dotenv
+      - if: matrix.suite == 'events'
+        run: |
+          cp tests/test_event_replay.py tests/test_warehouse_upgrade.py previous/tests/
+          cp airflow/tests/test_ingestion_counts.py previous/airflow/tests/
+          cases='tests/test_warehouse_upgrade.py tests/test_event_replay.py airflow/tests/test_ingestion_counts.py'
+          if (cd previous && python -m pytest $cases -q > old.log); then exit 1; fi
+          grep 'FAILED' previous/old.log
+          python -m pytest $cases -q
+      - if: matrix.suite == 'kafka'
+        run: |
+          cp kafka_consumer/tests/test_consumer.py previous/kafka_consumer/tests/
+          if (cd previous/kafka_consumer && python -m pytest tests/ -q > old.log); then exit 1; fi
+          grep 'FAILED' previous/kafka_consumer/old.log
+          cd kafka_consumer && python -m pytest tests/ -q
   visit:
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -16,11 +50,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          ref: 3383cee3e5338803ed4c8fd4b016c49eb1bb955c
-          path: previous
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -33,10 +62,6 @@ jobs:
       - run: |
           (cd dashboard && npm run dev -- --host 127.0.0.1 --port 5173) &
           curl --retry 8 --retry-connrefused -sSf http://127.0.0.1:5173/ > /dev/null
-          ln -s "$PWD/dashboard/node_modules" previous/dashboard/node_modules
-          (cd previous/dashboard && npm run dev -- --host 127.0.0.1 --port 5174) &
-          curl --retry 8 --retry-connrefused -sSf http://127.0.0.1:5174/ > /dev/null
-          node .github/review/previous.cjs ${{ matrix.width }}
           node .github/review/browser.cjs ${{ matrix.width }}
       - uses: actions/upload-artifact@v4
         if: always()

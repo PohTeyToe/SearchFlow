@@ -29,7 +29,8 @@ const nav=async name=>{
  await wait(600);
 };
 try{
- p.on('pageerror',e=>problems.push(e.message));
+ p.on('pageerror',e=>{log(e.message);problems.push(e.message)});
+ p.on('console',m=>{if(m.type()==='error')log(m.text().slice(0,500))});
  await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:5173/')?r.continue():r.abort());
  await p.goto('http://127.0.0.1:5173/',{timeout:30000});
  await p.getByText('gap to booking target',{exact:true}).waitFor({timeout:30000});
