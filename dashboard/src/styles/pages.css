@@ -135,7 +135,7 @@
 .report > header strong { font-size: 19px; overflow-wrap: anywhere; }
 .report > header span { font-size: 13px; color: #c3c6ca; }
 .report > header .report-score { grid-template-columns: auto auto; align-items: center; gap: 9px; }
-.report-score strong { font-size: 44px !important; line-height: 1; letter-spacing: -.05em; }
+.report-score strong { white-space: nowrap; overflow-wrap: normal !important; font-size: 44px !important; line-height: 1; letter-spacing: -.05em; }
 .report-score span { max-width: 9ch; line-height: 1.2; }
 .report > div { padding: 14px 18px 18px; }
 .report .button { width: 100%; margin-top: 12px; }
@@ -291,9 +291,9 @@
   .users .list tbody tr:not(.report-row) { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; height: auto; padding: 11px 8px; }
   .users .list tbody tr:first-child { border-top: 2px solid var(--text-primary); }
   .users .list td { padding: 0; }
-  .users .list .col-factor { grid-row: 2; font-size: 13.5px; }
-  .users .list .col-lastActive { grid-row: 2; grid-column: 2; text-align: right; font-size: 13px; }
-  .users .list .col-segment { grid-column: 1 / -1; font-size: 13px; }
+  .users .list .col-factor { grid-column: 1 / -1; font-size: 13.5px; }
+  .users .list .col-segment { grid-row: 3; grid-column: 1; font-size: 13px; }
+  .users .list .col-lastActive { grid-row: 3; grid-column: 2; text-align: right; font-size: 13px; }
   .users .list .col-userId a { display: block; padding: 5px 0; }
   .report-row, .report-row td { display: block; }
   .report, .report > header { border-radius: 0; }
@@ -315,7 +315,10 @@
   .profile { grid-template-columns: minmax(0, 1fr); }
   .panel { margin-inline: -8px; padding: 16px 14px; }
   .rules li { grid-template-columns: 34px 1fr 52px 9ch; gap: 9px; }
-  .days { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 22px; }
+  .days { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 12px; }
+  .days li { font-size: 12px; }
+  .tabs { margin-bottom: 30px; }
+  .tabs button { padding: 0 13px; font-size: 14.5px; }
   .queries td, .queries th { padding-inline: 5px; font-size: 13px; }
   .queries th { white-space: normal; vertical-align: bottom; }
   .queries td:first-child { width: 52%; }

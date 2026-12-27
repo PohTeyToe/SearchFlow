@@ -112,13 +112,15 @@ interface BagInsideProps {
     packed: Placed[];
     /** The biggest few are drawn in full, the rest faint until touched */
     named?: number;
+    /** Write their rank on them, to match the labels */
+    ranked?: boolean;
     active?: string;
     onActive?: (feature: string | undefined) => void;
     onPick?: (feature: string) => void;
 }
 
 /** What the scanner sees: the same case, and in it the reasons for the score */
-export const BagInside = React.memo(({ id, place, packed, named = 4, active, onActive, onPick }: BagInsideProps) => {
+export const BagInside = React.memo(({ id, place, packed, named = 4, ranked, active, onActive, onPick }: BagInsideProps) => {
     const style = styleOf(id, place);
     return (
         <svg className="bag" viewBox={`0 0 ${BAG.w} ${BAG.h}`} aria-hidden="true">
@@ -166,6 +168,12 @@ export const BagInside = React.memo(({ id, place, packed, named = 4, active, onA
                                 {object.draw}
                             </g>
                             {on && <rect className="mark" x={x - w / 2 - 4} y={y - h / 2 - 4} width={w + 8} height={h + 8} rx="4" />}
+                            {ranked && i < named && (
+                                <g className="rank" transform={`translate(${x - w / 2 + 3} ${y - h / 2 + 3})`}>
+                                    <circle r="11" />
+                                    <text y="5" textAnchor="middle" fontSize="14.5" fontWeight="700">{i + 1}</text>
+                                </g>
+                            )}
                         </g>
                     );
                 })}

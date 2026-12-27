@@ -359,6 +359,7 @@ export const Scanner: React.FC = () => {
                                     place={BELT.indexOf(b)}
                                     packed={bags.get(b.id) ?? []}
                                     named={NAMED}
+                                    ranked={open && b === booking}
                                     active={open && b === booking ? hovered ?? chosen : undefined}
                                     onActive={open ? setHovered : undefined}
                                     onPick={open ? setPicked : undefined}
@@ -366,17 +367,7 @@ export const Scanner: React.FC = () => {
                             ))}
                         </div>
                         {open && !size.narrow && (
-                            <SideLabels
-                                named={packed.slice(0, NAMED)}
-                                show={show(values)}
-                                unit={size.unit}
-                                left={size.width / 2 - (BAG.w * size.unit) / 2}
-                                top={size.height - BAG.h * size.unit}
-                                width={size.width}
-                                height={size.height}
-                                side={size.side}
-                                onPick={setPicked}
-                            />
+                            <SideLabels named={packed.slice(0, NAMED)} show={show(values)} chosen={chosen} side={size.side} onPick={setPicked} />
                         )}
                         {open && hoveredFactor && (
                             <p className="hover-name"><b>{hoveredFactor.featureLabel}</b> {effect(hoveredFactor.value).toLowerCase()}</p>
@@ -394,7 +385,7 @@ export const Scanner: React.FC = () => {
                     {open && chosenFactor ? (
                         <>
                             {size.narrow && (
-                                <SideLabels named={packed.slice(0, NAMED)} show={show(values)} unit={1} left={0} top={0} width={0} height={0} side={0} onPick={setPicked} />
+                                <SideLabels named={packed.slice(0, NAMED)} show={show(values)} chosen={chosen} onPick={setPicked} />
                             )}
                             <ThingEditor
                                 key={`${booking.id}${chosen}`}
@@ -430,7 +421,7 @@ export const Scanner: React.FC = () => {
                             // Its own sum, not the logit of the chance: near 0 and 100% a rounded chance loses its place
                             end={logit(reading.base) + push.up - push.down}
                             texts={[`${showChance(reading.base)}%`, '▲', '▼', `${score}%`]}
-                            names={['Start', `${raising} raise it`, `${reading.factors.length - raising} lower it`, 'Result']}
+                            names={['Start', `${raising} raise`, `${reading.factors.length - raising} lower`, 'Result']}
                         />
                         <Outcome
                             canceled={booking.canceled}

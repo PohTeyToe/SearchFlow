@@ -92,17 +92,20 @@
 .screen-note { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--screen); text-align: center; }
 .screen-note button { min-height: 44px; padding: 0 18px; border: 2px solid; border-radius: 3px; font-weight: 700; }
 
-.labels svg { position: absolute; inset: 0; pointer-events: none; }
-.labels path { fill: none; stroke: currentColor; stroke-width: 2; }
-.labels circle { fill: currentColor; }
-.labels button { position: absolute; display: grid; text-align: left; font-size: 13px; line-height: 1.2; color: var(--text-primary); animation: appear .2s backwards; }
+.labels { position: absolute; top: 0; bottom: 0; display: grid; align-content: center; gap: 13px; padding: 0 8px; }
+.labels button { display: grid; justify-items: start; padding: 4px 5px 5px; border-radius: 3px; text-align: left; font-size: 13px; line-height: 1.25; color: var(--text-primary); }
+.labels button:hover, .labels button[aria-pressed=true] { background: var(--bg-card-hover); }
 .labels button span { font-weight: 700; }
 .labels button small { font-size: 12px; color: var(--text-secondary); }
-.labels button.down:not(.below *) { text-align: right; }
-.labels.below { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.labels.below button { position: static; gap: 1px; padding: 7px 9px 8px; border-left: 5px solid var(--xr-up); background: var(--bg-card); }
+.rank { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-bottom: 3px; border-radius: 50%; background: var(--text-primary); color: var(--bg-card); font-size: 12.5px; }
+.item .rank { pointer-events: none; }
+.item .rank circle { fill: var(--text-primary); }
+.item .rank text { fill: var(--screen); }
+.labels.below { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0; }
+.labels.below button { position: relative; padding: 7px 9px 8px 38px; border-left: 5px solid var(--xr-up); background: var(--bg-card); }
 .labels.below button.down { border-color: var(--xr-down); }
-
+.labels.below button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--text-primary); }
+.labels.below .rank { position: absolute; left: 9px; top: 9px; }
 
 /* Size and direction of one push */
 .push { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: 4px; font-style: normal; }
@@ -110,7 +113,6 @@
 .push i { height: 8px; background: currentColor; }
 .push.up { color: var(--xr-up); }
 .push.down { color: var(--xr-down); }
-.labels button.down:not(.below *) .push { flex-direction: row-reverse; }
 .trays .push { justify-content: center; height: 12px; margin: 3px 0 0; padding: 0 5px; gap: 3px; }
 .trays .push b { font-size: 9px; }
 .trays .push i { max-width: calc(100% - 14px); height: 6px; }
@@ -150,6 +152,7 @@
 .trays button.changed::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-primary); }
 
 @media (min-width: 1024px) and (max-width: 1279px) { .scanner { grid-template-columns: 260px minmax(0, 1fr); padding-right: 210px; } .score strong { font-size: 60px; } }
+@media (max-width: 1239px) { .hero-sign .where { display: none; } }
 @media (max-width: 1023px) {
   .scanner { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 0; padding-bottom: 0; }
   .scanner::before { display: none; }
@@ -170,7 +173,7 @@
   .hero-sign { padding: 20px 12px 14px; }
   .hero-sign { flex-direction: column; gap: 8px; }
   .hero-sign h1 { white-space: normal; }
-  .hero-sign .sign-mark, .hero-sign .where { display: none; }
+  .hero-sign .sign-mark { display: none; }
   .scanner { padding-inline: 8px; }
   .monitor-body { margin-inline: -8px; padding-inline: 16px; }
   .tunnel { padding: 0 8px 12px; }
