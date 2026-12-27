@@ -1,0 +1,49 @@
+name: Prepare booking export
+on:
+  push:
+    branches: [feature/model-in-browser]
+    paths: [.github/workflows/prepare-browser.yml, scripts/export_browser.py]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -q -r scripts/requirements-browser.txt
+      - run: bash scripts/download_datasets.sh --hotel-only
+      - name: Reproduce published split
+        run: |
+          python - <<'PY'
+          import pandas as pd, xgboost as xgb, json, numpy as np, hashlib
+          from ml_engine.src.models.churn import *
+          raw=pd.read_csv('data/raw/hotel_bookings.csv')
+          df=engineer_features(raw)
+          train,test,y,labels=split_bookings(df)
+          model=ChurnPredictor().fit(train,y)
+          print(model.evaluate(test,labels))
+          model.save('trained')
+          res=json.loads(model.model.get_booster().save_raw(raw_format='json'))['learner']
+          print(res['learner_model_param'])
+          print(test.agg(['min','max']).T)
+          p=model.predict_proba(test)
+          score=pd.Series(p,index=test.index)
+          pair=[i-2 for i in (25334,69723,1149,1260)]
+          print(raw.loc[pair].T,score.reindex(pair))
+          print(pd.crosstab(np.minimum((score*10).astype(int),9),labels))
+          print(raw.groupby(['deposit_type','market_segment']).is_canceled.agg(['size','sum']))
+          print(raw.loc[test.index].groupby('deposit_type').is_canceled.agg(['size','sum']))
+          print(2+score[labels==0].idxmax(),score[labels==0].max(),2+score[labels==1].idxmin(),score[labels==1].min())
+          print(hashlib.sha256(open('trained/churn_model.json','rb').read()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark
+          path: trained/
+          retention-days: 1
