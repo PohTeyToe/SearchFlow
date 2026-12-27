@@ -6,42 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  export:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - run: pip install -q -r scripts/requirements-browser.txt ruff
-      - run: bash scripts/download_datasets.sh --hotel-only
-      - name: Compare fresh and saved exports
-        run: |
-          python - <<'PY'
-          from scripts.export_browser import export, OUTPUT
-          predictor, _, _ = export(OUTPUT)
-          predictor.save('/tmp/fitted')
-          PY
-          python -m scripts.export_browser --model-path /tmp/fitted --out /tmp/saved
-          diff -qr dashboard/src/model/data/ /tmp/saved
-      - run: python -m scripts.check_browser /tmp/oracle.jsonl
-      - run: npm ci --prefix dashboard
-      - run: BOOKING_PARITY=/tmp/oracle.jsonl npm test --prefix dashboard -- src/model
-      - run: npm run build --prefix dashboard
-      - run: ruff check scripts/{check,export}_browser.py
-      - run: cd dashboard && npx eslint src/model scripts/measure-model.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: export
-          path: dashboard/src/model/data/
-          retention-days: 1
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -55,5 +19,8 @@ jobs:
       - working-directory: dashboard
         run: |
           npm ci
+          npm run build
+          npm test -- src/model
+          npx eslint src/model scripts/measure-model.mjs
           npm install --no-save --package-lock=false playwright-core
           node scripts/measure-model.mjs

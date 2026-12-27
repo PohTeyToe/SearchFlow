@@ -116,7 +116,7 @@ jobs:
           python-version: '3.11'
       - name: Install dependencies
         run: |
-          pip install numpy pandas scikit-learn xgboost shap joblib 'mlflow>=3.10.0'
+          pip install -r scripts/requirements-browser.txt
       - name: Cache hotel bookings dataset
         uses: actions/cache@v4
         with:
@@ -126,6 +126,32 @@ jobs:
         run: bash scripts/download_datasets.sh --hotel-only
       - name: Evaluate model
         run: python scripts/evaluate_model.py
+
+  browser-parity:
+    name: Booking model parity
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: pip install -r scripts/requirements-browser.txt
+      - run: bash scripts/download_datasets.sh --hotel-only
+      - name: Check the export and predict every held-out booking in Python
+        run: python -m scripts.check_browser "$RUNNER_TEMP/bookings.jsonl"
+      - run: npm ci
+        working-directory: dashboard
+      - name: Compare all leaves, margins, probabilities and contributions
+        working-directory: dashboard
+        run: BOOKING_PARITY="$RUNNER_TEMP/bookings.jsonl" npm test -- src/model/parity.test.ts
 
   dashboard-tests:
     name: Dashboard Tests
