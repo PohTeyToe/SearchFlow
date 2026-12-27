@@ -14,12 +14,11 @@ from pathlib import Path
 import mlflow
 import mlflow.xgboost
 import pandas as pd
-from sklearn.model_selection import train_test_split
 
 # Add parent to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from src.models.churn import ChurnPredictor, engineer_features
+from src.models.churn import ChurnPredictor, engineer_features, split_bookings
 
 
 def load_hotel_bookings(data_dir: str = "data/raw") -> pd.DataFrame:
@@ -61,16 +60,9 @@ def train_churn(
     # Engineer features
     print("\n[2/4] Engineering features...")
     features = engineer_features(raw)
-    X = features[ChurnPredictor.FEATURE_NAMES]
-    y = features["is_canceled"]
-
+    X_train, X_test, y_train, y_test = split_bookings(features)
     print(f"  Features: {len(ChurnPredictor.FEATURE_NAMES)}")
-    print(f"  Cancel rate: {y.mean():.1%}")
-
-    # Split data
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
+    print(f"  Cancel rate: {features['is_canceled'].mean():.1%}")
     print(f"  Train: {len(X_train):,} | Test: {len(X_test):,}")
 
     # Train model with MLflow tracking
@@ -82,7 +74,7 @@ def train_churn(
             max_depth=6,
             learning_rate=0.1,
         )
-        predictor.fit(X_train, y_train, eval_set=(X_test, y_test))
+        predictor.fit(X_train, y_train)
 
         # Evaluate
         print("\n[4/4] Evaluating model...")

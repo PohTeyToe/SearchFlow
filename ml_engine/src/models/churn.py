@@ -19,6 +19,7 @@ import pandas as pd
 import shap
 import xgboost as xgb
 from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import GroupShuffleSplit
 from sklearn.preprocessing import StandardScaler
 
 
@@ -279,3 +280,21 @@ class ChurnPredictor:
         predictor.is_fitted = True
 
         return predictor
+
+
+def split_bookings(
+    features: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    """Hold out 20% of distinct model inputs, including all copies of each.
+
+    Match the guest filter in mart_ml_features. Group before splitting, without
+    the label, so identical inputs with conflicting outcomes also stay together.
+    Sorted group numbers keep membership independent of the CSV row order.
+    """
+    valid = features.loc[features["guests_total"] > 0]
+    inputs = valid[ChurnPredictor.FEATURE_NAMES]
+    labels = valid["is_canceled"]
+    groups = inputs.groupby(list(inputs), sort=True, dropna=False).ngroup()
+    splitter = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
+    train, test = next(splitter.split(inputs, groups=groups))
+    return inputs.iloc[train], inputs.iloc[test], labels.iloc[train], labels.iloc[test]
