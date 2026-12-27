@@ -35,6 +35,11 @@ SELECT
     SUM(click_count)::BIGINT AS total_clicks,
     SUM(conversion_count)::BIGINT AS total_conversions,
     
+    -- A parent advances only once even when it has several children.
+    SUM(clicked_searches)::BIGINT AS total_clicked_searches,
+    SUM(converted_clicks)::BIGINT AS total_converted_clicks,
+    SUM(converted_searches)::BIGINT AS total_converted_searches,
+
     -- Revenue metrics
     SUM(total_booking_value)::DOUBLE AS total_revenue,
     SUM(total_commission)::DOUBLE AS total_commission,

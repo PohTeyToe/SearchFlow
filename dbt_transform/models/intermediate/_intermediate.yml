@@ -41,13 +41,10 @@ models:
               max_value: 1
     
     tests:
-      # Business logic: clicks can't exceed searches
       - dbt_utils.expression_is_true:
-          expression: "click_count <= search_count * 10"  # Allow multiple clicks per search
-      
-      # Business logic: conversions can't exceed clicks
+          expression: "clicked_searches <= search_count"
       - dbt_utils.expression_is_true:
-          expression: "conversion_count <= click_count"
+          expression: "converted_clicks <= click_count AND converted_searches <= clicked_searches"
 
   - name: int_user_journeys
     description: |
