@@ -1,5 +1,6 @@
 /* First screen */
-.hero { overflow: hidden; background: var(--wall); color: var(--on-wall); }
+/* clip, not hidden: hidden makes this the scrolling box and the thumb bar would no longer stick */
+.hero { overflow: clip; background: var(--wall); color: var(--on-wall); }
 .hero-sign { padding: 22px var(--gutter) 22px; }
 .hero-sign .sign { max-width: 100%; }
 .hero-sign { display: flex; align-items: stretch; gap: 18px; }
@@ -9,7 +10,7 @@
 .where p { margin: 0; font-size: 15px; line-height: 1.4; opacity: 1; }
 .where strong { display: block; font-size: 25px; line-height: 1.15; letter-spacing: -.02em; }
 
-.scanner { position: relative; display: grid; grid-template-columns: 300px minmax(0, 780px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 18px; align-items: stretch; padding: 0 var(--gutter) 30px; }
+.scanner { scroll-margin-top: 62px; position: relative; display: grid; grid-template-columns: 300px minmax(0, 780px) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 18px; align-items: stretch; padding: 0 var(--gutter) 30px; }
 .scanner::before { content: ''; position: absolute; inset: auto 0 0; height: 96px; background: var(--wall-shade); }
 .lane { position: absolute; left: 0; right: 0; height: 0; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .lane .on-belt { cursor: grab; }
@@ -58,7 +59,7 @@
 @keyframes appear { from { opacity: 0; } }
 
 /* Painted on the wall, where the next bag comes from */
-.wall-key { grid-column: 3; grid-row: 1; align-self: start; display: grid; gap: 14px; max-width: 250px; padding: 10px 0 0 18px; font-size: 15px; line-height: 1.35; color: var(--on-wall); animation: appear .4s .5s backwards; }
+.wall-key { grid-column: 3; grid-row: 1 / 3; align-self: start; display: grid; gap: 14px; max-width: 250px; padding: 10px 0 0 18px; font-size: 15px; line-height: 1.35; color: var(--on-wall); animation: appear .4s .5s backwards; }
 .wall-key p { display: flex; align-items: center; gap: 13px; margin: 0; font-size: 19px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
 .wall-key p:nth-child(n + 3) { display: block; font-size: 15px; font-weight: 400; line-height: 1.4; letter-spacing: 0; }
 .wall-key .xo { flex: none; }
@@ -173,6 +174,10 @@
   .dial button, .dial input, .choices { height: 46px; }
   .choices button { font-size: 13.5px; }
 }
+@container (max-width: 560px) {
+  .trays { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .trays button { padding: 8px 0 7px; }
+}
 @media (min-width: 1024px) and (max-width: 1279px) { .scanner { grid-template-columns: 260px minmax(0, 1fr) 190px; padding-right: 20px; } .wall-key { padding-left: 4px; } .wall-key p { font-size: 16px; } .score strong { font-size: 60px; } }
 @media (max-width: 1239px) { .hero-sign .where { display: none; } }
 @media (max-width: 1023px) {
@@ -221,8 +226,6 @@
   .keys button { width: 38px; }
   .keys > span { min-width: 7ch; font-size: 13px; }
   .tray-table { min-height: 0; }
-  .trays { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .trays button { padding: 8px 0 7px; }
   .thumb { margin-inline: -8px; padding-inline: 12px; }
   .monitor-head { padding: 9px 14px; }
   .tunnel-top { min-height: 46px; }

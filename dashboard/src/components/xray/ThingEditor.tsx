@@ -51,7 +51,8 @@ const Dial: React.FC<DialProps> = ({ label, text, min, max, value, original, onC
         onSlide(false);
         if (!f) return;
         if (e.type === 'pointercancel') onChange(f.start);
-        else if (f.waiting && f.wanted !== undefined) onChange(f.wanted);
+        // Lifted before it went anywhere sideways: a tap sets the value, a swipe up or down was meant for the page
+        else if (f.waiting && f.wanted !== undefined && Math.abs(e.clientY - f.y) < 10) onChange(f.wanted);
     };
 
     return (

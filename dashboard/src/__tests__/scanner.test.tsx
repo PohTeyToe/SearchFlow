@@ -202,8 +202,25 @@ describe('Scanner', () => {
         fireEvent.change(lead, { target: { value: '71' } });
         fireEvent.pointerCancel(lead, { pointerId: 1 });
         expect(lead).toHaveValue('315');
+
+        // Some browsers end the same swipe with a normal pointerup
+        const finger = (type: string, y: number) => {
+            const event = new MouseEvent(type, { bubbles: true, clientX: 100, clientY: y });
+            Object.defineProperty(event, 'pointerType', { value: 'touch' });
+            fireEvent(lead, event);
+        };
+        finger('pointerdown', 300);
+        fireEvent.change(lead, { target: { value: '200' } });
+        finger('pointermove', 240);
+        finger('pointerup', 200);
+        expect(lead).toHaveValue('315');
         expect(screen.queryByText('Changed by you')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'They canceled' })).toBeInTheDocument();
+
+        finger('pointerdown', 300); // a tap is meant for the slider
+        fireEvent.change(lead, { target: { value: '200' } });
+        finger('pointerup', 301);
+        expect(lead).toHaveValue('200');
     });
 
     it('counts every quick press on Next, also while the belt is still moving', async () => {

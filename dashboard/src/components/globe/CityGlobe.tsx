@@ -86,6 +86,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       cancelAnimationFrame(animationId);
       animationId = 0;
       inView = !!entries.at(-1)?.isIntersecting;
+      drawn = 0; // a browser may have dropped the picture while it was out of sight
       draw();
     });
     observer.observe(canvas);
@@ -127,7 +128,9 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     >
       {/* Without a working graphics card the canvas stays empty and the cities would float in the air */}
       <span className="globe-body" />
+      {/* A canvas of its own for each globe. A second globe on the same one finds the first one's leftovers and loses its land. */}
       <canvas
+        key={`${dark} ${reducedMotion} ${size}`}
         ref={canvasRef}
         width={size * 2}
         height={size * 2}

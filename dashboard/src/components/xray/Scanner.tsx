@@ -35,6 +35,8 @@ const BELT: readonly Booking[] = [...bookings].sort((a, b) => placeOf(a) - place
 const last = BELT.length - 1;
 const NOTHING: Placed[] = [];
 const NAMED = 4;
+/** Height of the bar at the thumb */
+const THUMB = 104;
 
 /** Sizes in pixels for a scanner window this wide, with this much room from its middle to the right edge of the page */
 function measure(width: number, room = width) {
@@ -158,9 +160,18 @@ export const Scanner: React.FC = () => {
     /** The button that was pressed is about to disappear, so hand the keyboard on */
     const focusScreen = () => screenRef.current?.focus({ preventScroll: true });
     const focusVerdict = () => requestAnimationFrame(() => verdictRef.current?.focus({ preventScroll: true }));
+    /** On a small screen, bring the bag back into view when it is about to change */
+    const showBag = () => {
+        const box = screenRef.current?.getBoundingClientRect();
+        const covered = stacked ? THUMB : 0;
+        if (box && box.height > 0 && (box.top < 60 || box.bottom > window.innerHeight - covered)) {
+            rootRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+        }
+    };
     const pull = () => {
         goTo(0);
         focusScreen();
+        if (stacked) showBag();
     };
 
     const startOver = useCallback(() => {
@@ -338,7 +349,7 @@ export const Scanner: React.FC = () => {
                 setChanges((old) => ({ ...old, [booking.id]: {} }));
                 focusVerdict();
             }}
-            onNext={stacked ? () => move(1) : undefined}
+            onNext={stacked ? () => { move(1); showBag(); } : undefined}
             hasNext={aim < last}
         />
     );
