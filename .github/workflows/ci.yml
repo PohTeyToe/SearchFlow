@@ -19,9 +19,21 @@ jobs:
       - run: pip install ruff sqlfluff 'dbt-duckdb>=1.8.0' sqlfluff-templater-dbt
       - name: Ruff check
         run: ruff check .
+      - name: Install dbt packages for the SQLFluff templater
+        working-directory: dbt_transform
+        run: dbt deps --profiles-dir .
       - name: SQLFluff lint
-        run: sqlfluff lint dbt_transform/models/ --dialect duckdb
-        continue-on-error: true
+        env:
+          DUCKDB_PATH: ':memory:'
+        run: |
+          # Style findings are advisory. A broken linter must fail the job.
+          status=0
+          sqlfluff lint dbt_transform/models/ --dialect duckdb || status=$?
+          if [ "$status" -eq 1 ]; then
+            echo "::warning::SQLFluff reported violations. See the lint output."
+          else
+            exit "$status"
+          fi
 
   dbt-build:
     name: dbt Build
