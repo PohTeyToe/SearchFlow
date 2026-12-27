@@ -6,13 +6,14 @@ SearchFlow turns travel searches, clicks and bookings into a funnel. It shows wh
 
 **Stack** · Python, Kafka, Airflow, DuckDB, dbt, PostgreSQL, Redis, scikit-learn, XGBoost, MLflow, FastAPI and React with TypeScript.
 
-The [browser demo](dashboard) uses simulated activity and needs no login. The local pipeline processes events in DuckDB. A separate [hotel cancellation benchmark](#cancellation-benchmark) scores 0.8765 AUC-ROC on held-out booking inputs.
+The [browser demo](dashboard) needs no login. Its first screen runs the trained [cancellation model](#cancellation-benchmark) on real past hotel bookings, right in the browser. Everything else in the demo uses simulated activity. The local pipeline processes events in DuckDB.
 
-![SearchFlow showing the gap to an assumed booking target](docs/screenshots/dashboard-hero.png)
+![A suitcase in an airport X-ray. The things inside are the reasons for a booking's cancellation score, orange ones raise it and blue ones lower it.](docs/screenshots/dashboard-hero.png)
 
 ## Read the demo
 
-- **Dashboard and Search Analytics** count the last seven UTC dates, including today so far. The headline shows how many more bookings would reach an assumed 8% booking rate, valued at $450 each. This is a hypothetical gap.
+- **The scanner** on the dashboard shows 40 held-out bookings from two hotels in Portugal. Pull a suitcase through and the 14 things inside are the model’s 14 inputs. Orange ones raise the chance of canceling, blue ones lower it, and the size is the contribution in log-odds. Guess what happened before you see the real outcome, or change any input and watch the model answer. Six bookings are picked examples, the rest a [seeded sample](docs/BROWSER_MODEL.md#which-bookings-are-shown).
+- **Dashboard and Search Analytics** count the last seven UTC dates, including today so far. The funnel shows how many more bookings would reach an assumed 8% booking rate, valued at $450 each. This is a hypothetical gap.
 - **Users** shows a demo score in points. Open [a profile](docs/screenshots/user-score.png) to check the arithmetic against 60 days of activity. Days away and the share of searches without a click determine the score. The history lists the latest eight searches. Suggestions come from the traveler’s searches and popular destinations.
 - **Pipelines** simulates the schedules of the [five Airflow DAGs](airflow/dags). [Metrics](docs/screenshots/metrics.png) separates simulated table counts from a [saved dbt run](dashboard/src/services/dbtTests.json).
 - **Ctrl+K or Cmd+K** opens the [assistant](docs/screenshots/command-palette.png). The hosted demo answers a fixed set of questions from the same sample traffic. A local dashboard can ask a separately configured LangChain service on port 8001.

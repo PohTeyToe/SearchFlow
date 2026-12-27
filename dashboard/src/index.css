@@ -1,6 +1,4 @@
 @import './styles/tokens.css';
-@import './styles/noise.css';
-@import './styles/scroll-animations.css';
 @import './styles/xray.css';
 @import './styles/shell.css';
 @import './styles/scanner.css';
@@ -59,9 +57,6 @@ body {
   border: 1px solid var(--glass-border);
 }
 
-.gradient-primary {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--chart-4) 100%);
-}
 
 .focus-ring:focus-visible {
   outline: 2px solid var(--accent);
@@ -73,10 +68,5 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  .scroll-reveal, .scroll-bar-grow, .scroll-fade {
-    animation: none;
-    opacity: 1;
-    transform: none;
   }
 }

@@ -9,10 +9,6 @@ vi.mock('../hooks/useAssistant', () => ({
   useAssistant: () => ({ sendMessage: vi.fn() }),
 }));
 
-// Mock BlurFade to render children directly
-vi.mock('../components/effects/BlurFade', () => ({
-  BlurFade: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
 
 // Mock WidgetResponse
 vi.mock('../components/assistant/WidgetResponse', () => ({

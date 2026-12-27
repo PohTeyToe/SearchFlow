@@ -1,6 +1,6 @@
 # SearchFlow Dashboard
 
-A modern React + TypeScript dashboard for monitoring the SearchFlow analytics platform.
+The browser demo of SearchFlow: a baggage scanner that opens up the hotel cancellation model, and the pages around it.
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ src/
 
 ## Features
 
-The dashboard runs without a backend. `src/services/sampleData.ts` plans activity for 400 travelers, seeded by UTC date. Only travelers with activity in the last 60 days appear. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events and two synthetic hotel bookings. Run `python -m scripts.check_warehouse` from the repository root to reproduce the checks.
+The dashboard runs without a backend. The scanner scores real held-out bookings with the trained model in a [web worker](../docs/BROWSER_MODEL.md). The model is only fetched when the dashboard opens. The other pages are simulated. `src/services/sampleData.ts` plans activity for 400 travelers, seeded by UTC date. Only travelers with activity in the last 60 days appear. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events and two synthetic hotel bookings. Run `python -m scripts.check_warehouse` from the repository root to reproduce the checks.
 
 - **Dark and light mode**: system preference or manual choice
 - **Phone and desktop**: the navigation becomes a menu panel on small screens
@@ -47,9 +47,9 @@ The dashboard runs without a backend. `src/services/sampleData.ts` plans activit
 
 | Page | Description |
 |------|-------------|
-| **Dashboard** | Headline figures, booking funnel, latest events, top routes, users with a high demo score |
-| **Search Analytics** | Funnel, top queries, user segments |
-| **Users** | Demo scores in points based on idle days and unclicked searches, with search and segment filters |
+| **Dashboard** | The scanner with 40 real past bookings, then the simulated week: funnel, latest events, top routes, users with a high demo score |
+| **Search Analytics** | Funnel for the week or by day, top queries, user segments |
+| **Users** | Demo scores in points based on idle days and unclicked searches, with search, segment and high-score filters |
 | **User profile** | Score breakdown, recent search history, destination suggestions and activity |
 | **Pipelines** | Schedule, latest run and run durations per DAG |
 | **Metrics** | dbt test results, rows per table |
