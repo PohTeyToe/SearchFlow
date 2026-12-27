@@ -197,7 +197,7 @@ export const DashboardPage: React.FC = () => {
                         </BorderBeam>
                     </motion.div>
 
-                    {/* Users at Risk */}
+                    {/* High demo score */}
                     <motion.div variants={staggerItem}>
                         <Link to="/users?sort=churn_desc" className="block">
                             <BorderBeam duration={3.5} color="#ef4444">
@@ -337,11 +337,11 @@ export const DashboardPage: React.FC = () => {
                             <div className="flex items-center gap-2 mb-1">
                                 <AlertTriangle className="w-4 h-4" style={{ color: 'var(--danger)' }} />
                                 <span className="text-xs font-medium tracking-[0.1em] uppercase" style={{ color: 'var(--text-muted)' }}>
-                                    Demo Risk Score
+                                    Activity over 60 days
                                 </span>
                             </div>
                             <h2 className="text-2xl font-bold tracking-tight" style={{ letterSpacing: '-0.02em' }}>
-                                Users at Risk
+                                High demo score
                             </h2>
                         </BlurFade>
                         <Link

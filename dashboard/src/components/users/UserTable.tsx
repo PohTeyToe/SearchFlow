@@ -221,7 +221,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                 }}
                             >
                                 <SortHeader field="userId" sortField={sortField} sortDir={sortDir} onSort={handleSort}>User ID</SortHeader>
-                                <SortHeader field="riskScore" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Demo Risk Score</SortHeader>
+                                <SortHeader field="riskScore" sortField={sortField} sortDir={sortDir} onSort={handleSort}>Demo score</SortHeader>
                                 <th
                                     className="hidden sm:table-cell px-4 py-3 text-left text-xs font-medium uppercase tracking-wider"
                                     style={{ color: 'var(--text-muted)' }}

@@ -79,7 +79,7 @@ export function churnRiskLevel(probability: number): RiskLevel {
 
 /** A factor can also lower the risk, so its name alone does not explain why a user is at risk */
 export function describeFactor(factor: ScoreFactor | undefined): string {
-    return factor ? `${factor.featureLabel}: ${factor.direction} risk` : '—';
+    return factor ? `${factor.featureLabel}: ${factor.direction} score` : '—';
 }
 
 /**

@@ -30,8 +30,8 @@ describe('ScoreBreakdown', () => {
                 finalScore={0.42}
             />
         );
-        expect(screen.getByText(/Base: 35%/)).toBeInTheDocument();
-        expect(screen.getByText(/Final: 42%/)).toBeInTheDocument();
+        expect(screen.getByText(/Base: 35 pts/)).toBeInTheDocument();
+        expect(screen.getByText(/Final: 42 pts/)).toBeInTheDocument();
     });
 
     it('shows the legend', () => {
@@ -42,8 +42,8 @@ describe('ScoreBreakdown', () => {
                 finalScore={0.42}
             />
         );
-        expect(screen.getByText('Decreases risk')).toBeInTheDocument();
-        expect(screen.getByText('Increases risk')).toBeInTheDocument();
+        expect(screen.getByText('Decreases score')).toBeInTheDocument();
+        expect(screen.getByText('Increases score')).toBeInTheDocument();
     });
 
     it('renders feature labels', () => {

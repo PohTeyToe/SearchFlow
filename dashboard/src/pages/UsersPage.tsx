@@ -27,7 +27,7 @@ export const UsersPage: React.FC = () => {
             subtitle="Activity over the last 60 days"
         >
             <p className="mb-4 text-sm text-[var(--text-secondary)]">
-                High scores start at 70% and use activity rules. Inactive means a past booking and over 30 days away.
+                A high demo score starts at 70 pts and uses idle days and unclicked searches. Inactive means a past booking and over 30 days away.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <GradientBorder className="rounded-xl">
@@ -71,7 +71,7 @@ export const UsersPage: React.FC = () => {
                                     className="text-sm font-medium"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    High Risk Users
+                                    High demo score
                                 </p>
                                 <div className="mt-1">
                                     <MetricNumber
@@ -107,7 +107,7 @@ export const UsersPage: React.FC = () => {
                                     className="text-sm font-medium"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    Avg Demo Score
+                                    Average demo score
                                 </p>
                                 <div className="mt-1 flex items-baseline gap-0.5">
                                     {totalUsers > 0 ? (
@@ -120,7 +120,7 @@ export const UsersPage: React.FC = () => {
                                                 className="text-xl font-bold"
                                                 style={{ color: 'var(--text-muted)' }}
                                             >
-                                                %
+                                                pts
                                             </span>
                                         </>
                                     ) : <span className="text-3xl font-bold">—</span>}

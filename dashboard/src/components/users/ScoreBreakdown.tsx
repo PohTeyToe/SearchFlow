@@ -40,17 +40,17 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({
                             The score uses activity rules for the last 60 days. It is not a prediction of booking cancellation.
                         </p>
                         <p className="text-sm text-[var(--text-muted)] mt-1">
-                            Base: {(baseValue * 100).toFixed(0)}% &rarr; Final: {(finalScore * 100).toFixed(0)}%
+                            Base: {(baseValue * 100).toFixed(0)} pts &rarr; Final: {(finalScore * 100).toFixed(0)} pts
                         </p>
                     </div>
                     <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
                         <span className="flex items-center gap-1.5">
                             <span className="w-3 h-3 rounded" style={{ background: 'rgba(16, 185, 129, 0.75)' }} />
-                            Decreases risk
+                            Decreases score
                         </span>
                         <span className="flex items-center gap-1.5">
                             <span className="w-3 h-3 rounded" style={{ background: 'rgba(239, 68, 68, 0.75)' }} />
-                            Increases risk
+                            Increases score
                         </span>
                     </div>
                 </div>
@@ -75,7 +75,7 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({
 
                                     {/* Bar area - split center */}
                                     <div className="flex-1 flex items-center h-full">
-                                        {/* Left half (decreases risk) */}
+                                        {/* Left half (decreases score) */}
                                         <div className="flex-1 flex justify-end">
                                             {!isPositive && (
                                                 <motion.div
@@ -100,7 +100,7 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({
                                         {/* Center line */}
                                         <div className="w-px h-full bg-[var(--border-subtle)] flex-shrink-0" />
 
-                                        {/* Right half (increases risk) */}
+                                        {/* Right half (increases score) */}
                                         <div className="flex-1 flex justify-start">
                                             {isPositive && (
                                                 <motion.div

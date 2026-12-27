@@ -6,7 +6,7 @@ import type { ScoreFactor } from '../../types';
 export const ScoreExplanation: React.FC<{ factors: ScoreFactor[] }> = ({ factors }) => {
     const [isOpen, setIsOpen] = useState(false);
     const explanation = factors.map(f =>
-        `${f.featureLabel} ${f.value < 0 ? 'subtracts' : 'adds'} ${Math.abs(f.value * 100).toFixed(1)} percentage points.`
+        `${f.featureLabel} ${f.value < 0 ? 'subtracts' : 'adds'} ${Math.round(Math.abs(f.value * 100))} pts.`
     ).join(' ');
 
     return (
@@ -34,9 +34,9 @@ export const ScoreExplanation: React.FC<{ factors: ScoreFactor[] }> = ({ factors
                         className="overflow-hidden"
                     >
                         <div className="mt-3 p-4 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)] text-sm text-[var(--text-secondary)] leading-relaxed">
-                            The demo starts at 35 points. Idle time adds up to 25 points over 45 days.
-                            The share of searches without a click contributes −10 to +10 points.
-                            The segment adds a fixed adjustment. A score of 70 or more is high.
+                            The demo starts at 40 pts. Each full day away adds 1 pt, up to 45 pts.
+                            Searches without a click adjust the score from −15 pts (none) to +15 pts (all).
+                            A high demo score starts at 70 pts. The segment has no effect.
                             <p className="mt-2">{explanation}</p>
                         </div>
                     </motion.div>

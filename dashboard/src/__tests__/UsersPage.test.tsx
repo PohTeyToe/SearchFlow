@@ -59,8 +59,8 @@ describe('UsersPage', () => {
     it('renders stat card labels', async () => {
         renderWithProviders(<UsersPage />);
         expect(await screen.findByText('Total Users')).toBeInTheDocument();
-        expect(screen.getByText('High Risk Users')).toBeInTheDocument();
-        expect(screen.getByText('Avg Demo Score')).toBeInTheDocument();
+        expect(screen.getByText('High demo score')).toBeInTheDocument();
+        expect(screen.getByText('Average demo score')).toBeInTheDocument();
     });
 
     it('renders user rows in the table', async () => {
@@ -73,9 +73,9 @@ describe('UsersPage', () => {
     it('shows churn badges', async () => {
         renderWithProviders(<UsersPage />);
         await screen.findByText('user_1001');
-        expect(screen.getByText('15%')).toBeInTheDocument();
-        expect(screen.getByText('87%')).toBeInTheDocument();
-        expect(screen.getByText('45%')).toBeInTheDocument();
+        expect(screen.getByText('15 pts')).toBeInTheDocument();
+        expect(screen.getByText('87 pts')).toBeInTheDocument();
+        expect(screen.getByText('45 pts')).toBeInTheDocument();
     });
 
     it('shows segment filter tabs', async () => {
@@ -88,8 +88,8 @@ describe('UsersPage', () => {
     it('shows the top SHAP factor for each user', async () => {
         renderWithProviders(<UsersPage />);
         await screen.findByText('user_1001');
-        expect(screen.getByText('Lifetime value ($): decreases risk')).toBeInTheDocument();
-        expect(screen.getByText('Lead time (days): increases risk')).toBeInTheDocument();
-        expect(screen.getByText('Deposit type: increases risk')).toBeInTheDocument();
+        expect(screen.getByText('Lifetime value ($): decreases score')).toBeInTheDocument();
+        expect(screen.getByText('Lead time (days): increases score')).toBeInTheDocument();
+        expect(screen.getByText('Deposit type: increases score')).toBeInTheDocument();
     });
 });

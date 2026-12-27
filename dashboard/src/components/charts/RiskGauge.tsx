@@ -10,9 +10,9 @@ interface RiskGaugeProps {
 }
 
 const RISK_DISPLAY = {
-  low: { label: 'Low Risk', color: 'var(--success)', textColor: 'var(--success-text)' },
-  medium: { label: 'Medium Risk', color: 'var(--warning)', textColor: 'var(--warning-text)' },
-  high: { label: 'High Risk', color: 'var(--danger)', textColor: 'var(--danger-text)' },
+  low: { label: 'Low demo score', color: 'var(--success)', textColor: 'var(--success-text)' },
+  medium: { label: 'Medium demo score', color: 'var(--warning)', textColor: 'var(--warning-text)' },
+  high: { label: 'High demo score', color: 'var(--danger)', textColor: 'var(--danger-text)' },
 };
 
 function describeArc(cx: number, cy: number, r: number): string {
@@ -98,7 +98,7 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
       >
         <MetricNumber
           value={Math.round(probability * 100)}
-          format={(n) => `${Math.round(n)}%`}
+          format={(n) => `${Math.round(n)} pts`}
           className="text-2xl font-bold"
         />
         <span style={{ color: textColor, fontSize: 12, fontWeight: 600 }}>{label}</span>
