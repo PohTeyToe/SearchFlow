@@ -62,6 +62,6 @@ describe('Settings refresh interval', () => {
 describe('top churn factor', () => {
     it.each([['Users', UsersPage], ['Dashboard', DashboardPage]])('%s says which way it pushes the risk', async (_name, Page) => {
         render(<Page />, { wrapper: makeClient().wrapper });
-        expect(await screen.findByText('Total stay nights: decreases risk')).toBeInTheDocument();
+        expect(await screen.findByText('Total stay nights: decreases score')).toBeInTheDocument();
     });
 });
