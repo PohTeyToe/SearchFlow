@@ -6,9 +6,8 @@ from pathlib import Path
 import duckdb
 
 
-def load_jsonl_to_duckdb() -> dict[str, int]:
+def load_jsonl_to_duckdb(data: Path = Path("data")) -> dict[str, int]:
     """Return total rows per table. The first stored payload for an ID wins."""
-    data = Path("data")
     data.mkdir(exist_ok=True)
     results = {}
     with duckdb.connect(str(data / "searchflow.duckdb")) as conn:

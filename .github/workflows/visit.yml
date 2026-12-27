@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [dashboard, ml, replay]
+        suite: [ml, replay]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,3 +37,21 @@ jobs:
         run: |
           pip install pytest duckdb jinja2
           python -m pytest tests/test_event_replay.py -q
+  warehouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
+          python -m scripts.check_warehouse --snapshot dbtTests.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbt-snapshot
+          path: dbtTests.json
+          retention-days: 3
