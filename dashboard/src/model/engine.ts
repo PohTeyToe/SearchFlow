@@ -14,6 +14,7 @@ export function scale(values: BookingValues): Float32Array {
   const maps = spec.categories
   const encoded = {
     ...values,
+    weekend_stay_ratio: Math.trunc(values.total_stay_nights) === 0 ? 0 : values.weekend_stay_ratio,
     deposit_type_encoded: category(maps.deposit_type, values.deposit_type_encoded),
     market_segment_encoded: category(maps.market_segment, values.market_segment_encoded),
     customer_type_encoded: category(maps.customer_type, values.customer_type_encoded),

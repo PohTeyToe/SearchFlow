@@ -21,18 +21,27 @@ jobs:
           node-version: '20'
       - run: pip install -q -r scripts/requirements-browser.txt ruff
       - run: bash scripts/download_datasets.sh --hotel-only
-      - run: python -m scripts.check_browser /tmp/oracle.jsonl --update
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reference
-          path: dashboard/src/model/reference.jsonl
-          retention-days: 1
+      - name: Compare fresh and saved exports
+        run: |
+          python - <<'PY'
+          from scripts.export_browser import export, OUTPUT
+          predictor, _, _ = export(OUTPUT)
+          predictor.save('/tmp/fitted')
+          PY
+          python -m scripts.export_browser --model-path /tmp/fitted --out /tmp/saved
+          diff -qr dashboard/src/model/data/ /tmp/saved
+      - run: python -m scripts.check_browser /tmp/oracle.jsonl
       - run: npm ci --prefix dashboard
       - run: BOOKING_PARITY=/tmp/oracle.jsonl npm test --prefix dashboard -- src/model
-      - if: always()
-        run: npm run build --prefix dashboard
-      - if: always()
-        run: ruff check scripts/{check,export}_browser.py
+      - run: npm run build --prefix dashboard
+      - run: ruff check scripts/{check,export}_browser.py
+      - run: cd dashboard && npx eslint src/model scripts/measure-model.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export
+          path: dashboard/src/model/data/
+          retention-days: 1
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 8

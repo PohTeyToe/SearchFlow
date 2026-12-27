@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import json
 import struct
+import sys
 from importlib.metadata import version
 from pathlib import Path
 
@@ -48,7 +49,8 @@ def forest(predictor, out):
     gradient = learner["gradient_booster"]
     if objective != "binary:logistic" or gradient["name"] != "gbtree":
         raise ValueError("Expected a binary logistic tree ensemble")
-    if predictor.feature_names != list(predictor.scaler.feature_names_in_) or predictor.feature_names != churn.ChurnPredictor.FEATURE_NAMES:
+    if (predictor.feature_names != list(predictor.scaler.feature_names_in_)
+            or predictor.feature_names != churn.ChurnPredictor.FEATURE_NAMES):
         raise ValueError("Unexpected feature order")
 
     # Keep original node indices for direct comparisons with pred_leaf. XGBoost's
@@ -79,7 +81,7 @@ def forest(predictor, out):
         "features": predictor.feature_names, "categories": MAPS,
         "mean": predictor.scaler.mean_.tolist(), "scale": predictor.scaler.scale_.tolist(),
         "treeSizes": sizes,
-        "versions": {"predictor": predictor.MODEL_VERSION, **{
+        "versions": {"python": f"{sys.version_info.major}.{sys.version_info.minor}", "predictor": predictor.MODEL_VERSION, **{
             package: version(package) for package in ("numpy", "pandas", "scikit-learn", "xgboost", "shap", "scipy")
         }},
         "sha256": {
@@ -114,7 +116,7 @@ def select_bookings(scores, labels):
             selected.append(int(rng.choice(pool.index)))
             quota[band] -= 1
     assert len(set(selected)) == 40
-    return selected
+    return selected[:6] + rng.permutation(selected[6:]).tolist()
 
 
 def counts(labels):
@@ -126,6 +128,9 @@ def examples_and_facts(predictor, raw, test, labels, out):
     print(metrics)
     scores = pd.Series(predictor.predict_proba(test).astype(float), index=test.index)
     selected = select_bookings(scores, labels)
+    near, far, first, second = selected[:4]
+    assert list(test.columns[test.loc[near] != test.loc[far]]) == ["lead_time"]
+    assert test.loc[first].equals(test.loc[second]) and labels.at[first] != labels.at[second]
     rows = raw.loc[selected]
     write(out / "bookings.json", [
         {"line": i + 2, "hotel": raw.at[i, "hotel"], "canceled": bool(labels.at[i]), "raw": values}
@@ -149,6 +154,10 @@ def examples_and_facts(predictor, raw, test, labels, out):
             "changes": "Selected rows and columns, combined nights and guests, calculated rates and model scores.",
         },
         "rawCount": len(raw), "heldOut": counts(labels), "sample": counts(labels.loc[selected]),
+        "selection": (
+            "Two comparison pairs and the largest errors in both directions, then a seeded sample "
+            "to match the held-out mix of scores and outcomes. Rates use the entire held-out set."
+        ),
         "auc": metrics.auc, "accuracy": metrics.accuracy, "calibration": calibration,
         "nonRefund": {
             "all": counts(deposits.is_canceled),

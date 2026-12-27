@@ -34,6 +34,19 @@ try {
     total += size
   }
   console.log('Total compressed bytes', total)
+  // Chrome may throttle only the page thread. Time the identical scorer on
+  // that thread too, keeping this second test entry out of the transfer size.
+  await build({
+    configFile: false, publicDir: false,
+    build: {
+      outDir, emptyOutDir: false,
+      rollupOptions: {
+        input: resolve('src/model/engine.ts'), preserveEntrySignatures: 'strict',
+        output: { entryFileNames: 'compute.js' },
+      },
+    },
+  })
+  const asset = (await readdir(join(outDir, 'assets'))).find(file => file.endsWith('.bin'))
   await writeFile(join(outDir, 'index.html'), '<!doctype html><title>Worker test</title>')
   server = await preview(config)
   browser = await chromium.launch({ channel: 'chrome', headless: true })
@@ -87,6 +100,22 @@ try {
     })
     assert.equal(fetches, 2, 'expected exactly one retry')
     console.log('Worker round trip (ms)', { rate, ...result })
+    const compute = await page.evaluate(async file => {
+      const { createEngine } = await import('/compute.js')
+      const response = await fetch('/assets/' + file)
+      const bytes = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      const engine = createEngine(bytes)
+      const times = []
+      for (let i = 0; i < 300; i++) {
+        const values = { ...window.model.bookings[i % 40].values, lead_time: i }
+        const start = performance.now()
+        engine.explain(values)
+        times.push(performance.now() - start)
+      }
+      times.sort((a, b) => a - b)
+      return { p50: times[149], p95: times[284], max: times[299] }
+    }, asset)
+    console.log('Throttled foreground computation (ms)', { rate, ...compute })
     await context.close()
   }
 } finally {
