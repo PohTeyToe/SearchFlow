@@ -203,6 +203,7 @@
   .thumb .verdict-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; max-width: 640px; margin: 0 auto; }
   .thumb .verdict-box button { min-height: 50px; }
   .thumb .outcome-guess { gap: 7px 8px; }
+  .thumb .outcome-wait { align-self: center; min-height: 77px; display: grid; align-items: center; }
   .thumb .outcome-known { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; min-height: 50px; }
   .thumb .stamp { font-size: 20px; padding: 5px 10px; border-width: 3px; }
   .thumb .outcome-changed { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; }
@@ -211,6 +212,9 @@
   .verdict-box .thumb-next { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 92px; padding: 0 12px; background: #fff; color: #1b1e23; }
   .verdict-box .thumb-next[aria-disabled=true] { opacity: .4; }
   .thumb-next svg { width: 18px; height: 18px; }
+  /* Reached with the keyboard, a control stops above the bar instead of under it */
+  .scanner :is(button, input, select) { scroll-margin-bottom: 120px; }
+  .scanner .thumb button { scroll-margin-bottom: 0; }
 }
 @media (max-width: 639px) {
   .hero-sign { padding: 14px 12px 10px; }

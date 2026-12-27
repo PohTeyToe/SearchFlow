@@ -18,20 +18,23 @@ vi.mock('cobe', () => ({
 let report: (...visible: boolean[]) => void;
 let disconnect: ReturnType<typeof vi.fn>;
 let frames: Map<number, FrameRequestCallback>;
+let clock: number;
 
-/** Runs `count` animation frames and returns how many of them drew the globe */
-function drawsIn(count: number) {
+/** Runs `count` animation frames, `ms` apart, and returns how many of them drew the globe */
+function drawsIn(count: number, ms = 1000 / 60) {
     update.mockClear();
     for (let i = 0; i < count; i++) {
         const due = [...frames.values()];
         frames.clear();
-        due.forEach((callback) => callback(0));
+        clock += ms;
+        due.forEach((callback) => callback(clock));
     }
     return update.mock.calls.length;
 }
 
 beforeEach(() => {
     frames = new Map();
+    clock = 1000;
     let id = 0;
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.set(++id, callback); return id; });
     vi.stubGlobal('cancelAnimationFrame', (frame: number) => frames.delete(frame));
@@ -74,6 +77,15 @@ describe('CityGlobe', () => {
         fireEvent.pointerUp(canvas);
         drawsIn(3);
         expect(drawsIn(5)).toBe(0);
+    });
+
+    it('turns for ten seconds by the clock, also on a machine that draws only eight frames a second', () => {
+        const { unmount } = render(<CityGlobe />);
+        report(true);
+        const drawn = drawsIn(1000, 125);
+        expect(drawn).toBeGreaterThan(75);
+        expect(drawn).toBeLessThan(90);
+        unmount();
     });
 
     it('survives a change of theme and starts on a fresh canvas', () => {

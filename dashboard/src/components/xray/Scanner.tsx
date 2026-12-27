@@ -121,7 +121,7 @@ export const Scanner: React.FC = () => {
             if (still) b.pos = b.target;
             const near = clamp(Math.round(b.pos), 0, last);
             setIndex(near);
-            setSettled(!b.held && Math.abs(near - b.pos) < 0.03);
+            setSettled(!b.held && near === b.target && Math.abs(near - b.pos) < 0.03); // not while passing one
             paint();
             if (!still) b.frame = requestAnimationFrame(tick);
         };
@@ -334,8 +334,9 @@ export const Scanner: React.FC = () => {
         <div key={b.id} className="on-belt" style={place(firstNear + n)}>{draw(b, firstNear + n)}</div>
     ));
 
-    const verdict = open && (
+    const verdict = (open || (stacked && started && !failed)) && (
         <Verdict
+            waiting={!open}
             ref={verdictRef}
             canceled={booking.canceled}
             modelSaid={saidCanceled(booking)}
@@ -446,7 +447,7 @@ export const Scanner: React.FC = () => {
                     {failed && (
                         <div className="screen-note" role="alert">
                             <p>{stuck ? 'Still no luck. A fresh copy of the page may help.' : 'The scanner could not start.'}</p>
-                            <button type="button" onClick={stuck ? () => window.location.reload() : retry}>{stuck ? 'Reload the page' : 'Try again'}</button>
+                            <button type="button" onClick={stuck ? () => window.location.reload() : () => { retry(); focusScreen(); }}>{stuck ? 'Reload the page' : 'Try again'}</button>
                         </div>
                     )}
                 </div>

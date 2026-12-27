@@ -22,8 +22,9 @@ const MARKERS: Marker[] = [
   { location: [51.18, -115.57], size: 0.04 },  // Banff
 ];
 
-/** Frames of turning */
-const TURNS = 600;
+/** Turns this long before it rests, by the clock: counted in frames, a slow machine would turn it for over a minute */
+const TURN_SECONDS = 10;
+const RADIANS_A_SECOND = 0.18;
 
 /**
  * The library loads its map as an image and paints a black one until then, but does not say when it is there.
@@ -65,7 +66,8 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
 
     let animationId = 0;
     let inView = false;
-    let turns = 0;
+    let turned = 0;
+    let last = 0;
     let gone = false;
 
     const globe = createWithMap(() => createGlobe(canvas, {
@@ -84,14 +86,20 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       markers: MARKERS,
     }), () => draw());
 
-    function animate() {
+    function animate(now: number) {
       animationId = 0;
-      // Turns for about ten seconds, then rests until someone drags it
-      const turning = !pointerDown.current && !reducedMotion && turns++ < TURNS;
-      if (turning) phiRef.current += 0.003;
+      const passed = last ? Math.min((now - last) / 1000, 0.25) : 0;
+      last = now;
+      // Then it rests until someone drags it
+      const turning = !pointerDown.current && !reducedMotion && turned < TURN_SECONDS;
+      if (turning) {
+        turned += passed;
+        phiRef.current += passed * RADIANS_A_SECOND;
+      }
       globe.update({ phi: phiRef.current });
       // At rest nothing changes, so nothing is drawn
       if (turning || pointerDown.current) draw();
+      else last = 0;
     }
     function draw() {
       if (inView && !animationId && !gone) animationId = requestAnimationFrame(animate);
@@ -103,6 +111,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     const observer = new IntersectionObserver((entries) => {
       cancelAnimationFrame(animationId);
       animationId = 0;
+      last = 0;
       inView = !!entries.at(-1)?.isIntersecting;
       draw(); // also at rest: a browser may have dropped the picture while it was out of sight
     });

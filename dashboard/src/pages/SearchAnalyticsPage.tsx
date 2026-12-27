@@ -113,7 +113,7 @@ export const SearchAnalyticsPage: React.FC = () => {
             {activeTab === 'queries' && (
                 <section>
                     <h2>Top Search Queries</h2>
-                    <p className="lead">Most searched in the last 7 days (UTC). Position is that of the clicked result. Dark cases are searches that led to a click.</p>
+                    <p className="lead">Most searched in the last 7 days (UTC). Position is that of the clicked result. Bold cases are searches that led to a click.</p>
                     {topQueries?.length ? (
                         <table className="list queries">
                             <thead><tr><th>Query</th><th className="num">Count</th><th className="num">Avg Position</th><th className="num">Click Rate</th></tr></thead>

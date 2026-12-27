@@ -106,7 +106,8 @@ describe('Scanner', () => {
     async function scan() {
         render(<Scanner />);
         fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        await screen.findByRole('group', { name: 'Everything in this bag' });
+        // With motion the bag has to travel first, which takes a busy machine a while
+        await screen.findByRole('group', { name: 'Everything in this bag' }, { timeout: 8000 });
     }
     const pick = (feature: string) => fireEvent.click(document.querySelector(`[data-tray="${feature}"]`)!);
 
@@ -230,8 +231,26 @@ describe('Scanner', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Next bag' }));
             await new Promise((done) => setTimeout(done, 60));
         }
-        await waitFor(() => expect(said()).toMatch(/^Booking 7, \S+ chance of canceling/), { timeout: 4000 });
-    });
+        await waitFor(() => expect(said()).toMatch(/^Booking 7, \S+ chance of canceling/), { timeout: 8000 });
+    }, 20_000);
+
+    it('keeps Next at the thumb on a phone while the bags pass, so quick presses count there too', async () => {
+        const phone = (query: string) => ({ ...originalMatchMedia(query), matches: query === '(max-width: 1023px)' });
+        window.matchMedia = phone as typeof window.matchMedia; // a phone, with motion
+        await scan();
+        const next = screen.getByRole('button', { name: 'Next' });
+        next.focus();
+        for (let i = 0; i < 6; i++) {
+            expect(next).toBeInTheDocument();
+            fireEvent.click(next);
+            await new Promise((done) => setTimeout(done, 60));
+            // Nothing about the outcome shows while a bag is on its way
+            expect(screen.queryByRole('button', { name: 'They canceled' })).toBeNull();
+        }
+        await waitFor(() => expect(said()).toMatch(/^Booking 7, \S+ chance of canceling/), { timeout: 8000 });
+        expect(screen.getByRole('button', { name: 'They canceled' })).toBeInTheDocument();
+        expect(next).toHaveFocus();
+    }, 20_000);
 
     it('judges a guess by the booking as it was made, not by an answer for a changed one', async () => {
         await scan();

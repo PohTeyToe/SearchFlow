@@ -12,6 +12,8 @@ interface VerdictProps {
     canceled: boolean;
     modelSaid: boolean;
     changed: boolean;
+    /** The next bag is still on its way. The box stays, so a quick second press on Next still lands on Next. */
+    waiting?: boolean;
     guess?: Guess;
     onGuess: (guess: Guess) => void;
     onUndo: () => void;
@@ -21,7 +23,7 @@ interface VerdictProps {
 }
 
 /** What really happened. It stays covered until someone has made a guess, and it leaves once the booking is changed. */
-export const Verdict = React.forwardRef<HTMLDivElement, VerdictProps>(({ canceled, modelSaid, changed, guess, onGuess, onUndo, onNext, hasNext }, ref) => {
+export const Verdict = React.forwardRef<HTMLDivElement, VerdictProps>(({ canceled, modelSaid, changed, waiting, guess, onGuess, onUndo, onNext, hasNext }, ref) => {
     const youRight = guess === (canceled ? 'canceled' : 'stayed');
     const modelRight = modelSaid === canceled;
     const verdict = youRight
@@ -30,7 +32,9 @@ export const Verdict = React.forwardRef<HTMLDivElement, VerdictProps>(({ cancele
 
     return (
         <div className="verdict-box" ref={ref} tabIndex={-1} role="group" aria-label="What really happened">
-            {changed ? (
+            {waiting ? (
+                <p className="outcome-wait" aria-hidden="true">Reading the bag…</p>
+            ) : changed ? (
                 <div className="outcome-changed">
                     <strong>Changed by you</strong>
                     <p>This is no longer the booking that was made, so there is no real outcome.</p>
