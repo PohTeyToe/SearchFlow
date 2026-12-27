@@ -131,17 +131,23 @@ export function createEngine(bytes: ArrayBuffer) {
 
   function predict(x: Float32Array) {
     let margin = spec.baseMargin
-    const sums = new Float64Array(names.length)
+    // The native predictor adds one float32 vector per tree. Keep the
+    // subset calculations at double precision until this reduction.
+    const sums = new Float32Array(names.length)
+    const perTree = new Float64Array(names.length)
     const leaves = trees.map(root => {
-      const leaf = visit(root, x, -1, sums)
+      perTree.fill(0)
+      const leaf = visit(root, x, -1, perTree)
+      for (let i = 0; i < names.length; i++) sums[i] += f32(perTree[i])
       margin = f32(margin + leaf.value)
       return leaf.id
     })
-    return { leaves, margin, chance: f32(logistic(margin)), bias, sums }
+    const chance = f32(1 / f32(1 + f32(Math.exp(-margin))))
+    return { leaves, margin, chance, bias: f32(bias), sums }
   }
 
   function explain(values: BookingValues): Explanation {
-    const { chance, sums } = predict(scale(values))
+    const { chance, sums, bias } = predict(scale(values))
     return {
       chance, base: logistic(bias),
       contributions: names.map((feature, i) => ({ feature, logOdds: sums[i] })),
