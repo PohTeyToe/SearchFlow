@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../../services';
-import { Activity } from 'lucide-react';
 import { formatRelativeTime } from '../../utils';
 
 interface RealtimeEvent {
@@ -20,13 +19,6 @@ function timeAgo(timestamp: string): string {
 
 /** Consecutive polls can return the same event */
 const eventId = (e: RealtimeEvent) => `${e.timestamp}|${e.type}|${e.message}`;
-
-const dotColor: Record<string, string> = {
-    search: 'var(--accent)',
-    click: 'var(--success)',
-    abandonment: 'var(--danger)',
-    booking: 'var(--chart-3)',
-};
 
 export const LiveEventsFeed: React.FC = () => {
     const [displayedEvents, setDisplayedEvents] = useState<RealtimeEvent[]>([]);
@@ -50,38 +42,10 @@ export const LiveEventsFeed: React.FC = () => {
     }, [data]);
 
     return (
-        <div
-            className="rounded-xl p-5 noise-overlay"
-            style={{
-                background: 'var(--glass-bg)',
-                backdropFilter: 'blur(16px)',
-                border: '1px solid var(--border-subtle)',
-            }}
-        >
-            {/* Header */}
-            <div className="flex items-center gap-2 mb-3">
-                <Activity className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span
-                    className="text-xs font-medium tracking-[0.1em] uppercase"
-                    style={{ color: 'var(--text-muted)' }}
-                >
-                    Latest Events
-                </span>
-                {/* Pulsing indicator */}
-                <span className="relative flex h-2 w-2 ml-auto">
-                    <span
-                        className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                        style={{ backgroundColor: 'var(--success)' }}
-                    />
-                    <span
-                        className="relative inline-flex rounded-full h-2 w-2"
-                        style={{ backgroundColor: 'var(--success)' }}
-                    />
-                </span>
-            </div>
-
+        <section className="events">
+            <h2>Latest Events</h2>
             {/* Event list */}
-            <div className="space-y-1 overflow-hidden">
+            <div className="overflow-hidden">
                 <AnimatePresence initial={false}>
                     {displayedEvents.map((event) => (
                         <motion.div
@@ -90,31 +54,15 @@ export const LiveEventsFeed: React.FC = () => {
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, height: 0, marginBottom: 0 }}
                             transition={{ duration: 0.3, ease: 'easeOut' }}
-                            className="flex items-center gap-2 py-1"
+                            className="event"
                         >
-                            {/* Colored dot */}
-                            <span
-                                className="flex-shrink-0 w-1.5 h-1.5 rounded-full"
-                                style={{ backgroundColor: dotColor[event.type] || 'var(--text-muted)' }}
-                            />
-                            {/* Message */}
-                            <span
-                                className="text-xs truncate flex-1"
-                                style={{ color: 'var(--text-secondary)', fontSize: '12px' }}
-                            >
-                                {event.message}
-                            </span>
-                            {/* Timestamp */}
-                            <span
-                                className="text-xs flex-shrink-0 tabular-nums"
-                                style={{ color: 'var(--text-muted)', fontSize: '11px' }}
-                            >
-                                {timeAgo(event.timestamp)}
-                            </span>
+                            <i className={event.type} />
+                            <span>{event.message}</span>
+                            <time dateTime={event.timestamp}>{timeAgo(event.timestamp)}</time>
                         </motion.div>
                     ))}
                 </AnimatePresence>
             </div>
-        </div>
+        </section>
     );
 };

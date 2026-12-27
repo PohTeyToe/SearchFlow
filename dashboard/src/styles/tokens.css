@@ -1,13 +1,13 @@
 /* ═══════════════════════════════════════
-   DARK THEME (default)
+   DARK THEME
    ═══════════════════════════════════════ */
 :root {
   /* Surfaces */
-  --bg-canvas: #111111;
-  --bg-card: #1a1a1a;
-  --bg-card-hover: #222222;
-  --bg-elevated: #2a2a30;
-  --bg-sidebar: #0f1117;
+  --bg-canvas: #121418;
+  --bg-card: #1b1e24;
+  --bg-card-hover: #24282f;
+  --bg-elevated: #262a32;
+  --bg-sidebar: #17191e;
 
   /* Borders */
   --border-subtle: rgba(255, 255, 255, 0.06);
@@ -15,20 +15,20 @@
   --border-hover: rgba(255, 255, 255, 0.15);
 
   /* Text */
-  --text-primary: #e8e8e8;
-  --text-secondary: #a8a8a8;
-  --text-muted: #8a8a8a;
+  --text-primary: #f1f2f0;
+  --text-secondary: #b9bdc4;
+  --text-muted: #989da6;
 
   /* Accent */
-  --accent: #6366f1;
-  --accent-glow: rgba(99, 102, 241, 0.15);
-  --accent-subtle: rgba(99, 102, 241, 0.08);
+  --accent: #7db0ff;
+  --accent-glow: rgba(125, 176, 255, 0.15);
+  --accent-subtle: rgba(125, 176, 255, 0.10);
 
   /* Semantic */
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --danger-glow: rgba(239, 68, 68, 0.15);
+  --success: #3fbf8a;
+  --warning: #f2b33d;
+  --danger: #ff8a47;
+  --danger-glow: rgba(255, 138, 71, 0.15);
 
   /* The same colors as text. The light theme darkens them so small text stays readable. */
   --success-text: var(--success);
@@ -36,17 +36,17 @@
   --danger-text: var(--danger);
 
   /* Charts */
-  --chart-1: #6366f1;
-  --chart-2: #10b981;
-  --chart-3: #f59e0b;
-  --chart-4: #a855f7;
-  --chart-5: #06b6d4;
+  --chart-1: #7db0ff;
+  --chart-2: #3fbf8a;
+  --chart-3: #f2b33d;
+  --chart-4: #c9a7e8;
+  --chart-5: #6cc7c9;
 
   /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
 
   /* Easing */
@@ -60,12 +60,33 @@
   --duration-slow: 350ms;
 
   /* Glass overlay for dark */
-  --glass-bg: rgba(26, 26, 26, 0.6);
+  --glass-bg: rgba(27, 30, 36, 0.96);
   --glass-border: rgba(255, 255, 255, 0.08);
-  --header-bg: rgba(17, 17, 17, 0.8);
+  --header-bg: #121418;
   --particle-alpha: 1;
   /* The moving band in the headline figure. It must stay readable on the canvas. */
   --shimmer: rgba(255, 255, 255, 0.6);
+
+  /* The scanner. Orange pushes the risk up, blue pulls it down, and neither colour means anything else.
+     Dark mode is the negative picture real scanners can switch to. */
+  --wall: #1e2127;
+  --floor: #16181d;
+  --on-wall: #ffc91f;
+  --on-wall-soft: #c9cdd4;
+  --sign: #ffc91f;
+  --machine: #3a3f49;
+  --machine-shade: #2b2f37;
+  --console: #17191e;
+  --belt: #0b0c0e;
+  --belt-line: #2b2f37;
+  --screen: #07090c;
+  --screen-line: rgba(160, 200, 190, 0.09);
+  --xr-up: #ff8a3c;
+  --xr-down: #5c9dff;
+  --xr-shell: #a9c9c1;
+  --xr-blend: screen;
+  --up-text: #ff9a57;
+  --down-text: #82b4ff;
 
   /* Legacy compat */
   --color-primary: var(--accent);
@@ -83,60 +104,60 @@
    LIGHT THEME
    ═══════════════════════════════════════ */
 :root:not(.dark) {
-  --bg-canvas: #f8f9fb;
+  --bg-canvas: #f3f5f3;
   --bg-card: #ffffff;
-  --bg-card-hover: #f3f4f6;
+  --bg-card-hover: #ecefec;
   --bg-elevated: #ffffff;
   --bg-sidebar: #ffffff;
 
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-default: rgba(0, 0, 0, 0.10);
-  --border-hover: rgba(0, 0, 0, 0.18);
+  --border-subtle: rgba(23, 25, 30, 0.10);
+  --border-default: rgba(23, 25, 30, 0.18);
+  --border-hover: rgba(23, 25, 30, 0.34);
 
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #636b78;
+  --text-primary: #17191e;
+  --text-secondary: #454a53;
+  --text-muted: #5f656f;
 
-  --accent: #4f46e5;
-  --accent-glow: rgba(79, 70, 229, 0.12);
-  --accent-subtle: rgba(79, 70, 229, 0.06);
+  --accent: #1c55c4;
+  --accent-glow: rgba(28, 85, 196, 0.12);
+  --accent-subtle: rgba(28, 85, 196, 0.08);
 
-  --success: #059669;
-  --warning: #d97706;
-  --danger: #dc2626;
-  --danger-glow: rgba(220, 38, 38, 0.12);
+  --success: #1f7a5c;
+  --warning: #b97400;
+  --danger: #d24e0a;
+  --danger-glow: rgba(210, 78, 10, 0.12);
 
-  --success-text: #065f46;
-  --warning-text: #92400e;
-  --danger-text: #b91c1c;
+  --success-text: #17604a;
+  --warning-text: #7f4f00;
+  --danger-text: #a93d05;
 
-  --chart-1: #4f46e5;
-  --chart-2: #059669;
-  --chart-3: #d97706;
-  --chart-4: #7c3aed;
-  --chart-5: #0891b2;
+  --chart-1: #1c55c4;
+  --chart-2: #1f7a5c;
+  --chart-3: #d9920a;
+  --chart-4: #7b2b4a;
+  --chart-5: #2f8a8c;
 
-  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(0, 0, 0, 0.08);
-  --header-bg: rgba(248, 249, 251, 0.85);
+  --header-bg: #ffc91f;
   --particle-alpha: 0.6;
-  --shimmer: #4f46e5;
-}
+  --shimmer: #1c55c4;
 
-/* OKLCH upgrade for dark theme in supporting browsers */
-@supports (color: oklch(0.5 0.2 270)) {
-  .dark {
-    --bg-canvas: oklch(0.07 0 0);
-    --bg-card: oklch(0.12 0 0);
-    --bg-card-hover: oklch(0.15 0 0);
-    --bg-elevated: oklch(0.18 0.01 270);
-    --bg-sidebar: oklch(0.08 0.005 270);
-    --text-primary: oklch(0.93 0 0);
-    --text-secondary: oklch(0.74 0 0);
-    --text-muted: oklch(0.62 0 0);
-    --accent: oklch(0.65 0.25 270);
-    --success: oklch(0.72 0.19 160);
-    --warning: oklch(0.80 0.18 80);
-    --danger: oklch(0.65 0.25 25);
-  }
+  --wall: #ffc91f;
+  --floor: #f0b400;
+  --on-wall: #17191e;
+  --on-wall-soft: #3b3108;
+  --machine: #ffffff;
+  --machine-shade: #dde2df;
+  --console: #17191e;
+  --belt: #23262d;
+  --belt-line: #3c414b;
+  --screen: #f6faf8;
+  --screen-line: rgba(60, 100, 90, 0.08);
+  --xr-up: #e2560b;
+  --xr-down: #1c5cd6;
+  --xr-shell: #4e6e68;
+  --xr-blend: multiply;
+  --up-text: #a93d05;
+  --down-text: #1c55c4;
 }

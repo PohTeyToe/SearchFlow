@@ -66,7 +66,7 @@ describe('UsersPage', () => {
     it('renders user rows in the table', async () => {
         renderWithProviders(<UsersPage />);
         expect(await screen.findByText('user_1001')).toBeInTheDocument();
-        expect(screen.getByText('user_1008')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'user_1008' })).toBeInTheDocument();
         expect(screen.getByText('user_1020')).toBeInTheDocument();
     });
 

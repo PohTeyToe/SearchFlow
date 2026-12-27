@@ -1,12 +1,12 @@
 @import './styles/tokens.css';
 @import './styles/noise.css';
 @import './styles/scroll-animations.css';
-@import '@fontsource/geist-sans/400.css';
-@import '@fontsource/geist-sans/500.css';
-@import '@fontsource/geist-sans/600.css';
-@import '@fontsource/geist-sans/700.css';
-@import '@fontsource/geist-mono/400.css';
-@import '@fontsource/geist-mono/500.css';
+@import './styles/xray.css';
+@import './styles/shell.css';
+@import './styles/pages.css';
+@import '@fontsource/b612/latin-400.css';
+@import '@fontsource/b612/latin-700.css';
+@import '@fontsource/b612-mono/latin-400.css';
 
 @tailwind base;
 @tailwind components;
@@ -17,7 +17,7 @@
 }
 
 body {
-  font-family: 'Geist Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'B612', system-ui, -apple-system, sans-serif;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   margin: 0;
@@ -27,7 +27,7 @@ body {
 }
 
 .font-mono {
-  font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, monospace;
+  font-family: 'B612 Mono', ui-monospace, monospace;
 }
 
 .tabular-nums {

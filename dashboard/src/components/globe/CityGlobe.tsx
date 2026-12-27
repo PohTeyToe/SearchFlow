@@ -40,6 +40,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     if (!canvas) return;
 
     let animationId = 0;
+    let turns = 0;
 
     const globe = createGlobe(canvas, {
       devicePixelRatio: 2,
@@ -47,18 +48,19 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
       height: size * 2,
       phi: 0,
       theta: 0.25,
-      dark: dark ? 1 : 0,
+      dark: 1,
       diffuse: 1.2,
       mapSamples: 16000,
-      mapBrightness: dark ? 2 : 6,
-      baseColor: dark ? [0.15, 0.15, 0.2] : [0.95, 0.95, 1],
-      markerColor: [0.4, 0.4, 1],
-      glowColor: dark ? [0.1, 0.1, 0.3] : [0.9, 0.9, 1],
+      mapBrightness: 5,
+      baseColor: [0.3, 0.33, 0.38],
+      markerColor: [1, 0.79, 0.12],
+      glowColor: dark ? [0.09, 0.1, 0.12] : [0.93, 0.95, 0.93],
       markers: MARKERS,
     });
 
     function animate() {
-      if (!pointerDown.current && !reducedMotion) {
+      // Turns for about ten seconds, then rests until someone drags it
+      if (!pointerDown.current && !reducedMotion && turns++ < 600) {
         phiRef.current += 0.003;
       }
       globe.update({ phi: phiRef.current });

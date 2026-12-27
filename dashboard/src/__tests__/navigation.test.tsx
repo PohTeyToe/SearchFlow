@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from '../App';
 
-vi.mock('../components/effects/ParticleField', () => ({ ParticleField: () => null }));
 vi.mock('../components/globe/CityGlobe', () => ({ default: () => null }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 

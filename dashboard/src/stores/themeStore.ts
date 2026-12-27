@@ -6,13 +6,10 @@ type Theme = 'light' | 'dark' | 'system';
 interface ThemeState {
     theme: Theme;
     resolvedTheme: 'light' | 'dark';
-    sidebarCollapsed: boolean;
 
     // Actions
     setTheme: (theme: Theme) => void;
     toggleTheme: () => void;
-    toggleSidebar: () => void;
-    setSidebarCollapsed: (collapsed: boolean) => void;
 }
 
 const getSystemTheme = (): 'light' | 'dark' => {
@@ -32,9 +29,8 @@ const resolveTheme = (theme: Theme): 'light' | 'dark' => {
 export const useThemeStore = create<ThemeState>()(
     persist(
         (set, get) => ({
-            theme: 'dark',
-            resolvedTheme: 'dark',
-            sidebarCollapsed: false,
+            theme: 'light',
+            resolvedTheme: 'light',
 
             setTheme: (theme) => {
                 const resolvedTheme = resolveTheme(theme);
@@ -51,18 +47,10 @@ export const useThemeStore = create<ThemeState>()(
                 const newTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
                 get().setTheme(newTheme);
             },
-
-            toggleSidebar: () => {
-                set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed }));
-            },
-
-            setSidebarCollapsed: (collapsed) => {
-                set({ sidebarCollapsed: collapsed });
-            },
         }),
         {
             name: 'searchflow-theme',
-            partialize: (state) => ({ theme: state.theme, sidebarCollapsed: state.sidebarCollapsed }),
+            partialize: (state) => ({ theme: state.theme }),
             // resolvedTheme is not stored, so derive it from the restored choice
             merge: (persisted, current) => {
                 const restored = { ...current, ...(persisted as Partial<ThemeState> | undefined) };
