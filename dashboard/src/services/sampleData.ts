@@ -10,6 +10,7 @@ import { AVERAGE_BOOKING_VALUE } from '../utils/funnel';
 
 export const DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
+const MAX_CLICK_DELAY = 2.5 * MINUTE;
 const TRAVELERS = 400;
 const FIRST_ID = 1001;
 
@@ -55,7 +56,7 @@ export interface TrafficEvent extends ActivityEvent {
     userId: string;
     time: number;
     /** Only on searches */
-    search?: { query: string; resultsCount: number; clickedPosition?: number; destination?: string; clickedDestination?: string };
+    search?: { query: string; resultsCount: number; clickedPosition?: number; clickedAt?: number; destination?: string; clickedDestination?: string };
 }
 
 interface Traveler {
@@ -110,6 +111,7 @@ function planTraffic(today: number) {
             let time = today - daysAgo * DAY + rng() * (DAY - 60 * MINUTE);
             const add = (type: ActivityEvent['type'], description: string, search?: TrafficEvent['search']) => {
                 events.push({ userId, type, description, time, timestamp: new Date(time).toISOString(), search });
+                return search;
             };
 
             const searches = whole(1, 5);
@@ -121,15 +123,16 @@ function planTraffic(today: number) {
                 const query = destination ? pick(destination.queries) : pick(OPEN_QUERIES);
                 const clicked = mustBook || rng() < habit.clickRate;
                 const target = clicked ? destination ?? pick(favorites) : undefined;
-                add('search', `Searched for "${query}"`, {
+                const search = add('search', `Searched for "${query}"`, {
                     query,
                     resultsCount: whole(8, 160),
                     clickedPosition: clicked ? 1 + Math.floor(rng() ** 2 * 7) : undefined,
                     destination: destination?.name,
                     clickedDestination: target?.name,
                 });
-                time += (0.5 + rng() * 2) * MINUTE;
-                if (!target) continue;
+                time += 0.5 * MINUTE + rng() * (MAX_CLICK_DELAY - 0.5 * MINUTE);
+                if (!target || !search) continue;
+                search.clickedAt = time;
 
                 clicks++;
                 add('click', `Opened the ${target.listing}`);
@@ -155,7 +158,19 @@ function traffic(now = Date.now()) {
     if (plan?.today !== today) plan = { today, traffic: planTraffic(today) };
     const { travelers, events } = plan.traffic;
     const future = events.findIndex((e) => e.time > now);
-    return { travelers, events: future === -1 ? events : events.slice(0, future) };
+    if (future === -1) return { travelers, events };
+
+    // The planner knows the next click. Hide its position and destination
+    // from every reader until the click is visible in the same snapshot.
+    const visible = events.slice(0, future);
+    for (let i = visible.length - 1; i >= 0 && visible[i].time >= now - MAX_CLICK_DELAY; i--) {
+        const event = visible[i];
+        if (event.search?.clickedAt && event.search.clickedAt > now) {
+            const { query, resultsCount, destination } = event.search;
+            visible[i] = { ...event, search: { query, resultsCount, destination } };
+        }
+    }
+    return { travelers, events: visible };
 }
 
 const countBy = <T,>(items: T[], key: (item: T) => string | undefined) => {
