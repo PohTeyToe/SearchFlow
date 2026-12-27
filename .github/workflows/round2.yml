@@ -43,3 +43,7 @@ jobs:
         run: |
           npm ci
           npm test -- mockConsistency userViews navigation
+      - if: matrix.suite == 'ranking'
+        run: |
+          pip install 'dbt-duckdb>=1.8.0' 'pandas<3'
+          python - < .github/review/compare.py
