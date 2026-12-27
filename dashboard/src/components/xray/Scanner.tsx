@@ -5,7 +5,7 @@ import { clamp } from '../../utils';
 import { BagInside, BagOutside } from './Bag';
 import { ObjectIcon } from './objects';
 import { Outcome, type Guess } from './Outcome';
-import { BAG, packBag } from './pack';
+import { BAG, packBag, type Placed } from './pack';
 import { effect, featureOf, logit, pushes, showChance, showFact, type Reading } from './reading';
 import { SideLabels } from './SideLabels';
 import { Sum } from './Sum';
@@ -32,6 +32,7 @@ const BELT: readonly Booking[] = [
     ...bookings.filter((b) => !FIRST.includes(b.line)),
 ];
 const last = BELT.length - 1;
+const NOTHING: Placed[] = [];
 const NAMED = 4;
 
 /** Sizes in pixels for a scanner window this wide */
@@ -75,6 +76,8 @@ export const Scanner: React.FC = () => {
     const [index, setIndex] = useState(0);
     const [started, setStarted] = useState(false);
     const [settled, setSettled] = useState(false);
+    /** A slider is being dragged: things take their new size at once instead of easing towards it */
+    const [sliding, setSliding] = useState(false);
     const [hovered, setHovered] = useState<string>();
     const [picked, setPicked] = useState<string>();
     const [changes, setChanges] = useState<Record<string, Partial<BookingValues>>>({});
@@ -252,9 +255,13 @@ export const Scanner: React.FC = () => {
     const { readings, failed, retry } = useReadings(near.map((b) => ({ id: b.id, values: valuesOf(b) })));
     // The order of the first reading, so that a change moves the other things as little as possible
     const orders = useRef(new Map<string, string[]>());
+    // Packed once per reading, so moving a slider only touches the one bag it changes
+    const packs = useRef(new WeakMap<Reading, Placed[]>());
     const bags = useMemo(() => new Map([...readings].map(([id, reading]) => {
         if (!orders.current.has(id)) orders.current.set(id, orderOf(reading));
-        return [id, packBag(reading.factors, { order: orders.current.get(id) })];
+        const packed = packs.current.get(reading) ?? packBag(reading.factors, { order: orders.current.get(id) });
+        packs.current.set(reading, packed);
+        return [id, packed];
     })), [readings]);
 
     const reading = readings.get(booking.id);
@@ -287,7 +294,7 @@ export const Scanner: React.FC = () => {
     return (
         <section
             ref={rootRef}
-            className={`scanner ${started ? '' : 'waiting'} ${size.narrow ? 'narrow' : ''}`}
+            className={`scanner ${started ? '' : 'waiting'} ${size.narrow ? 'narrow' : ''} ${sliding ? 'sliding' : ''}`}
             aria-label="Baggage scanner"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -357,7 +364,7 @@ export const Scanner: React.FC = () => {
                                 <BagInside
                                     id={b.id}
                                     place={BELT.indexOf(b)}
-                                    packed={bags.get(b.id) ?? []}
+                                    packed={bags.get(b.id) ?? NOTHING}
                                     named={NAMED}
                                     ranked={open && b === booking}
                                     active={open && b === booking ? hovered ?? chosen : undefined}
@@ -393,6 +400,7 @@ export const Scanner: React.FC = () => {
                                 value={values[chosen as keyof BookingValues]}
                                 original={booking.values[chosen as keyof BookingValues]}
                                 onChange={(value) => setValue(chosen, value)}
+                                onSlide={setSliding}
                             />
                             <ThingStrip factors={reading.factors} values={{ ...values }} changed={changed} chosen={chosen} onPick={setPicked} />
                             <p className="tray-note">Change anything. The chance shows what the model would say, not what the guest would have done.</p>

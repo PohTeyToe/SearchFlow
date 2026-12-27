@@ -85,19 +85,19 @@
 .keys svg { width: 18px; height: 18px; }
 .screen { position: relative; overflow: hidden; border: 3px solid #1b1e23; border-radius: 3px; background: var(--wall); }
 .tunnel .screen { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.dragging, .tunnel .screen:active { cursor: grabbing; }
+.tunnel .screen:active { cursor: grabbing; }
 .plate { position: absolute; inset: 0; background-color: var(--screen); background-image: linear-gradient(var(--screen-line) 1px, transparent 1px), linear-gradient(90deg, var(--screen-line) 1px, transparent 1px); background-size: 26px 26px; }
 .under::before { content: ''; position: absolute; left: -100vw; width: 200vw; bottom: -4px; height: 13px; background: var(--belt); }
 .hover-name { position: absolute; left: 50%; top: 8px; margin: 0; padding: 4px 10px; border-radius: 3px; background: #1b1e23; color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
 .screen-note { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--screen); text-align: center; }
 .screen-note button { min-height: 44px; padding: 0 18px; border: 2px solid; border-radius: 3px; font-weight: 700; }
 
-.labels { position: absolute; top: 0; bottom: 0; display: grid; align-content: center; gap: 13px; padding: 0 8px; }
-.labels button { display: grid; justify-items: start; padding: 4px 5px 5px; border-radius: 3px; text-align: left; font-size: 13px; line-height: 1.25; color: var(--text-primary); }
+.labels { position: absolute; top: 0; bottom: 0; display: grid; align-content: center; gap: 7px; padding: 0 8px; }
+.labels button { position: relative; display: grid; justify-items: start; padding: 6px 4px 7px 31px; border-radius: 3px; text-align: left; font-size: 13px; line-height: 1.25; color: var(--text-primary); }
 .labels button:hover, .labels button[aria-pressed=true] { background: var(--bg-card-hover); }
 .labels button span { font-weight: 700; }
 .labels button small { font-size: 12px; color: var(--text-secondary); }
-.rank { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-bottom: 3px; border-radius: 50%; background: var(--text-primary); color: var(--bg-card); font-size: 12.5px; }
+.rank { display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--text-primary); color: var(--bg-card); font-size: 12.5px; }
 .item .rank { pointer-events: none; }
 .item .rank circle { fill: var(--text-primary); }
 .item .rank text { fill: var(--screen); }
@@ -105,7 +105,8 @@
 .labels.below button { position: relative; padding: 7px 9px 8px 38px; border-left: 5px solid var(--xr-up); background: var(--bg-card); }
 .labels.below button.down { border-color: var(--xr-down); }
 .labels.below button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--text-primary); }
-.labels.below .rank { position: absolute; left: 9px; top: 9px; }
+.labels .rank { position: absolute; left: 5px; top: 5px; }
+.labels.below .rank { left: 9px; top: 9px; }
 
 /* Size and direction of one push */
 .push { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: 4px; font-style: normal; }
@@ -158,6 +159,7 @@
   .scanner::before { display: none; }
   .monitor-head { grid-column: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 11px 16px; border-radius: 10px 10px 0 0; }
   .monitor-head .score { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  .monitor-head h2 { font-size: 21px; }
   .monitor-head .hotel { align-self: start; }
   .monitor-head .hint { grid-column: 1 / -1; margin-top: 6px; }
   .score strong { font-size: 52px; }

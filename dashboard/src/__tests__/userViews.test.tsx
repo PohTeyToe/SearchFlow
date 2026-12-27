@@ -85,6 +85,24 @@ describe('Users page', () => {
         expect(screen.getByText('3 of 3 users')).toBeInTheDocument();
     });
 
+    it('can show only high scores, and says so when a segment has none', async () => {
+        renderAt('/users');
+        await screen.findByText('3 of 3 users');
+        fireEvent.click(screen.getByRole('checkbox', { name: 'High score only' }));
+        expect(screen.getByText('2 of 3 users')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'High Value' }));
+        expect(screen.getByText('Nobody here has a high demo score')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+        expect(screen.getByText('3 of 3 users')).toBeInTheDocument();
+    });
+
+    it('opens the bag named in the address, and another one from its row', async () => {
+        renderAt('/users?user=user_1');
+        expect(await screen.findByText('Bag of user_1')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('link', { name: 'user_3' }));
+        expect(screen.getByText('Bag of user_3')).toBeInTheDocument();
+    });
+
     it('shows the sort direction and sorts from the keyboard-reachable header', async () => {
         renderAt('/users');
         await screen.findByText('3 of 3 users');

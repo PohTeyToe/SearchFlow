@@ -21,10 +21,11 @@ interface ThingEditorProps {
     value: Value;
     original: Value;
     onChange: (value: Value) => void;
+    onSlide: (sliding: boolean) => void;
 }
 
 /** The chosen thing: what it is, what it does to the score, and the control that changes it */
-export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, original, onChange }) => {
+export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, original, onChange, onSlide }) => {
     const spec = featureOf(factor.feature);
     const up = factor.value >= 0;
     let control: React.ReactNode;
@@ -59,6 +60,9 @@ export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, origina
                     step={step}
                     value={now}
                     onChange={(e) => onChange(Number(e.target.value))}
+                    onPointerDown={() => onSlide(true)}
+                    onPointerUp={() => onSlide(false)}
+                    onPointerCancel={() => onSlide(false)}
                 />
                 <button type="button" onClick={() => move(step)} disabled={now >= max} aria-label={`More: ${spec.label}`}><Plus /></button>
             </span>

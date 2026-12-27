@@ -255,7 +255,7 @@ const OBJECTS: Record<string, PackedObject> = {
 export const objectFor = (feature: string): PackedObject => OBJECTS[feature] ?? parcel;
 
 /** The same drawing as a small picture beside a label */
-export const ObjectIcon: React.FC<{ feature: string; up: boolean; size?: number }> = ({ feature, up, size = 30 }) => {
+export const ObjectIcon = React.memo(({ feature, up, size = 30 }: { feature: string; up: boolean; size?: number }) => {
     const { w, h, draw } = objectFor(feature);
     const side = Math.max(w, h);
     return (
@@ -269,4 +269,4 @@ export const ObjectIcon: React.FC<{ feature: string; up: boolean; size?: number 
             {draw}
         </svg>
     );
-};
+});
