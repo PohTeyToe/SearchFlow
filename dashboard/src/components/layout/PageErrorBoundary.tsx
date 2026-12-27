@@ -1,5 +1,4 @@
 import React from 'react';
-import { Button } from '../ui';
 
 interface PageErrorBoundaryProps {
     children: React.ReactNode;
@@ -21,16 +20,15 @@ export class PageErrorBoundary extends React.Component<PageErrorBoundaryProps, {
         if (!this.state.failed) return this.props.children;
 
         return (
-            <div
-                role="alert"
-                className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center"
-                style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
-            >
-                <h1 className="text-lg font-semibold">This page could not be loaded</h1>
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                    If you are offline, reconnect first. Then try again.
-                </p>
-                <Button onClick={() => window.location.reload()}>Try again</Button>
+            <div role="alert" className="stopped">
+                <svg viewBox="0 0 220 96" width="220" height="96" aria-hidden="true">
+                    <rect x="0" y="70" width="220" height="16" rx="3" fill="#1b1e23" />
+                    <g fill="none" stroke="currentColor" strokeWidth="4"><path d="M92 20v-8h36v8" /><rect x="60" y="20" width="100" height="50" rx="7" /></g>
+                    <path d="M99 34v22M121 34v22" stroke="currentColor" strokeWidth="9" />
+                </svg>
+                <h1>This page could not be loaded</h1>
+                <p>If you are offline, reconnect first. Then try again.</p>
+                <button type="button" className="button main" onClick={() => window.location.reload()}>Try again</button>
             </div>
         );
     }

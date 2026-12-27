@@ -6,8 +6,8 @@ export const BAG = { w: 460, h: 312 };
 /** Where things can lie inside it */
 export const INSIDE = { left: 38, right: 422, top: 66, bottom: 284 };
 
-/** Area per unit of contribution. The same for every bag, so a thing twice the size counts twice as much. */
-const AREA = 62000;
+/** Area per unit of log-odds. The same for every booking, so a thing twice the size pushes twice as hard. */
+const AREA = 9000;
 /** Beyond these a thing would hide the rest, or be too small to touch */
 const MAX_AREA = 17500;
 const MIN_AREA = 900;
@@ -51,9 +51,9 @@ function fill(boxes: Box[], left: number, right: number, scale: number): Placed[
     return placed;
 }
 
-const boxOf = (factor: ScoreFactor): Box => {
+const boxOf = (factor: ScoreFactor, perUnit: number): Box => {
     const { w, h } = objectFor(factor.feature);
-    const area = Math.min(MAX_AREA, Math.max(MIN_AREA, Math.abs(factor.value) * AREA));
+    const area = Math.min(MAX_AREA, Math.max(MIN_AREA, Math.abs(factor.value) * perUnit));
     const scale = Math.sqrt(area / (w * h));
     return { factor, w: w * scale, h: h * scale };
 };
@@ -62,11 +62,11 @@ const boxOf = (factor: ScoreFactor): Box => {
  * Packs the reasons without letting any two touch: what raises the risk on the left, what lowers it on the right.
  * `order` is the order of the untouched booking, so changing one thing moves the others as little as possible.
  */
-export function packBag(factors: ScoreFactor[], order: string[] = []): Placed[] {
+export function packBag(factors: ScoreFactor[], { order = [], perUnit = AREA }: { order?: string[]; perUnit?: number } = {}): Placed[] {
     const rank = (f: ScoreFactor) => (order.includes(f.feature) ? order.indexOf(f.feature) : 0);
     const sorted = [...factors].sort((a, b) => rank(a) - rank(b) || Math.abs(b.value) - Math.abs(a.value));
-    const up = sorted.filter((f) => f.value >= 0).map(boxOf);
-    const down = sorted.filter((f) => f.value < 0).map(boxOf);
+    const up = sorted.filter((f) => f.value >= 0).map((f) => boxOf(f, perUnit));
+    const down = sorted.filter((f) => f.value < 0).map((f) => boxOf(f, perUnit));
     const area = (boxes: Box[]) => boxes.reduce((sum, b) => sum + (b.w + GAP) * (b.h + GAP), 0);
     const width = INSIDE.right - INSIDE.left;
     const fair = area(up) / Math.max(1, area(up) + area(down));

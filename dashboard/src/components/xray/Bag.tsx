@@ -90,8 +90,8 @@ export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
             <path d="M48 53h364" stroke="#fff" strokeOpacity=".28" strokeWidth="4" strokeLinecap="round" />
 
             <g transform="translate(150 148) rotate(-9) scale(1.12)"><HotelSticker hotel={hotel} /></g>
-            <g transform="translate(364 118) rotate(7) scale(1.05)"><NightsSticker nights={nights} /></g>
-            <g transform="translate(300 222) rotate(-4) scale(1.05)"><GuestsSticker guests={guests} /></g>
+            <g transform="translate(364 118) rotate(7) scale(1.05)">{nights > 0 && <NightsSticker nights={nights} />}</g>
+            <g transform="translate(300 222) rotate(-4) scale(1.05)">{guests > 0 && <GuestsSticker guests={guests} />}</g>
 
             {score && (
                 <g transform="translate(90 240) rotate(-8)">

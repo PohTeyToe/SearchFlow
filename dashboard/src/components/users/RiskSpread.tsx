@@ -14,7 +14,7 @@ interface RiskSpreadProps {
 const CELL = 12;
 const ROW = 6.2;
 
-/** Everyone at once, one block per traveler, standing at their own risk */
+/** Everyone at once, one block per traveler, standing at their own score */
 export const RiskSpread: React.FC<RiskSpreadProps> = ({ users, matching, selected, onSelect }) => {
     const phone = useMediaQuery('(max-width: 639px)');
     const step = phone ? 2 : 1;
@@ -53,13 +53,13 @@ export const RiskSpread: React.FC<RiskSpreadProps> = ({ users, matching, selecte
                         rx="1.2"
                         onClick={() => onSelect(user.userId)}
                     >
-                        <title>{`${user.userId}, ${Math.round(user.riskScore.score * 100)}%`}</title>
+                        <title>{`${user.userId}, ${Math.round(user.riskScore.score * 100)} pts`}</title>
                     </rect>
                 ))}
                 <path d={`M0 ${height + 1}H${columns * CELL}`} stroke="var(--text-primary)" strokeWidth="1.5" />
             </svg>
             <figcaption>
-                <span>0%</span><span style={{ left: '30%' }}>30% medium</span><span style={{ left: '70%' }}>70% high</span><span>100%</span>
+                <span>0 pts</span><span style={{ left: '30%' }}>30 medium</span><span style={{ left: '70%' }}>70 high</span><span>100</span>
             </figcaption>
         </figure>
     );

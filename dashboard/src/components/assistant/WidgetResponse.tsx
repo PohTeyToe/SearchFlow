@@ -24,9 +24,9 @@ export const WidgetResponse: React.FC<WidgetResponseProps> = ({ text }) => {
 };
 
 const RISK_DISPLAY: Record<RiskLevel, { label: string; className: string }> = {
-    low: { label: 'Low risk', className: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 border-emerald-500/30' },
-    medium: { label: 'Medium risk', className: 'bg-amber-500/15 text-amber-800 dark:text-amber-400 border-amber-500/30' },
-    high: { label: 'High risk', className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30' },
+    low: { label: 'Low risk', className: 'bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/40' },
+    medium: { label: 'Medium risk', className: 'bg-gray-500/10 text-gray-700 dark:text-gray-300 border-gray-500/40' },
+    high: { label: 'High risk', className: 'bg-orange-500/10 text-orange-800 dark:text-orange-300 border-orange-500/40' },
 };
 
 function LineRenderer({ line }: { line: string }) {

@@ -3,7 +3,7 @@ import { Minus, Plus } from 'lucide-react';
 import { facts, type FeatureId } from '../../model';
 import type { ScoreFactor } from '../../types';
 import { ObjectIcon } from './objects';
-import { featureOf, points } from './reading';
+import { effect, featureOf } from './reading';
 
 type Value = number | string;
 
@@ -14,7 +14,6 @@ const USUAL: Partial<Record<FeatureId, number>> = {
 };
 const STEPS: Partial<Record<FeatureId, number>> = { adr: 1, weekend_stay_ratio: 0.05 };
 
-const share = (part: number, whole: number) => `${((part / whole) * 100).toFixed(1)}%`;
 const { all } = facts.nonRefund;
 
 interface ThingEditorProps {
@@ -74,11 +73,11 @@ export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, origina
                 <span>{spec.show(value)}</span>
             </p>
             {control}
-            <strong className={up ? 'up' : 'down'}>{points(factor.value)}<small> points</small></strong>
+            <strong className={up ? 'up' : 'down'}><span aria-hidden="true">{up ? '▲' : '▼'}</span> {effect(factor.value)}</strong>
             {spec.id === 'deposit_type_encoded' && (
                 <p className="editor-note">
-                    {share(all.canceled, all.count)} of the {all.count.toLocaleString('en-US')} non-refundable bookings in this data were canceled. The label was
-                    worked out from payments for the full stay, mostly on group and agency bookings. The records do not say why.
+                    {all.canceled.toLocaleString('en-US')} of all {all.count.toLocaleString('en-US')} bookings marked non-refundable were canceled. The authors gave that mark
+                    to stays paid in full in advance, mostly by groups and travel agents. The records cannot say why guests canceled, or what another deposit would have done.
                 </p>
             )}
         </div>

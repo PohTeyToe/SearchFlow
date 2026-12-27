@@ -5,7 +5,9 @@ import { churnRiskLevel, describeFactor, formatRelativeTime } from '../../utils'
 import { useMediaQuery } from '../../hooks/useCustomHooks';
 import type { User } from '../../types';
 import { ObjectIcon } from '../xray/objects';
+import { Notice } from '../ui/Notice';
 import { BagReport } from './BagReport';
+import { ChurnBadge } from './ChurnBadge';
 import { RiskSpread } from './RiskSpread';
 import { SEGMENT_LABELS } from './segments';
 
@@ -25,7 +27,7 @@ const SEGMENT_FILTERS: { value: string; label: string }[] = [
 ];
 
 const SORT_FIELDS: { value: SortField; label: string }[] = [
-    { value: 'riskScore', label: 'Demo Risk Score' },
+    { value: 'riskScore', label: 'Demo score' },
     { value: 'userId', label: 'User ID' },
     { value: 'lastActive', label: 'Last Active' },
     { value: 'segment', label: 'Segment' },
@@ -56,6 +58,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
     const [params, setParams] = useSearchParams();
     const [search, setSearch] = useState('');
     const [segmentFilter, setSegmentFilter] = useState<string>('all');
+    const [highOnly, setHighOnly] = useState(false);
     const [sortField, setSortField] = useState<SortField>('riskScore');
     const [sortDir, setSortDir] = useState<SortDirection>('desc');
     const [limit, setLimit] = useState(PAGE_SIZE);
@@ -81,7 +84,8 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
         const inSegment = segmentFilter === 'all'
             ? matchingSearch
             : matchingSearch.filter(u => u.segment === segmentFilter);
-        return [...inSegment].sort((a, b) => {
+        const inScore = highOnly ? inSegment.filter(u => u.riskScore.riskLevel === 'high') : inSegment;
+        return [...inScore].sort((a, b) => {
             let cmp = 0;
             switch (sortField) {
                 case 'userId':
@@ -99,7 +103,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
             }
             return sortDir === 'asc' ? cmp : -cmp;
         });
-    }, [matchingSearch, segmentFilter, sortField, sortDir]);
+    }, [matchingSearch, segmentFilter, highOnly, sortField, sortDir]);
 
     const shown = filtered.slice(0, limit);
 
@@ -108,6 +112,8 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
         ? 'No users yet'
         : matchingSearch.length === 0
             ? `No users match "${query}"`
+            : highOnly
+                ? 'Nobody here has a high demo score'
             : query
                 ? `No ${segmentLabel} users match "${query}". Other segments have ${matchingSearch.length}.`
                 : `No users in the ${segmentLabel} segment`;
@@ -140,6 +146,9 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                 </button>
                             ))}
                         </div>
+                        <label className="only-high">
+                            <input type="checkbox" checked={highOnly} onChange={(e) => setHighOnly(e.target.checked)} /> High score only
+                        </label>
                     </div>
 
                     <div className="list-head">
@@ -203,7 +212,7 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                                                 </td>
                                                 <td className={`col-riskScore ${churnRiskLevel(score)}`}>
                                                     <div>
-                                                        <strong>{Math.round(score * 100)}%</strong>
+                                                        <ChurnBadge probability={score} />
                                                         <i><b style={{ width: `${score * 100}%` }} /></i>
                                                     </div>
                                                 </td>
@@ -223,19 +232,12 @@ export const UserTable: React.FC<UserTableProps> = ({ users }) => {
                             </tbody>
                         </table>
                     ) : (
-                        <div className="nobody">
-                            <svg viewBox="0 0 120 84" width="120" height="84" aria-hidden="true">
-                                <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                                    <path d="M46 14V8a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v6" />
-                                    <rect x="6" y="14" width="108" height="64" rx="9" />
-                                    <path strokeDasharray="1 7" d="M16 25h88" />
-                                </g>
-                            </svg>
-                            <p>{emptyMessage}</p>
-                            {users.length > 0 && (
-                                <button type="button" onClick={() => { setSearch(''); setSegmentFilter('all'); }}>Clear filters</button>
+                        <Notice
+                            text={emptyMessage}
+                            action={users.length > 0 && (
+                                <button type="button" className="button" onClick={() => { setSearch(''); setSegmentFilter('all'); setHighOnly(false); }}>Clear filters</button>
                             )}
-                        </div>
+                        />
                     )}
 
                     {filtered.length > limit && (

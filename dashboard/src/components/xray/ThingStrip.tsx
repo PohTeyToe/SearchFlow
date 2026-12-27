@@ -1,7 +1,8 @@
 import React from 'react';
 import type { ScoreFactor } from '../../types';
 import { ObjectIcon } from './objects';
-import { featureOf, points } from './reading';
+import { effect, featureOf } from './reading';
+import { Push } from './SideLabels';
 
 interface ThingStripProps {
     /** In the fixed order of the model, so a thing is always found in the same place */
@@ -13,7 +14,9 @@ interface ThingStripProps {
 }
 
 /** All 14 things in one row of trays */
-export const ThingStrip: React.FC<ThingStripProps> = ({ factors, values, changed, chosen, onPick }) => (
+export const ThingStrip: React.FC<ThingStripProps> = ({ factors, values, changed, chosen, onPick }) => {
+    const most = Math.max(...factors.map((f) => Math.abs(f.value)));
+    return (
     <div className="trays" role="group" aria-label="Everything in this bag">
         {factors.map((f) => {
             const spec = featureOf(f.feature);
@@ -23,15 +26,16 @@ export const ThingStrip: React.FC<ThingStripProps> = ({ factors, values, changed
                     type="button"
                     data-tray={f.feature}
                     aria-pressed={f.feature === chosen}
-                    aria-label={`${spec.label}: ${spec.show(values[f.feature])}, ${points(f.value)} points${changed.includes(f.feature) ? ', changed' : ''}`}
+                    aria-label={`${spec.label}: ${spec.show(values[f.feature])}, ${effect(f.value)}${changed.includes(f.feature) ? ', changed' : ''}`}
                     title={spec.label}
                     className={changed.includes(f.feature) ? 'changed' : ''}
                     onClick={() => onPick(f.feature)}
                 >
                     <ObjectIcon feature={f.feature} up={f.value >= 0} size={30} />
-                    <span className={f.value >= 0 ? 'up' : 'down'}>{points(f.value, 0)}</span>
+                    <Push value={f.value} most={most} />
                 </button>
             );
         })}
     </div>
-);
+    );
+};

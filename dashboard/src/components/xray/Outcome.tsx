@@ -30,7 +30,7 @@ export const Outcome: React.FC<OutcomeProps> = ({ canceled, chance, changed, gue
     const record = trackRecord(chance);
     const truth: Guess = canceled ? 'canceled' : 'stayed';
     const youRight = guess === truth;
-    const modelRight = (chance >= 0.5) === canceled;
+    const modelRight = (chance > 0.5) === canceled;
     const verdict = youRight
         ? modelRight ? 'You and the model both got it.' : 'You got it. The model did not.'
         : modelRight ? 'The model got it. You did not.' : 'You and the model both missed.';
@@ -48,7 +48,7 @@ export const Outcome: React.FC<OutcomeProps> = ({ canceled, chance, changed, gue
                     <strong className="stamp">{canceled ? 'Canceled' : 'Stayed'}</strong>
                     <p>
                         {verdict}{' '}
-                        <span>So far: you {tally.you} of {tally.guesses}, model {tally.model} of {tally.guesses}.</span>
+                        <span>On these bags: you {tally.you} of {tally.guesses}, model {tally.model} of {tally.guesses}. Over all {count(facts.heldOut.count)} test bookings the model was right {Math.round(facts.accuracy * 100)}% of the time.</span>
                     </p>
                 </div>
             ) : (

@@ -142,7 +142,7 @@ function getMockChatResponse(question: string, snapshot: ReturnType<typeof funne
                 .map(f => `• **${f.featureLabel}** ${f.value > 0 ? '+' : ''}${Math.round(f.value * 100)} pts`)
                 .join('\n');
             return {
-                answer: `**${user.userId}** has a demo score of **${Math.round(user.riskScore.score * 100)} pts** (${user.riskScore.riskLevel}). The rules start at 40 pts and use the last 60 days of activity.\n\n${factors}\n\nThe booking model is separate and does not run in this demo.`,
+                answer: `**${user.userId}** has a demo score of **${Math.round(user.riskScore.score * 100)} pts** (${user.riskScore.riskLevel}). The rules start at 40 pts and use the last 60 days of activity.\n\n${factors}\n\nThe booking model on the dashboard is separate. It scores real past bookings, not these users.`,
                 toolsUsed: [],
             };
         }

@@ -6,15 +6,27 @@ import { BagInside, BagOutside } from './Bag';
 import { ObjectIcon } from './objects';
 import { Outcome, type Guess } from './Outcome';
 import { BAG, packBag } from './pack';
-import { featureOf, points, showChance, type Reading } from './reading';
+import { effect, featureOf, logit, pushes, showChance, type Reading } from './reading';
 import { SideLabels } from './SideLabels';
 import { Sum } from './Sum';
 import { ThingEditor } from './ThingEditor';
 import { ThingStrip } from './ThingStrip';
 import { useReadings } from './useReadings';
 
-/** The first bags show different sides of the model, its misses included. The rest follow as they come. */
-const FIRST = [69723, 75129, 27468, 94202, 1149, 62245, 4784, 7713, 37556, 11824];
+/**
+ * Six bookings were picked by hand: two pairs to compare and the model's worst miss in each direction.
+ * A hint about a miss would give the outcome away, so that one is only said after the guess.
+ */
+const PICKED: Record<number, { hint: string; after?: string }> = {
+    69723: { hint: 'Picked example. The next bag differs in one thing: it was booked 15 days ahead, not 315.' },
+    25334: { hint: 'Picked example. Only one thing differs from the bag before: it was booked 15 days ahead, not 315.' },
+    1149: { hint: 'Picked example. The next bag holds exactly the same things.' },
+    1260: { hint: 'Picked example. Exactly the same things as in the bag before.' },
+    27468: { hint: 'Picked example.', after: 'Picked as the worst miss where the guest stayed.' },
+    4784: { hint: 'Picked example.', after: 'Picked as the worst miss where the guest canceled.' },
+};
+const SAMPLED = 'From a random sample that mirrors all test bookings.';
+const FIRST = [69723, 25334, 1149, 1260, 27468, 4784];
 const BELT: readonly Booking[] = [
     ...FIRST.flatMap((line) => bookings.find((b) => b.line === line) ?? []),
     ...bookings.filter((b) => !FIRST.includes(b.line)),
@@ -242,7 +254,7 @@ export const Scanner: React.FC = () => {
     const orders = useRef(new Map<string, string[]>());
     const bags = useMemo(() => new Map([...readings].map(([id, reading]) => {
         if (!orders.current.has(id)) orders.current.set(id, orderOf(reading));
-        return [id, packBag(reading.factors, orders.current.get(id))];
+        return [id, packBag(reading.factors, { order: orders.current.get(id) })];
     })), [readings]);
 
     const reading = readings.get(booking.id);
@@ -251,6 +263,7 @@ export const Scanner: React.FC = () => {
     const chosen = picked ?? orders.current.get(booking.id)?.[0] ?? '';
     const chosenFactor = reading?.factors.find((f) => f.feature === chosen);
     const hoveredFactor = reading?.factors.find((f) => f.feature === hovered);
+    const raising = reading?.factors.filter((f) => f.value >= 0).length ?? 0;
     const score = reading ? showChance(reading.chance) : '';
 
     // What the model said when the guess was made, before any change
@@ -297,6 +310,7 @@ export const Scanner: React.FC = () => {
             <div className="monitor-head">
                 <h2>{booking.id}</h2>
                 <p className="hotel">{booking.hotel}</p>
+                <p className="hint">{(guesses[booking.id] && PICKED[booking.line]?.after) || PICKED[booking.line]?.hint || SAMPLED}</p>
                 <p className="score" aria-live="polite">
                     {open ? <><strong>{score}<small>%</small></strong><span>chance of canceling</span></> : <><strong>?</strong><span>{started && !failed ? 'Reading the bag' : 'chance of canceling'}</span></>}
                 </p>
@@ -305,7 +319,7 @@ export const Scanner: React.FC = () => {
 
             <div className="tunnel">
                 <div className="tunnel-top">
-                    <span className="tunnel-name">Real bookings, already over</span>
+                    <span className="tunnel-name">Real past bookings</span>
                     <span className="keys">
                         <button type="button" onClick={() => goTo(index - 1)} disabled={!started || index === 0} aria-label="Previous bag"><ArrowLeft /></button>
                         <span>{index + 1} of {last + 1}</span>
@@ -363,7 +377,7 @@ export const Scanner: React.FC = () => {
                             />
                         )}
                         {open && hoveredFactor && (
-                            <p className="hover-name"><b>{hoveredFactor.featureLabel}</b> {points(hoveredFactor.value)}</p>
+                            <p className="hover-name"><b>{hoveredFactor.featureLabel}</b> {effect(hoveredFactor.value).toLowerCase()}</p>
                         )}
                     </div>
                     {failed && (
@@ -388,7 +402,7 @@ export const Scanner: React.FC = () => {
                                 onChange={(value) => setValue(chosen, value)}
                             />
                             <ThingStrip factors={reading.factors} values={{ ...values }} changed={changed} chosen={chosen} onPick={setPicked} />
-                            <p className="tray-note">Change anything. The score shows what the model would say, not what the guest would have done.</p>
+                            <p className="tray-note">Change anything. The chance shows what the model would say, not what the guest would have done.</p>
                         </>
                     ) : started ? (
                         <p className="tray-note">{failed ? 'Nothing can be read until the scanner runs.' : 'Reading the bag…'}</p>
@@ -398,7 +412,7 @@ export const Scanner: React.FC = () => {
                             <p>
                                 <span className="up"><ObjectIcon feature="lead_time" up size={34} /> raises the risk</span>
                                 <span className="down"><ObjectIcon feature="total_of_special_requests" up={false} size={34} /> lowers it</span>
-                                <span>Bigger counts more.</span>
+                                <span>Bigger pushes harder.</span>
                             </p>
                         </div>
                     )}
@@ -408,7 +422,13 @@ export const Scanner: React.FC = () => {
             <div className="monitor-body">
                 {open ? (
                     <>
-                        <Sum base={reading.base} final={reading.chance} factors={reading.factors} unit="%" result="Chance" resultText={score} />
+                        <Sum
+                            start={logit(reading.base)}
+                            up={pushes(reading.factors).up}
+                            end={logit(reading.chance)}
+                            texts={[`${showChance(reading.base)}%`, '▲', '▼', `${score}%`]}
+                            names={['Start', `${raising} raise it`, `${reading.factors.length - raising} lower it`, 'This booking']}
+                        />
                         <Outcome
                             canceled={booking.canceled}
                             chance={reading.chance}
@@ -416,7 +436,7 @@ export const Scanner: React.FC = () => {
                             guess={guesses[booking.id]}
                             tally={tally}
                             onGuess={(guess) => {
-                                modelSaid.current.set(booking.id, reading.chance >= 0.5);
+                                modelSaid.current.set(booking.id, reading.chance > 0.5);
                                 setGuesses((old) => ({ ...old, [booking.id]: guess }));
                             }}
                             onUndo={() => setChanges((old) => ({ ...old, [booking.id]: {} }))}

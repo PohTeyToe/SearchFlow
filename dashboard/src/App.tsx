@@ -15,25 +15,9 @@ const UsersPage = React.lazy(() => import('./pages/UsersPage').then(m => ({ defa
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const UserProfilePage = React.lazy(() => import('./pages/UserProfilePage').then(m => ({ default: m.UserProfilePage })));
 
+/** An empty belt that rolls only while a page is on its way */
 function LoadingFallback() {
-  return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      height: '100vh',
-      background: 'var(--bg-canvas)',
-    }}>
-      <div style={{
-        width: 12,
-        height: 12,
-        borderRadius: '50%',
-        background: 'var(--accent)',
-        animation: 'pulse 1.2s ease-in-out infinite',
-      }} />
-      <style>{`@keyframes pulse { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }`}</style>
-    </div>
-  );
+  return <div className="arriving" role="status"><span className="sr-only">Loading</span><i /></div>;
 }
 
 const queryClient = new QueryClient({

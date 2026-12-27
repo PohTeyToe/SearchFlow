@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Placed } from './pack';
-import { points } from './reading';
+import { effect } from './reading';
 
 interface SideLabelsProps {
     /** Already the few that get a name */
@@ -20,6 +20,13 @@ interface SideLabelsProps {
 const STEP = 66;
 
 /** Names for the biggest reasons, beside the bag and tied to their thing by a line, so they never cover one */
+/** Size and direction of one push, as an arrow and a bar */
+export const Push: React.FC<{ value: number; most: number }> = ({ value, most }) => (
+    <em className={value >= 0 ? 'push up' : 'push down'} role="img" aria-label={effect(value)}>
+        <b aria-hidden="true">{value >= 0 ? '▲' : '▼'}</b><i style={{ width: `${Math.max(3, (Math.abs(value) / most) * 100)}%` }} />
+    </em>
+);
+
 export const SideLabels: React.FC<SideLabelsProps> = ({ named, show, unit, left, top, width, height, side, onPick }) => {
     const column = (up: boolean) => {
         const own = named.filter((p) => p.factor.value >= 0 === up).sort((a, b) => a.y - b.y);
@@ -33,11 +40,12 @@ export const SideLabels: React.FC<SideLabelsProps> = ({ named, show, unit, left,
         });
         return { up, spots };
     };
+    const most = Math.max(...named.map((p) => Math.abs(p.factor.value)));
     const text = (p: Placed) => (
         <>
             <span>{p.factor.featureLabel}</span>
-            <strong>{points(p.factor.value)}</strong>
             <small>{show(p.factor.feature)}</small>
+            <Push value={p.factor.value} most={most} />
         </>
     );
 

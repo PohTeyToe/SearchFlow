@@ -1,54 +1,48 @@
 import type { ScoreFactor } from '../../types';
 import { features, type Explanation, type FeatureId } from '../../model';
 
-/** What the scanner shows for one booking. Values are shares, so 0.12 is 12 points. */
+/**
+ * What the scanner shows for one booking. `value` of a factor is the model's own contribution in log-odds.
+ * It has a size and a direction, but it is not a share of the chance, so the screen never writes it as one.
+ */
 export interface Reading {
     base: number;
     chance: number;
     factors: ScoreFactor[];
 }
 
-const logit = (p: number) => Math.log(p / (1 - p));
-
-/**
- * The model adds in log-odds, which nobody can read. Points are the same contributions scaled so that they add up
- * from the starting chance to the final one. Every sign and every proportion stays as the model gave it.
- */
-export function toReading({ base, chance, contributions }: Explanation): Reading {
-    const total = contributions.reduce((sum, c) => sum + c.logOdds, 0);
-    // With no change in total, use the slope at the start instead of dividing nothing by nothing
-    const scale = Math.abs(total) < 1e-6 ? base * (1 - base) : (chance - base) / total;
-    return {
-        base,
-        // Float rounding inside the model can leave the parts a hair away from the whole
-        chance: Math.abs(logit(base) + total - logit(chance)) < 0.01 ? chance : base + total * scale,
-        factors: contributions.map(({ feature, logOdds }) => ({
-            feature,
-            featureLabel: labelOf(feature),
-            value: logOdds * scale,
-            direction: logOdds >= 0 ? 'increases' : 'decreases',
-        })),
-    };
-}
+export const logit = (p: number) => Math.log(p / (1 - p));
 
 export const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;
-const labelOf = (id: FeatureId) => featureOf(id).label;
 
-const totalOf = (factors: ScoreFactor[], up: boolean) =>
-    factors.filter((f) => f.value >= 0 === up).reduce((sum, f) => sum + Math.abs(f.value), 0);
+export const toReading = ({ base, chance, contributions }: Explanation): Reading => ({
+    base,
+    chance,
+    factors: contributions.map(({ feature, logOdds }) => ({
+        feature,
+        featureLabel: featureOf(feature).label,
+        value: logOdds,
+        direction: logOdds >= 0 ? 'increases' : 'decreases',
+    })),
+});
 
-/** Whole numbers for "start + raises − lowers = end" that really add up. The larger part absorbs the rounding. */
-export function wholeSum(base: number, final: number, factors: ScoreFactor[]) {
-    const start = Math.round(base * 100);
-    const end = Math.round(final * 100);
-    const raises = totalOf(factors, true) * 100;
-    const lowers = totalOf(factors, false) * 100;
-    if (raises >= lowers) {
-        const down = Math.round(lowers);
-        return { start, up: end - start + down, down, end };
+/** Total push in each direction, both as positive numbers */
+export function pushes(factors: ScoreFactor[]) {
+    let up = 0;
+    let down = 0;
+    for (const { value } of factors) {
+        if (value >= 0) up += value;
+        else down -= value;
     }
-    const up = Math.round(raises);
-    return { start, up, down: start + up - end, end };
+    return { up, down };
+}
+
+/** Size in a word. One unit of log-odds is a lot: it takes an even chance to 73%. */
+export function effect(value: number): string {
+    const size = Math.abs(value);
+    const how = size >= 1 ? 'a lot' : size >= 0.35 ? 'clearly' : size >= 0.1 ? 'a little' : 'hardly';
+    const verb = value >= 0 ? 'aises it' : 'owers it';
+    return how === 'hardly' ? `Hardly ${value >= 0 ? 'r' : 'l'}${verb}` : `${value >= 0 ? 'R' : 'L'}${verb} ${how}`;
 }
 
 /** A chance is never certain, however far it rounds */
@@ -56,5 +50,3 @@ export function showChance(chance: number): string {
     const whole = Math.round(chance * 100);
     return whole >= 100 ? '>99' : whole <= 0 ? '<1' : String(whole);
 }
-
-export const points = (value: number, digits = 1) => `${value >= 0 ? '+' : '−'}${Math.abs(value * 100).toFixed(digits)}`;

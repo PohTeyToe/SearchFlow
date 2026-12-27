@@ -1,5 +1,6 @@
 import React from 'react';
 import { MainLayout } from '../components/layout';
+import { LoadingRows, Notice } from '../components/ui/Notice';
 import { UserTable } from '../components/users/UserTable';
 import { useQuery } from '@tanstack/react-query';
 import { mockApi } from '../services';
@@ -21,34 +22,29 @@ export const UsersPage: React.FC = () => {
     return (
         <MainLayout
             title="Users"
+            picture="people"
             subtitle="Activity over the last 60 days"
             figures={
                 <div className="figures">
                     <p><span className="label">Total Users</span><strong><MetricNumber value={users?.length} /></strong></p>
                     <p>
-                        <span className="label">High Risk Users</span>
+                        <span className="label">High demo score</span>
                         <strong><MetricNumber value={users && highRiskCount} /></strong>
                         <small>{formatShare(highRiskCount, totalUsers, 0)} of total</small>
                     </p>
                     <p>
-                        <span className="label">Avg Demo Score</span>
-                        <strong><MetricNumber value={avgChurn} format={(n) => `${Math.round(n * 100)}%`} /></strong>
+                        <span className="label">Average demo score</span>
+                        <strong><MetricNumber value={avgChurn} format={(n) => `${Math.round(n * 100)} pts`} /></strong>
                     </p>
                 </div>
             }
         >
             {users && <UserTable users={users} />}
             {!users && isError && (
-                <div className="nobody" role="alert">
-                    <p>The list of users could not be loaded.</p>
-                    <button type="button" onClick={() => refetch()}>Try again</button>
-                </div>
+                <Notice alert text="The list of users could not be loaded." action={<button type="button" className="button" onClick={() => refetch()}>Try again</button>} />
             )}
             {!users && !isError && (
-                <div className="loading" role="status">
-                    <span className="sr-only">Loading users</span>
-                    {Array.from({ length: 9 }, (_, i) => <i key={i} />)}
-                </div>
+                <LoadingRows label="Loading users" />
             )}
         </MainLayout>
     );

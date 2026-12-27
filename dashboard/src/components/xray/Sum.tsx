@@ -1,43 +1,40 @@
 import React from 'react';
-import type { ScoreFactor } from '../../types';
-import { wholeSum } from './reading';
 
 interface SumProps {
-    base: number;
-    final: number;
-    factors: ScoreFactor[];
-    unit: '%' | ' pts';
-    /** What the last column is called */
-    result: string;
-    /** How the result is written, when a whole number would claim too much */
-    resultText?: string;
+    /** All in one unit. What lowers it is the way back from `start + up` to `end`. */
+    start: number;
+    up: number;
+    end: number;
+    /** What is written on each column, and below it */
+    texts: [string, string, string, string];
+    names: [string, string, string, string];
+    /** Points count from zero, so start and end are full columns. Log-odds have no zero, so there they are levels. */
+    fromZero?: boolean;
 }
 
-/** Start, what raises it, what lowers it, result: four columns that hand over to each other from left to right */
-export const Sum: React.FC<SumProps> = ({ base, final, factors, unit, result, resultText }) => {
-    const { start, up, down, end } = wholeSum(base, final, factors);
+/** Start, what raises it, what lowers it, result: four steps that hand over to each other from left to right */
+export const Sum: React.FC<SumProps> = ({ start, up, end, texts, names, fromZero }) => {
     const peak = start + up;
-    const top = Math.max(100, peak);
+    const low = fromZero ? 0 : Math.min(start, end);
+    const high = fromZero ? Math.max(100, peak) : Math.max(peak, low + 1);
+    const at = (n: number) => ((n - low) / (high - low)) * 100;
     const columns = [
-        { name: 'Start', text: `${start}`, from: 0, to: start, kind: 'start' },
-        { name: 'Raises', text: `+${up}`, from: start, to: peak, kind: 'up' },
-        { name: 'Lowers', text: `−${down}`, from: end, to: peak, kind: 'down' },
-        { name: result, text: `${resultText ?? end}${unit}`, from: 0, to: end, kind: 'end' },
+        { kind: 'start', from: fromZero ? low : start, to: start, next: start },
+        { kind: 'up', from: start, to: peak, next: peak },
+        { kind: 'down', from: end, to: peak, next: end },
+        { kind: 'end', from: fromZero ? low : end, to: end },
     ];
-    /** Where the next column takes over */
-    const handover = [start, peak, end];
-    const pct = (n: number) => `${(n / top) * 100}%`;
 
     return (
-        <div className="sum" role="img" aria-label={`Start ${start}, raises ${up}, lowers ${down}, ${result.toLowerCase()} ${resultText ?? end}${unit}`}>
-            {columns.map(({ name, text, from, to, kind }, i) => (
-                <div key={name} className={`sum-col ${kind}`} style={{ '--i': i } as React.CSSProperties}>
+        <div className={fromZero ? 'sum' : 'sum levels'} role="img" aria-label={names.map((name, i) => `${name} ${texts[i]}`).join(', ')}>
+            {columns.map(({ kind, from, to, next }, i) => (
+                <div key={kind} className={`sum-col ${kind}`} style={{ '--i': i } as React.CSSProperties}>
                     <div className="sum-space">
-                        <i style={{ bottom: pct(from), height: pct(Math.max(0.8, to - from)) }} />
-                        {i < 3 && <u style={{ bottom: pct(handover[i]) }} />}
-                        <strong style={{ bottom: pct(to) }}>{text}</strong>
+                        <i style={{ bottom: `${at(from)}%`, height: `${at(to) - at(from)}%` }} />
+                        {next !== undefined && <u style={{ bottom: `${at(next)}%` }} />}
+                        <strong style={{ bottom: `${at(to)}%` }}>{texts[i]}</strong>
                     </div>
-                    <span>{name}</span>
+                    <span>{names[i]}</span>
                 </div>
             ))}
         </div>

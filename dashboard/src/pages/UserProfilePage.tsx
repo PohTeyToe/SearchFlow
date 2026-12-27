@@ -1,49 +1,26 @@
 import React from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { motion } from 'framer-motion';
-import { Search, MousePointerClick, CalendarDays, Plane } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { MainLayout } from '../components/layout';
-import { UserHeader } from '../components/users/UserHeader';
+import { RiskGauge } from '../components/charts/RiskGauge';
 import { ScoreBreakdown } from '../components/users/ScoreBreakdown';
 import { ScoreExplanation } from '../components/users/ScoreExplanation';
 import { SearchHistory } from '../components/users/SearchHistory';
 import { RecommendationsList } from '../components/users/RecommendationsList';
 import { ActivityTimeline } from '../components/users/ActivityTimeline';
+import { SEGMENT_LABELS } from '../components/users/segments';
 import { MetricNumber } from '../components/motion/MetricNumber';
-import { BlurFade } from '../components/effects/BlurFade';
+import { LoadingRows, Notice } from '../components/ui/Notice';
 import { mockApi } from '../services';
-import { SkeletonCard } from '../components/ui';
-import { formatShare } from '../utils';
+import { formatRelativeTime, formatShare } from '../utils';
 
-interface StatCardProps {
-    label: string;
-    value: number;
-    format?: (n: number) => string;
-    icon: React.ReactNode;
-    delay: number;
-}
-
-const StatCard: React.FC<StatCardProps> = ({ label, value, format, icon, delay }) => (
-    <BlurFade delay={delay}>
-        <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-            <div className="flex items-center gap-2 text-[var(--text-muted)] mb-2">
-                {icon}
-                <span className="text-xs font-medium uppercase tracking-wider">{label}</span>
-            </div>
-            <MetricNumber
-                value={value}
-                format={format || ((n) => Math.round(n).toLocaleString())}
-                className="text-2xl font-bold text-[var(--text-primary)]"
-            />
-        </div>
-    </BlurFade>
-);
+const back = <Link to="/users" className="button"><ArrowLeft size={18} /> All users</Link>;
 
 export const UserProfilePage: React.FC = () => {
     const { userId } = useParams<{ userId: string }>();
 
-    const { data: profile } = useQuery({
+    const { data: profile, isError, refetch } = useQuery({
         queryKey: ['user-profile', userId],
         queryFn: () => mockApi.getUserProfile(userId!),
         enabled: !!userId,
@@ -52,90 +29,55 @@ export const UserProfilePage: React.FC = () => {
     // Only a null profile means "no such user". Undefined means we have no answer yet.
     if (profile === undefined) {
         return (
-            <MainLayout title="User Profile">
-                <div className="space-y-6">
-                    <SkeletonCard lines={3} />
-                    <SkeletonCard lines={8} />
-                    <SkeletonCard lines={6} />
-                </div>
+            <MainLayout title="User Profile" picture="people">
+                {isError
+                    ? <Notice alert text="This profile could not be loaded." action={<button type="button" className="button" onClick={() => refetch()}>Try again</button>} />
+                    : <LoadingRows label="Loading profile" />}
             </MainLayout>
         );
     }
 
     if (!profile) {
         return (
-            <MainLayout title="User Not Found">
-                <div className="text-center py-12 text-[var(--text-muted)]">
-                    User {userId} not found
-                </div>
+            <MainLayout title="User Not Found" picture="lost">
+                <Notice text={`User ${userId} not found`} action={back} />
             </MainLayout>
         );
     }
 
     const { searches, clicks, bookings, daysIdle } = profile.totals;
+    const { score, baseValue, topFactors } = profile.riskScore;
 
     return (
-        <MainLayout title={profile.userId}>
-            <motion.div
-                className="space-y-6"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
-            >
-                {/* Header with RiskGauge */}
-                <UserHeader user={profile} />
-
-                {/* Stat strip */}
-                <section aria-label="Activity over the last 60 days">
-                    <h3 className="mb-2 text-sm text-[var(--text-secondary)]">Last 60 days · UTC</h3>
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <StatCard
-                            label="Searches"
-                            value={searches}
-                            icon={<Search className="w-3.5 h-3.5" />}
-                            delay={0.05}
-                        />
-                        <StatCard
-                            label="Click Rate"
-                            value={clicks}
-                            format={(n) => formatShare(n, searches, 0)}
-                            icon={<MousePointerClick className="w-3.5 h-3.5" />}
-                            delay={0.15}
-                        />
-                        <StatCard
-                            label="Days Since Active"
-                            value={daysIdle}
-                            icon={<CalendarDays className="w-3.5 h-3.5" />}
-                            delay={0.2}
-                        />
-                        <StatCard
-                            label="Bookings"
-                            value={bookings}
-                            icon={<Plane className="w-3.5 h-3.5" />}
-                            delay={0.25}
-                        />
+        <MainLayout
+            title={profile.userId}
+            subtitle={`${SEGMENT_LABELS[profile.segment]} segment, last active ${formatRelativeTime(profile.lastActive)}`}
+            picture="people"
+            figures={
+                <section className="figures-box" aria-label="Activity over the last 60 days">
+                    <h2>Last 60 days · UTC</h2>
+                    <div className="figures">
+                        <p><span className="label">Searches</span><strong><MetricNumber value={searches} /></strong></p>
+                        <p><span className="label">Click Rate</span><strong><MetricNumber value={clicks} format={(n) => formatShare(n, searches, 0)} /></strong></p>
+                        <p><span className="label">Days Since Active</span><strong><MetricNumber value={daysIdle} /></strong></p>
+                        <p><span className="label">Bookings</span><strong><MetricNumber value={bookings} /></strong></p>
                     </div>
                 </section>
-
-                {/* Activity score */}
-                <div>
-                    <ScoreBreakdown
-                        factors={profile.riskScore.topFactors}
-                        baseValue={profile.riskScore.baseValue}
-                        finalScore={profile.riskScore.score}
-                    />
-                    <ScoreExplanation factors={profile.riskScore.topFactors} />
+            }
+        >
+            <p className="back">{back}</p>
+            <div className="profile">
+                <div className="panel">
+                    <div className="dial-box"><RiskGauge probability={score} size={190} /></div>
+                    <ScoreBreakdown factors={topFactors} baseValue={baseValue} finalScore={score} userId={profile.userId} />
+                    <ScoreExplanation factors={topFactors} />
                 </div>
-
-                {/* Two-column: Search History + Recommendations */}
-                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6">
+                <div className="profile-side">
                     <SearchHistory searches={profile.searchHistory} />
                     <RecommendationsList recommendations={profile.recommendations} />
                 </div>
-
-                {/* Activity Timeline */}
-                <ActivityTimeline events={profile.activityEvents} />
-            </motion.div>
+            </div>
+            <ActivityTimeline events={profile.activityEvents} />
         </MainLayout>
     );
 };

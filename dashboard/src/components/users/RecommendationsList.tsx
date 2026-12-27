@@ -1,44 +1,22 @@
 import React from 'react';
-import { Card, CardHeader, CardContent } from '../ui/Card';
-import { MapPin } from 'lucide-react';
-import { TiltCard } from '../effects/TiltCard';
 import type { UserRecommendation } from '../../types';
+import { PlaceSticker } from './PlaceSticker';
 
 interface RecommendationsListProps {
     recommendations: UserRecommendation[];
 }
 
-export const RecommendationsList: React.FC<RecommendationsListProps> = ({ recommendations }) => {
-    return (
-        <Card>
-            <CardHeader>
-                <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-                    Recommended Destinations
-                </h3>
-            </CardHeader>
-            <CardContent>
-                <div className="space-y-3">
-                    {recommendations.map((rec, i) => (
-                        <TiltCard key={i} tiltDeg={5}>
-                            <div className="flex items-start gap-3 p-3 rounded-lg bg-[var(--bg-card-hover)] border border-[var(--border-subtle)]">
-                                <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
-                                    style={{ background: 'rgba(99, 102, 241, 0.1)' }}
-                                >
-                                    <MapPin className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium text-[var(--text-primary)]">
-                                        {rec.destination}
-                                    </p>
-                                    <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                                        {rec.reason}
-                                    </p>
-                                </div>
-                            </div>
-                        </TiltCard>
-                    ))}
-                </div>
-            </CardContent>
-        </Card>
-    );
-};
+export const RecommendationsList: React.FC<RecommendationsListProps> = ({ recommendations }) => (
+    <section>
+        <h2>Recommended Destinations</h2>
+        <p className="lead">From their own searches, then from what everyone looked for.</p>
+        <ul className="places">
+            {recommendations.map((rec) => (
+                <li key={rec.destination}>
+                    <PlaceSticker place={rec.destination} />
+                    <p><b>{rec.destination}</b><span>{rec.reason}</span></p>
+                </li>
+            ))}
+        </ul>
+    </section>
+);

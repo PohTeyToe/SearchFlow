@@ -4,16 +4,16 @@ import { useQuery } from '@tanstack/react-query';
 import { MainLayout } from '../components/layout';
 import { SignMark } from '../components/layout/pictograms';
 import { MetricNumber } from '../components/motion/MetricNumber';
-import { AnimatedSparkline } from '../components/charts/AnimatedSparkline';
 import { BagTag } from '../components/dashboard/BagTag';
 import { LiveEventsFeed } from '../components/dashboard/LiveEventsFeed';
-import { SearchCrowd } from '../components/dashboard/SearchCrowd';
+import { WeekFunnel } from '../components/dashboard/WeekFunnel';
 import { ObjectIcon } from '../components/xray/objects';
+import { Credit } from '../components/xray/Credit';
 import { Scanner } from '../components/xray/Scanner';
 import { usePipelineStatus, useSearchFunnel } from '../hooks';
 import { useMediaQuery } from '../hooks/useCustomHooks';
 import { mockApi } from '../services';
-import { describeFactor, formatRelativeTime, formatShare } from '../utils';
+import { describeFactor, formatRelativeTime } from '../utils';
 import { AVERAGE_BOOKING_VALUE, TARGET_BOOKING_PERCENT, summarizeFunnel } from '../utils/funnel';
 
 const CityGlobe = React.lazy(() => import('../components/globe/CityGlobe'));
@@ -57,13 +57,6 @@ export const DashboardPage: React.FC = () => {
         ?.filter((u) => u.riskScore.riskLevel === 'high')
         .sort((a, b) => b.riskScore.score - a.riskScore.score), [users]);
 
-    // 7-day trends. Same definition as the headline rate: bookings per search.
-    const searchTrend = funnelData?.map(d => d.searches) ?? [];
-    // A day without searches has no rate, so leave it out instead of drawing 0%.
-    const conversionTrend = (funnelData ?? [])
-        .filter(d => d.searches > 0)
-        .map(d => (d.conversions / d.searches) * 100);
-
     return (
         <MainLayout
             fullWidth
@@ -78,14 +71,25 @@ export const DashboardPage: React.FC = () => {
                     </div>
                 </div>
                 <Scanner />
+                <Credit />
             </section>
+
+            <div className="crossing">
+                <div className="sign">
+                    <SignMark picture="search" />
+                    <div>
+                        <p className="crossing-title">From here on: simulated travelers</p>
+                        <p>The bookings above were real people’s. Every search, click and user below is made up by this demo.</p>
+                    </div>
+                </div>
+            </div>
 
             <div className="page sections">
                 <section>
                     <h2>Most searches never become a trip</h2>
                     <p className="lead">One suitcase for every search. Search → Click → Book — last 7 days (UTC), including today so far</p>
-                    {funnel && funnel.searches > 0
-                        ? <SearchCrowd searches={funnel.searches} clicks={funnel.clicks} bookings={funnel.conversions} />
+                    {funnel && funnelData && funnel.searches > 0
+                        ? <WeekFunnel days={funnelData} funnel={funnel} gap={heroDetail} />
                         : <p className="lead">{heroDetail}</p>}
                 </section>
 
@@ -102,8 +106,8 @@ export const DashboardPage: React.FC = () => {
                 </div>
 
                 <section>
-                    <h2>Users with a high demo score</h2>
-                    <p className="lead">A plain rule on search activity: segment, days idle and searches without a click. <Link to="/users">View all users</Link></p>
+                    <h2 className="counted"><MetricNumber value={atRisk?.length} /> <span>users with a high demo score</span></h2>
+                    <p className="lead">70 pts or more. The score is a plain rule on two things: days idle and searches without a click. <Link to="/users">View all users</Link></p>
                     {!atRisk?.length && <p className="lead">{users ? 'Nobody has a high demo score' : 'Loading users…'}</p>}
                     <ul className="top-users">
                         {atRisk?.slice(0, 5).map((user) => {
@@ -111,7 +115,7 @@ export const DashboardPage: React.FC = () => {
                             return (
                                 <li key={user.userId}>
                                     <Link to={`/users?user=${user.userId}`}>
-                                        <strong>{Math.round(user.riskScore.score * 100)}%</strong>
+                                        <strong>{Math.round(user.riskScore.score * 100)} pts</strong>
                                         <span className="font-mono">{user.userId}</span>
                                         <span className="why">{top && <ObjectIcon feature={top.feature} up={top.value >= 0} size={26} />}<span>{describeFactor(top)}</span></span>
                                         <small>Last active {formatRelativeTime(user.lastActive)}</small>
@@ -141,7 +145,3 @@ export const DashboardPage: React.FC = () => {
         </MainLayout>
     );
 };
-
-const MetricMoney: React.FC<{ value: number | undefined }> = ({ value }) => (
-    <strong><MetricNumber value={value} format={(n) => `$${Math.round(n).toLocaleString()}`} /></strong>
-);

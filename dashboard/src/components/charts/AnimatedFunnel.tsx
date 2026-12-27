@@ -37,8 +37,8 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
                 style={{
                   textAlign: 'right',
                   paddingLeft: '12ch',
-                  fontSize: 11,
-                  color: isIncrease ? 'var(--text-muted)' : 'var(--danger-text)',
+                  fontSize: 13,
+                  color: 'var(--text-secondary)',
                   marginBottom: 2,
                 }}
               >
@@ -56,8 +56,8 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
                   width: '12ch',
                   textAlign: 'right',
                   flexShrink: 0,
-                  fontSize: 13,
-                  fontWeight: 500,
+                  fontSize: 14,
+                  fontWeight: 400,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -67,11 +67,10 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
               </span>
 
               {/* Bar */}
-              <div style={{ flex: 1, height: 24, borderRadius: 4, overflow: 'hidden', background: 'var(--border-subtle)' }}>
+              <div style={{ flex: 1, height: 40, overflow: 'hidden', background: 'var(--border-subtle)' }}>
                 <motion.div
                   style={{
                     height: '100%',
-                    borderRadius: 4,
                     backgroundColor: step.color,
                   }}
                   initial={{ width: 0 }}
@@ -87,7 +86,7 @@ export function AnimatedFunnel({ steps, className }: AnimatedFunnelProps) {
               {/* Value */}
               <MetricNumber
                 value={step.value}
-                className="text-sm font-medium"
+                className="funnel-value"
               />
             </div>
           </div>
