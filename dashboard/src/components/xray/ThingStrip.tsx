@@ -1,7 +1,7 @@
 import React from 'react';
 import type { ScoreFactor } from '../../types';
 import { ObjectIcon } from './objects';
-import { effect, featureOf } from './reading';
+import { effect, featureOf, showFact } from './reading';
 import { Push } from './SideLabels';
 
 interface ThingStripProps {
@@ -26,7 +26,7 @@ export const ThingStrip: React.FC<ThingStripProps> = ({ factors, values, changed
                     type="button"
                     data-tray={f.feature}
                     aria-pressed={f.feature === chosen}
-                    aria-label={`${spec.label}: ${spec.show(values[f.feature])}, ${effect(f.value)}${changed.includes(f.feature) ? ', changed' : ''}`}
+                    aria-label={`${spec.label}: ${showFact(f.feature, values[f.feature])}, ${effect(f.value)}${changed.includes(f.feature) ? ', changed' : ''}`}
                     title={spec.label}
                     className={changed.includes(f.feature) ? 'changed' : ''}
                     onClick={() => onPick(f.feature)}

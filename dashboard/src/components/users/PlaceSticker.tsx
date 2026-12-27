@@ -35,7 +35,7 @@ const STICKERS: Record<string, React.ReactNode> = {
         <>
             <path d="M0-42 40-8 26 36h-52L-40-8z" fill={RED} stroke={PAPER} strokeWidth="4" strokeLinejoin="round" />
             <path d="M-15 8v-26l4-9 4 9V8zM-4 8v-34l4-10 4 10V8zM7 8v-26l4-9 4 9V8z" fill={PAPER} />
-            {name('BARCELONA', 23, PAPER, 10.5)}
+            {name('BARCELONA', 22, PAPER, 8.8)}
         </>
     ),
     Bali: (

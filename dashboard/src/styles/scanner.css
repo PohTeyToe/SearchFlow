@@ -1,8 +1,13 @@
 /* First screen */
 .hero { overflow: hidden; background: var(--wall); color: var(--on-wall); }
 .hero-sign { padding: 22px var(--gutter) 22px; }
-.hero-sign .sign { width: fit-content; max-width: 100%; }
-.hero-sign h1 span { display: inline-block; margin-right: .3em; }
+.hero-sign .sign { max-width: 100%; }
+.hero-sign { display: flex; align-items: stretch; gap: 18px; }
+.hero-sign h1 span { display: block; }
+.hero-sign h1 { white-space: nowrap; }
+.hero-sign .where { flex: 1; display: grid; align-content: center; min-width: 0; padding: 14px 22px; background: none; color: var(--on-wall); box-shadow: inset 0 0 0 4px var(--sign); }
+.where p { margin: 0; font-size: 15px; line-height: 1.4; opacity: 1; }
+.where strong { display: block; font-size: 25px; line-height: 1.15; letter-spacing: -.02em; }
 
 .scanner { position: relative; display: grid; grid-template-columns: 300px minmax(0, 780px); grid-template-rows: auto 1fr; gap: 0 18px; align-items: stretch; padding: 0 var(--gutter) 30px; }
 .scanner::before { content: ''; position: absolute; inset: auto 0 0; height: 96px; background: var(--wall-shade); }
@@ -19,14 +24,14 @@
 .monitor-head, .monitor-body, .tunnel { position: relative; }
 .monitor-head { grid-column: 1; padding: 16px 20px 0; border-radius: 8px 8px 0 0; background: #1b1e23; color: #fff; }
 .monitor-body { grid-column: 1; padding: 0 20px 18px; border-radius: 0 0 8px 8px; background: #1b1e23; color: #fff; --text-primary: #fff; --text-secondary: #c3c6ca; --up-text: #ff9f61; --down-text: #8dbaff; --xr-up: #ff7a26; --xr-down: #4b91ff; }
-.monitor-head h2 { margin: 0; font-size: 23px; line-height: 1.1; letter-spacing: -.02em; }
+.monitor-head h2 { margin: 0; font-size: 23px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
 .monitor-head .hotel { margin: 4px 0 0; font-size: 13.5px; color: #c3c6ca; }
 .score { display: flex; align-items: center; gap: 13px; margin: 10px 0 0; }
 .score strong { font-size: 74px; line-height: 1; letter-spacing: -.06em; }
 .score small { font-size: 36px; letter-spacing: 0; }
 .score span { max-width: 9ch; font-size: 14px; line-height: 1.25; color: #e4e6e8; }
 .hint { margin: 9px 0 0; font-size: 12.5px; line-height: 1.4; color: #c3c6ca; }
-.tape { position: absolute; top: 14px; right: -8px; margin: 0; padding: 5px 13px; background: #fff; color: #1b1e23; font-size: 13px; font-weight: 700; transform: rotate(3deg); box-shadow: 0 2px 0 rgb(0 0 0 / .3); }
+.tape { position: absolute; z-index: 2; top: -14px; right: -9px; margin: 0; padding: 5px 13px; background: #fff; color: #1b1e23; font-size: 13px; font-weight: 700; transform: rotate(3deg); box-shadow: 0 2px 0 rgb(0 0 0 / .3); }
 .desk { margin: 16px 0 0; border-top: 1px solid rgb(255 255 255 / .22); }
 .desk div { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid rgb(255 255 255 / .14); font-size: 13.5px; }
 .desk dt { color: #c3c6ca; }
@@ -163,7 +168,9 @@
 }
 @media (max-width: 639px) {
   .hero-sign { padding: 20px 12px 14px; }
-  .hero-sign .sign-mark { display: none; }
+  .hero-sign { flex-direction: column; gap: 8px; }
+  .hero-sign h1 { white-space: normal; }
+  .hero-sign .sign-mark, .hero-sign .where { display: none; }
   .scanner { padding-inline: 8px; }
   .monitor-body { margin-inline: -8px; padding-inline: 16px; }
   .tunnel { padding: 0 8px 12px; }
@@ -186,6 +193,9 @@
   .hero-sign { padding: 12px var(--gutter) 14px; }
   .hero-sign .sign { padding: 10px 20px; }
   .hero-sign .sign::before, .hero-sign .sign::after { height: 14px; }
-  .hero-sign h1 { font-size: 32px; }
+  .hero-sign h1 { font-size: 31px; }
+  .hero-sign h1 span { display: inline; }
+  .where strong { font-size: 18px; }
+  .where p { font-size: 13px; }
   .hero-sign .sign-mark { display: none; }
 }

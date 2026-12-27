@@ -7,10 +7,10 @@ export const BAG = { w: 460, h: 312 };
 export const INSIDE = { left: 38, right: 422, top: 66, bottom: 284 };
 
 /** Area per unit of log-odds. The same for every booking, so a thing twice the size pushes twice as hard. */
-const AREA = 9000;
+const AREA = 13500;
 /** Beyond these a thing would hide the rest, or be too small to touch */
-const MAX_AREA = 17500;
-const MIN_AREA = 900;
+const MAX_AREA = 19000;
+const MIN_AREA = 1150;
 /** Free space around every thing. Leaves room for the mark around the chosen one. */
 const GAP = 9;
 

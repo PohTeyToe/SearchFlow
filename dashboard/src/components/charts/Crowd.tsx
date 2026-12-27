@@ -4,7 +4,7 @@ interface CrowdProps {
     /** How many cases of each kind, in drawing order */
     groups: { count: number; className: string }[];
     columns: number;
-    /** Fill whole rows from the left instead of whole columns from the top */
+    /** Stack them in rows from the bottom up, with the last kind at the bottom, instead of in columns from the left */
     byRow?: boolean;
 }
 
@@ -17,7 +17,8 @@ const suitcase = (x: number, y: number) =>
 export const Crowd: React.FC<CrowdProps> = ({ groups, columns, byRow }) => {
     const total = groups.reduce((sum, g) => sum + g.count, 0);
     const rows = Math.max(1, Math.ceil(total / columns));
-    let at = 0;
+    // A stack has its gap at the top
+    let at = byRow ? rows * columns - total : 0;
     return (
         <svg className="crowd" viewBox={`0 0 ${columns * CELL.w} ${rows * CELL.h}`} aria-hidden="true">
             {groups.map(({ count, className }) => {

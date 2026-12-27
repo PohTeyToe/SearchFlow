@@ -20,13 +20,11 @@ const tabs: { id: TabId; label: string }[] = [
 const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** The same crowd as on the dashboard, sorted into the days it arrived on */
-const Days: React.FC<{ days: SearchFunnelData[] }> = ({ days }) => {
-    const most = Math.max(1, ...days.map((d) => d.searches));
-    return (
+const Days: React.FC<{ days: SearchFunnelData[] }> = ({ days }) => (
         <ol className="days">
             {days.map(({ date, searches, clicks, conversions }) => (
                 <li key={date}>
-                    <div style={{ height: `${Math.ceil(most / 7) * 16}px` }}>
+                    <div>
                         {searches > 0 && clicks <= searches && conversions <= clicks && (
                             <Crowd
                                 byRow
@@ -46,8 +44,7 @@ const Days: React.FC<{ days: SearchFunnelData[] }> = ({ days }) => {
                 </li>
             ))}
         </ol>
-    );
-};
+);
 
 export const SearchAnalyticsPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState<TabId>('funnel');

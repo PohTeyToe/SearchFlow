@@ -6,7 +6,7 @@ import { BagInside, BagOutside } from './Bag';
 import { ObjectIcon } from './objects';
 import { Outcome, type Guess } from './Outcome';
 import { BAG, packBag } from './pack';
-import { effect, featureOf, logit, pushes, showChance, type Reading } from './reading';
+import { effect, featureOf, logit, pushes, showChance, showFact, type Reading } from './reading';
 import { SideLabels } from './SideLabels';
 import { Sum } from './Sum';
 import { ThingEditor } from './ThingEditor';
@@ -50,7 +50,7 @@ function measure(width: number) {
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const show = (values: BookingValues) => (feature: string) => featureOf(feature).show(values[feature as keyof BookingValues]);
+const show = (values: BookingValues) => (feature: string) => showFact(feature, values[feature as keyof BookingValues]);
 const orderOf = (reading: Reading) => [...reading.factors].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map((f) => f.feature);
 
 /**
@@ -301,7 +301,7 @@ export const Scanner: React.FC = () => {
                     <div className="row" ref={outsideRef} style={{ left: lane.x }}>
                         {bagRow((b, i) => (
                             <div onClick={() => goTo(i)}>
-                                <BagOutside id={b.id} hotel={b.hotel} nights={b.values.total_stay_nights} guests={b.values.guests_total} />
+                                <BagOutside id={b.id} place={BELT.indexOf(b)} hotel={b.hotel} nights={b.values.total_stay_nights} guests={b.values.guests_total} />
                             </div>
                         ))}
                     </div>
@@ -346,7 +346,7 @@ export const Scanner: React.FC = () => {
                         <div className="row under">
                             {near.slice(0, 1).map((b) => (
                                 <div key={b.id} className="on-belt" style={{ ...place(0), transform: 'translateX(26px)' }}>
-                                    <BagOutside id={b.id} hotel={b.hotel} nights={b.values.total_stay_nights} guests={b.values.guests_total} />
+                                    <BagOutside id={b.id} place={BELT.indexOf(b)} hotel={b.hotel} nights={b.values.total_stay_nights} guests={b.values.guests_total} />
                                 </div>
                             ))}
                         </div>
@@ -356,6 +356,7 @@ export const Scanner: React.FC = () => {
                             {bagRow((b) => (
                                 <BagInside
                                     id={b.id}
+                                    place={BELT.indexOf(b)}
                                     packed={bags.get(b.id) ?? []}
                                     named={NAMED}
                                     active={open && b === booking ? hovered ?? chosen : undefined}
@@ -429,7 +430,7 @@ export const Scanner: React.FC = () => {
                             // Its own sum, not the logit of the chance: near 0 and 100% a rounded chance loses its place
                             end={logit(reading.base) + push.up - push.down}
                             texts={[`${showChance(reading.base)}%`, '▲', '▼', `${score}%`]}
-                            names={['Start', `${raising} raise it`, `${reading.factors.length - raising} lower it`, 'This booking']}
+                            names={['Start', `${raising} raise it`, `${reading.factors.length - raising} lower it`, 'Result']}
                         />
                         <Outcome
                             canceled={booking.canceled}
@@ -446,7 +447,7 @@ export const Scanner: React.FC = () => {
                     </>
                 ) : (
                     <dl className="desk">
-                        {(['lead_time', 'total_stay_nights', 'guests_total', 'market_segment_encoded', 'deposit_type_encoded'] as const).map((f) => (
+                        {(['lead_time', 'total_stay_nights', 'guests_total', 'adr', 'market_segment_encoded', 'deposit_type_encoded', 'total_of_special_requests', 'previous_cancellations'] as const).map((f) => (
                             <div key={f}><dt>{featureOf(f).label}</dt><dd>{show(values)(f)}</dd></div>
                         ))}
                     </dl>

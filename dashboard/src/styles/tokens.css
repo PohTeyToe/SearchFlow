@@ -162,7 +162,3 @@
   --up-text: #a83c04;
   --down-text: #1450bd;
 }
-
-/* Trying the bolder wall. Remove once one is chosen. */
-:root[data-world=b]:not(.dark) { --wall: #14493d; --wall-shade: #0d352c; --on-wall: #ffffff; --on-wall-soft: #c9ddd6; --sign: #ffffff; --on-sign: #14332b; --belt: #101316; }
-:root[data-world=c]:not(.dark) { --wall: #5a1f3f; --wall-shade: #42132c; --on-wall: #ffffff; --on-wall-soft: #e6cdd9; --sign: #ffffff; --on-sign: #42132c; --belt: #17131a; }

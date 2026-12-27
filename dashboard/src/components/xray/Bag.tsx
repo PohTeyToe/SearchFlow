@@ -17,22 +17,23 @@ const COLORS = [
 type Style = 'trunk' | 'ribbed' | 'cabin';
 const STYLES: Style[] = ['cabin', 'trunk', 'ribbed'];
 
-const styleOf = (id: string) => STYLES[idNumber(id) % STYLES.length];
+/** On the belt the place decides how a case looks, so that no two in a row look alike. Elsewhere the owner does. */
+const styleOf = (id: string, place = idNumber(id)) => STYLES[(place + 1) % STYLES.length];
+const colorsOf = (id: string, place = idNumber(id)) => COLORS[[2, 0, 4, 5, 3, 1][place % COLORS.length]];
 
 const BODY = { x: 20, y: 46, width: 420, height: 250 };
 const RIBS = Array.from({ length: 13 }, (_, i) => 50 + i * 30);
 
 /** What everyone can see: the case, its name tag, and stickers with what the front desk knows */
-export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
+export const BagOutside = React.memo(({ id, place, hotel, nights, guests }: {
     id: string;
+    place?: number;
     hotel: string;
     nights: number;
     guests: number;
-    /** Written on the case once it has been through the scanner */
-    score?: string;
 }) => {
-    const [main, shade, trim] = COLORS[(idNumber(id) >> 1) % COLORS.length];
-    const style = styleOf(id);
+    const [main, shade, trim] = colorsOf(id, place);
+    const style = styleOf(id, place);
 
     return (
         <svg className="bag" viewBox={`0 0 ${BAG.w} ${BAG.h}`} aria-hidden="true">
@@ -93,13 +94,6 @@ export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
             <g transform="translate(364 118) rotate(7) scale(1.05)">{nights > 0 && <NightsSticker nights={nights} />}</g>
             <g transform="translate(300 222) rotate(-4) scale(1.05)">{guests > 0 && <GuestsSticker guests={guests} />}</g>
 
-            {score && (
-                <g transform="translate(90 240) rotate(-8)">
-                    <rect x="-50" y="-22" width="100" height="44" rx="4" fill="#fff" />
-                    <text y="11" textAnchor="middle" fontSize="30" fontWeight="700" fill="#17191E">{score}</text>
-                </g>
-            )}
-
             {/* Name tag on the handle */}
             <path d="M206 20c-4 18-6 26-6 36" stroke="#17191E" strokeWidth="3" fill="none" />
             <g transform="translate(158 54) rotate(-5)">
@@ -114,6 +108,7 @@ export const BagOutside = React.memo(({ id, hotel, nights, guests, score }: {
 
 interface BagInsideProps {
     id: string;
+    place?: number;
     packed: Placed[];
     /** The biggest few are drawn in full, the rest faint until touched */
     named?: number;
@@ -123,8 +118,8 @@ interface BagInsideProps {
 }
 
 /** What the scanner sees: the same case, and in it the reasons for the score */
-export const BagInside = React.memo(({ id, packed, named = 4, active, onActive, onPick }: BagInsideProps) => {
-    const style = styleOf(id);
+export const BagInside = React.memo(({ id, place, packed, named = 4, active, onActive, onPick }: BagInsideProps) => {
+    const style = styleOf(id, place);
     return (
         <svg className="bag" viewBox={`0 0 ${BAG.w} ${BAG.h}`} aria-hidden="true">
             <g className="xo shell">

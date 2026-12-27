@@ -21,8 +21,10 @@ const ago = (isoDate: string) => {
 const RunBelt: React.FC<{ runs: DAGRun[]; running: boolean }> = ({ runs, running }) => {
     const longest = Math.max(1, ...runs.map((r) => r.duration ?? 0));
     const step = 30;
+    // Room below the belt only when something was set aside there
+    const depth = runs.some((r) => r.state === 'failed') ? 104 : 78;
     return (
-        <svg className="run-belt" viewBox={`0 0 ${ON_BELT * step + 34} 104`} role="img"
+        <svg className="run-belt" viewBox={`0 0 ${ON_BELT * step + 34} ${depth}`} role="img"
             aria-label={`Last ${runs.length} finished runs, longest ${Math.round(longest)} seconds, ${runs.filter((r) => r.state === 'failed').length} failed`}>
             <rect className="run-track" x="0" y="66" width={ON_BELT * step + 34} height="9" />
             {runs.map((run, i) => {

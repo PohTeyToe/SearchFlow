@@ -99,7 +99,7 @@ describe('Scanner', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
-        expect(document.querySelector('.sum')).toHaveAttribute('aria-label', expect.stringContaining('This booking 67%'));
+        expect(document.querySelector('.sum')).toHaveAttribute('aria-label', expect.stringContaining('Result 67%'));
     });
 
     it('moves with the keyboard and stops at both ends', async () => {

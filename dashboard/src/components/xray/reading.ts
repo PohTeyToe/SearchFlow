@@ -15,6 +15,18 @@ export const logit = (p: number) => Math.log(p / (1 - p));
 
 export const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;
 
+/** The data's own shorthand, spelled out */
+const WORDS: Record<string, string> = {
+    'Online TA': 'Online travel agent',
+    'Offline TA/TO': 'Travel agent or tour operator',
+    'No Deposit': 'No deposit',
+    'Transient-Party': 'Transient, part of a party',
+};
+export const showFact = (id: string, value: number | string) => {
+    const text = featureOf(id).show(value);
+    return WORDS[text] ?? text;
+};
+
 export const toReading = ({ base, chance, contributions }: Explanation): Reading => ({
     base,
     chance,

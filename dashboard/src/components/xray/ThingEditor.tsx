@@ -3,7 +3,7 @@ import { Minus, Plus } from 'lucide-react';
 import { facts, type FeatureId } from '../../model';
 import type { ScoreFactor } from '../../types';
 import { ObjectIcon } from './objects';
-import { effect, featureOf } from './reading';
+import { effect, featureOf, showFact } from './reading';
 
 type Value = number | string;
 
@@ -33,12 +33,12 @@ export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, origina
         const options: Value[] = 'options' in spec ? spec.options : [0, 1];
         control = options.length > 3 ? (
             <select aria-label={spec.label} value={value} onChange={(e) => onChange(e.target.value)}>
-                {options.map((option) => <option key={option} value={option}>{spec.show(option)}</option>)}
+                {options.map((option) => <option key={option} value={option}>{showFact(spec.id, option)}</option>)}
             </select>
         ) : (
             <span className="choices" role="group" aria-label={spec.label}>
                 {options.map((option) => (
-                    <button key={option} type="button" aria-pressed={option === value} onClick={() => onChange(option)}>{spec.show(option)}</button>
+                    <button key={option} type="button" aria-pressed={option === value} onClick={() => onChange(option)}>{showFact(spec.id, option)}</button>
                 ))}
             </span>
         );
@@ -53,7 +53,7 @@ export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, origina
                 <input
                     type="range"
                     aria-label={spec.label}
-                    aria-valuetext={spec.show(now)}
+                    aria-valuetext={showFact(spec.id, now)}
                     min={spec.min}
                     max={max}
                     step={step}
@@ -70,7 +70,7 @@ export const ThingEditor: React.FC<ThingEditorProps> = ({ factor, value, origina
             <ObjectIcon feature={factor.feature} up={up} size={44} />
             <p>
                 <b>{spec.label}</b>
-                <span>{spec.show(value)}</span>
+                <span>{showFact(spec.id, value)}</span>
             </p>
             {control}
             <strong className={up ? 'up' : 'down'}><span aria-hidden="true">{up ? '▲' : '▼'}</span> {effect(factor.value)}</strong>

@@ -38,7 +38,7 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({ factors, baseVal
                 start={points(baseValue)}
                 up={points(up)}
                 end={points(finalScore)}
-                texts={[`${points(baseValue)}`, `+${points(up)}`, `−${points(down)}`, `${points(finalScore)}`]}
+                texts={[`${points(baseValue)}`, points(up) ? `+${points(up)}` : '0', points(down) ? `−${points(down)}` : '0', `${points(finalScore)}`]}
                 names={['Start', 'Raises', 'Lowers', 'Demo score']}
             />
             <ul className="rules" onPointerLeave={() => setActive(undefined)}>
