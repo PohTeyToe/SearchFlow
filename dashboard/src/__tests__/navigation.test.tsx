@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from '../App';
 
-vi.mock('../components/effects/ParticleField', () => ({ ParticleField: () => null }));
 vi.mock('../components/globe/CityGlobe', () => ({ default: () => null }));
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
 
@@ -26,13 +25,13 @@ describe('moving between pages', () => {
         setWidth(false);
         open('/settings');
         await screen.findByRole('heading', { name: 'Settings' });
-        expect(screen.getByText('Demo: simulated data.')).toBeInTheDocument();
+        expect(screen.getByText('This page: simulated data.')).toBeInTheDocument();
         vi.mocked(window.scrollTo).mockClear();
 
         fireEvent.click(screen.getByRole('link', { name: 'Users' }));
         await screen.findByRole('heading', { name: 'Users' });
         expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
-        expect(screen.getByText('Demo: simulated data.')).toBeInTheDocument();
+        expect(screen.getByText('This page: simulated data.')).toBeInTheDocument();
     });
 
     it('explains an unknown address and leads back', async () => {

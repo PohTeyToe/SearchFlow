@@ -22,6 +22,29 @@ const MARKERS: Marker[] = [
   { location: [51.18, -115.57], size: 0.04 },  // Banff
 ];
 
+/** Turns this long before it rests, by the clock: counted in frames, a slow machine would turn it for over a minute */
+const TURN_SECONDS = 10;
+const RADIANS_A_SECOND = 0.18;
+
+/**
+ * The library loads its map as an image and paints a black one until then, but does not say when it is there.
+ * It asks for the image while it is being created, so that is when to catch it.
+ */
+function createWithMap(create: () => ReturnType<typeof createGlobe>, onMap: () => void) {
+  const NativeImage = window.Image;
+  window.Image = class extends NativeImage {
+    constructor() {
+      super();
+      this.addEventListener('load', () => queueMicrotask(onMap)); // after the library has taken it over
+    }
+  };
+  try {
+    return create();
+  } finally {
+    window.Image = NativeImage;
+  }
+}
+
 interface CityGlobeProps {
   size?: number;
   className?: string;
@@ -32,6 +55,8 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
   const phiRef = useRef(0);
   const pointerDown = useRef(false);
   const pointerX = useRef(0);
+  /** Starts drawing again after a rest */
+  const wake = useRef(() => {});
   const reducedMotion = useReducedMotion();
   const dark = useThemeStore((state) => state.resolvedTheme === 'dark');
 
@@ -40,40 +65,60 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
     if (!canvas) return;
 
     let animationId = 0;
+    let inView = false;
+    let turned = 0;
+    let last = 0;
+    let gone = false;
 
-    const globe = createGlobe(canvas, {
+    const globe = createWithMap(() => createGlobe(canvas, {
       devicePixelRatio: 2,
       width: size * 2,
       height: size * 2,
       phi: 0,
       theta: 0.25,
-      dark: dark ? 1 : 0,
+      dark: 1,
       diffuse: 1.2,
       mapSamples: 16000,
-      mapBrightness: dark ? 2 : 6,
-      baseColor: dark ? [0.15, 0.15, 0.2] : [0.95, 0.95, 1],
-      markerColor: [0.4, 0.4, 1],
-      glowColor: dark ? [0.1, 0.1, 0.3] : [0.9, 0.9, 1],
+      mapBrightness: dark ? 9 : 5,
+      baseColor: dark ? [0.42, 0.45, 0.5] : [0.3, 0.33, 0.38],
+      markerColor: [1, 0.79, 0.12],
+      glowColor: dark ? [0.34, 0.36, 0.4] : [0.93, 0.95, 0.93],
       markers: MARKERS,
-    });
+    }), () => draw());
 
-    function animate() {
-      if (!pointerDown.current && !reducedMotion) {
-        phiRef.current += 0.003;
+    function animate(now: number) {
+      animationId = 0;
+      const passed = last ? Math.min((now - last) / 1000, 0.25) : 0;
+      last = now;
+      // Then it rests until someone drags it
+      const turning = !pointerDown.current && !reducedMotion && turned < TURN_SECONDS;
+      if (turning) {
+        turned += passed;
+        phiRef.current += passed * RADIANS_A_SECOND;
       }
       globe.update({ phi: phiRef.current });
-      animationId = requestAnimationFrame(animate);
+      // At rest nothing changes, so nothing is drawn
+      if (turning || pointerDown.current) draw();
+      else last = 0;
     }
+    function draw() {
+      if (inView && !animationId && !gone) animationId = requestAnimationFrame(animate);
+    }
+    wake.current = draw;
 
     // Without a graphics card every frame costs a lot of CPU, enough to stall leaving the page,
     // so draw only while the globe is in view
     const observer = new IntersectionObserver((entries) => {
       cancelAnimationFrame(animationId);
-      if (entries.at(-1)?.isIntersecting) animationId = requestAnimationFrame(animate);
+      animationId = 0;
+      last = 0;
+      inView = !!entries.at(-1)?.isIntersecting;
+      draw(); // also at rest: a browser may have dropped the picture while it was out of sight
     });
     observer.observe(canvas);
 
     return () => {
+      gone = true;
       observer.disconnect();
       cancelAnimationFrame(animationId);
       globe.destroy();
@@ -82,6 +127,7 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
 
   const handlePointerDown = (e: React.PointerEvent) => {
     pointerDown.current = true;
+    wake.current();
     pointerX.current = e.clientX;
   };
 
@@ -107,20 +153,28 @@ export default function CityGlobe({ size = 500, className }: CityGlobeProps) {
         aspectRatio: '1',
       }}
     >
-      <canvas
-        ref={canvasRef}
-        width={size * 2}
-        height={size * 2}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerOut={handlePointerUp}
-        style={{
-          width: '100%',
-          height: '100%',
-          cursor: 'grab',
-        }}
-      />
+      {/* Without a working graphics card the canvas stays empty and the cities would float in the air */}
+      <span className="globe-body" />
+      {/*
+        A canvas of its own for each globe: a second globe on the same one finds the first one's leftovers and loses
+        its land. The library moves the canvas into a wrapper of its own, so the box around both is what gets replaced.
+      */}
+      <div key={`${dark} ${reducedMotion} ${size}`} style={{ position: 'relative', width: '100%', height: '100%' }}>
+        <canvas
+          ref={canvasRef}
+          width={size * 2}
+          height={size * 2}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerOut={handlePointerUp}
+          style={{
+            width: '100%',
+            height: '100%',
+            cursor: 'grab',
+          }}
+        />
+      </div>
     </div>
   );
 }

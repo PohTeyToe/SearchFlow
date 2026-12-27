@@ -10,9 +10,9 @@ interface RiskGaugeProps {
 }
 
 const RISK_DISPLAY = {
-  low: { label: 'Low demo score', color: 'var(--success)', textColor: 'var(--success-text)' },
-  medium: { label: 'Medium demo score', color: 'var(--warning)', textColor: 'var(--warning-text)' },
-  high: { label: 'High demo score', color: 'var(--danger)', textColor: 'var(--danger-text)' },
+  low: { label: 'Low demo score', color: 'var(--xr-down)', textColor: 'var(--down-text)' },
+  medium: { label: 'Medium demo score', color: 'var(--text-muted)', textColor: 'var(--text-secondary)' },
+  high: { label: 'High demo score', color: 'var(--xr-up)', textColor: 'var(--up-text)' },
 };
 
 function describeArc(cx: number, cy: number, r: number): string {
@@ -33,10 +33,10 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
 
   const cx = size / 2;
   const cy = size / 2;
-  const r = (size - 20) / 2; // leave room for stroke
+  const r = (size - 14) / 2; // leave room for stroke
   const arcPath = describeArc(cx, cy, r);
 
-  const viewHeight = size / 2 + 12; // leave room for the stroke and glow
+  const viewHeight = size / 2 + 2;
 
   return (
     <div style={{ width: size, textAlign: 'center', position: 'relative' }}>
@@ -46,19 +46,13 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
         height={viewHeight}
         viewBox={`0 0 ${size} ${viewHeight}`}
       >
-        <defs>
-          <filter id={`glow-${label.replace(/\s/g, '')}`}>
-            <feDropShadow dx="0" dy="0" stdDeviation="3" floodColor={color} floodOpacity="0.5" />
-          </filter>
-        </defs>
-
         {/* Background arc */}
         <path
           d={arcPath}
           fill="none"
-          stroke="var(--border-subtle)"
-          strokeWidth={8}
-          strokeLinecap="round"
+          stroke="var(--border-default)"
+          strokeWidth={13}
+          strokeLinecap="butt"
         />
 
         {/* Foreground arc */}
@@ -66,9 +60,8 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
           d={arcPath}
           fill="none"
           stroke={color}
-          strokeWidth={8}
-          strokeLinecap="round"
-          filter={`url(#glow-${label.replace(/\s/g, '')})`}
+          strokeWidth={13}
+          strokeLinecap="butt"
           initial={{ pathLength: 0 }}
           animate={
             inView
@@ -98,10 +91,10 @@ export function RiskGauge({ probability, size = 180 }: RiskGaugeProps) {
         <MetricNumber
           value={Math.round(probability * 100)}
           format={(n) => `${Math.round(n)} pts`}
-          className="text-2xl font-bold"
+          className="text-3xl font-bold tracking-tight"
         />
       </div>
-      <span className="block" style={{ color: textColor, fontSize: 12, fontWeight: 600 }}>{label}</span>
+      <span className="block" style={{ color: textColor, fontSize: 14, fontWeight: 700, marginTop: 6 }}>{label}</span>
     </div>
   );
 }

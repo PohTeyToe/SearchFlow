@@ -7,7 +7,6 @@ import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
 import { funnelByDay } from '../services/sampleData';
 import { summarizeFunnel } from '../utils/funnel';
 
-vi.mock('../components/effects/ParticleField', () => ({ ParticleField: () => null }));
 vi.mock('../components/globe/CityGlobe', () => ({ default: () => null }));
 
 // The IntersectionObserver in setup.ts never reports anything: nothing here has been scrolled into view

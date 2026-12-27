@@ -12,7 +12,7 @@ const { chance, base, contributions } = await explain(draft)
 const labels = features.map(f => f.show(draft[f.id]))
 ```
 
-Each booking has a stable ID, CSV line, hotel, frozen values and original `canceled` flag. Keep that flag with the historical record. An edit has no observed outcome. The worker snapshots edits and answers them in order. A failed download rejects the requests and the next call retries.
+Each booking has a stable ID, CSV line, hotel, frozen values and original `canceled` flag. The ID is only its place on the belt. The source file is sorted by outcome, so never show the CSV line before the outcome is known. Keep that flag with the historical record. An edit has no observed outcome. The worker snapshots edits and answers them in order. A failed download, or one that stays silent for 20 seconds, rejects the requests and the next call retries.
 
 - Feature IDs match the model columns and the drawings. Even for IDs ending in `_encoded`, pass the **text** in `options`, such as `Non Refund`. Call `show` for display. Numeric ranges describe the editor. The scorer does not clip to those ranges.
 - `fromRow` converts the original CSV fields into the 14 controls, including total guests, total nights and weekend share. `explain` also accepts the original fields directly. Missing children count as zero. Unknown or missing categories map to code zero, following the training code. A zero-night stay has zero weekend share.

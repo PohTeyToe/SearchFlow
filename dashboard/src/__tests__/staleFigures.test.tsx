@@ -10,7 +10,6 @@ import { mockApi } from '../services';
 import type { ScoreFactor, User } from '../types';
 
 vi.mock('../hooks/useReducedMotion', () => ({ useReducedMotion: () => true }));
-vi.mock('../components/effects/ParticleField', () => ({ ParticleField: () => null }));
 vi.mock('../components/globe/CityGlobe', () => ({ default: () => null }));
 vi.mock('../services', () => ({
     mockApi: {

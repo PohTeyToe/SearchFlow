@@ -1,34 +1,34 @@
 /* ═══════════════════════════════════════
-   DARK THEME (default)
+   DARK THEME
    ═══════════════════════════════════════ */
 :root {
   /* Surfaces */
-  --bg-canvas: #111111;
-  --bg-card: #1a1a1a;
-  --bg-card-hover: #222222;
-  --bg-elevated: #2a2a30;
-  --bg-sidebar: #0f1117;
+  --bg-canvas: #15171b;
+  --bg-card: #1f2227;
+  --bg-card-hover: #292d33;
+  --bg-elevated: #292d33;
+  --bg-sidebar: #17191e;
 
   /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.10);
-  --border-hover: rgba(255, 255, 255, 0.15);
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-default: rgba(255, 255, 255, 0.20);
+  --border-hover: rgba(255, 255, 255, 0.36);
 
   /* Text */
-  --text-primary: #e8e8e8;
-  --text-secondary: #a8a8a8;
-  --text-muted: #8a8a8a;
+  --text-primary: #f4f3ef;
+  --text-secondary: #c3c6ca;
+  --text-muted: #a0a4aa;
 
   /* Accent */
-  --accent: #6366f1;
-  --accent-glow: rgba(99, 102, 241, 0.15);
-  --accent-subtle: rgba(99, 102, 241, 0.08);
+  --accent: #f4f3ef;
+  --accent-glow: rgba(244, 243, 239, 0.12);
+  --accent-subtle: rgba(244, 243, 239, 0.09);
 
   /* Semantic */
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --danger-glow: rgba(239, 68, 68, 0.15);
+  --success: #4fbf92;
+  --warning: #d9b45b;
+  --danger: #ff6f7d;
+  --danger-glow: rgba(255, 111, 125, 0.14);
 
   /* The same colors as text. The light theme darkens them so small text stays readable. */
   --success-text: var(--success);
@@ -36,17 +36,17 @@
   --danger-text: var(--danger);
 
   /* Charts */
-  --chart-1: #6366f1;
-  --chart-2: #10b981;
-  --chart-3: #f59e0b;
-  --chart-4: #a855f7;
-  --chart-5: #06b6d4;
+  --chart-1: #7db0ff;
+  --chart-2: #3fbf8a;
+  --chart-3: #f2b33d;
+  --chart-4: #c9a7e8;
+  --chart-5: #6cc7c9;
 
   /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
   --radius-full: 9999px;
 
   /* Easing */
@@ -60,12 +60,33 @@
   --duration-slow: 350ms;
 
   /* Glass overlay for dark */
-  --glass-bg: rgba(26, 26, 26, 0.6);
+  --glass-bg: rgba(31, 34, 39, 0.98);
   --glass-border: rgba(255, 255, 255, 0.08);
-  --header-bg: rgba(17, 17, 17, 0.8);
+  --header-bg: #25282d;
   --particle-alpha: 1;
   /* The moving band in the headline figure. It must stay readable on the canvas. */
-  --shimmer: rgba(255, 255, 255, 0.6);
+  --shimmer: #f4f3ef;
+
+  /* The scanner. Orange raises a score, blue lowers it, and neither colour means anything else.
+     Dark mode is the negative picture real scanners can switch to. */
+  --wall: #25282d;
+  --wall-shade: #1a1c20;
+  --on-wall: #f4f3ef;
+  --on-wall-soft: #c3c6ca;
+  --sign: #f4f3ef;
+  --on-sign: #15171b;
+  --steel: #3a3f46;
+  --steel-light: #474d55;
+  --steel-edge: #15171a;
+  --belt: #0b0c0e;
+  --belt-line: #2e3238;
+  --screen: #07090c;
+  --screen-line: rgba(160, 200, 190, 0.08);
+  --xr-up: #ff8a3c;
+  --xr-down: #5c9dff;
+  --xr-shell: #9fc0b8;
+  --up-text: #ff9f61;
+  --down-text: #8dbaff;
 
   /* Legacy compat */
   --color-primary: var(--accent);
@@ -83,60 +104,61 @@
    LIGHT THEME
    ═══════════════════════════════════════ */
 :root:not(.dark) {
-  --bg-canvas: #f8f9fb;
+  --bg-canvas: #f4f2ed;
   --bg-card: #ffffff;
-  --bg-card-hover: #f3f4f6;
+  --bg-card-hover: #ebe8e1;
   --bg-elevated: #ffffff;
   --bg-sidebar: #ffffff;
 
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-default: rgba(0, 0, 0, 0.10);
-  --border-hover: rgba(0, 0, 0, 0.18);
+  --border-subtle: rgba(23, 25, 30, 0.10);
+  --border-default: rgba(23, 25, 30, 0.18);
+  --border-hover: rgba(23, 25, 30, 0.34);
 
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #636b78;
+  --text-primary: #1b1e23;
+  --text-secondary: #474b52;
+  --text-muted: #5f6369;
 
-  --accent: #4f46e5;
-  --accent-glow: rgba(79, 70, 229, 0.12);
-  --accent-subtle: rgba(79, 70, 229, 0.06);
+  --accent: #1b1e23;
+  --accent-glow: rgba(27, 30, 35, 0.12);
+  --accent-subtle: rgba(27, 30, 35, 0.07);
 
-  --success: #059669;
-  --warning: #d97706;
-  --danger: #dc2626;
-  --danger-glow: rgba(220, 38, 38, 0.12);
+  --success: #1f7a5c;
+  --warning: #8a6410;
+  --danger: #b3162f;
+  --danger-glow: rgba(179, 22, 47, 0.10);
 
-  --success-text: #065f46;
-  --warning-text: #92400e;
-  --danger-text: #b91c1c;
+  --success-text: #17604a;
+  --warning-text: #6b4c08;
+  --danger-text: #a01229;
 
-  --chart-1: #4f46e5;
-  --chart-2: #059669;
-  --chart-3: #d97706;
-  --chart-4: #7c3aed;
-  --chart-5: #0891b2;
+  --chart-1: #1c55c4;
+  --chart-2: #1f7a5c;
+  --chart-3: #d9920a;
+  --chart-4: #7b2b4a;
+  --chart-5: #2f8a8c;
 
-  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(0, 0, 0, 0.08);
-  --header-bg: rgba(248, 249, 251, 0.85);
+  --header-bg: #e6e2da;
   --particle-alpha: 0.6;
-  --shimmer: #4f46e5;
-}
+  --shimmer: #1b1e23;
 
-/* OKLCH upgrade for dark theme in supporting browsers */
-@supports (color: oklch(0.5 0.2 270)) {
-  .dark {
-    --bg-canvas: oklch(0.07 0 0);
-    --bg-card: oklch(0.12 0 0);
-    --bg-card-hover: oklch(0.15 0 0);
-    --bg-elevated: oklch(0.18 0.01 270);
-    --bg-sidebar: oklch(0.08 0.005 270);
-    --text-primary: oklch(0.93 0 0);
-    --text-secondary: oklch(0.74 0 0);
-    --text-muted: oklch(0.62 0 0);
-    --accent: oklch(0.65 0.25 270);
-    --success: oklch(0.72 0.19 160);
-    --warning: oklch(0.80 0.18 80);
-    --danger: oklch(0.65 0.25 25);
-  }
+  --wall: #e6e2da;
+  --wall-shade: #cbc5b9;
+  --on-wall: #1b1e23;
+  --on-wall-soft: #4b4f56;
+  --sign: #1b1e23;
+  --on-sign: #ffffff;
+  --steel: #d3d7da;
+  --steel-light: #eceeef;
+  --steel-edge: #848b92;
+  --belt: #1b1e23;
+  --belt-line: #3a3f47;
+  --screen: #fcfdfd;
+  --screen-line: rgba(60, 90, 90, 0.07);
+  --xr-up: #e8540a;
+  --xr-down: #155fe0;
+  --xr-shell: #64807a;
+  --up-text: #a83c04;
+  --down-text: #1450bd;
 }

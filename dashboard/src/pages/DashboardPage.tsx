@@ -1,34 +1,30 @@
-import React from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import React, { Suspense, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MainLayout } from '../components/layout';
-import { ParticleField } from '../components/effects/ParticleField';
-import { TextShimmer } from '../components/effects/TextShimmer';
-import { BorderBeam } from '../components/effects/BorderBeam';
-import { AnimatedDivider } from '../components/effects/AnimatedDivider';
-import { BlurFade } from '../components/effects/BlurFade';
+import { SignMark } from '../components/layout/pictograms';
 import { MetricNumber } from '../components/motion/MetricNumber';
-import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
-import { ScrollReveal } from '../components/motion/ScrollReveal';
-import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
-import { AnimatedSparkline } from '../components/charts/AnimatedSparkline';
+import { BagTag } from '../components/dashboard/BagTag';
 import { LiveEventsFeed } from '../components/dashboard/LiveEventsFeed';
-import CityGlobe from '../components/globe/CityGlobe';
-import { Badge } from '../components/ui';
-import { ChurnBadge } from '../components/users/ChurnBadge';
+import { WeekFunnel } from '../components/dashboard/WeekFunnel';
+import { ObjectIcon } from '../components/xray/objects';
+import { Credit } from '../components/xray/Credit';
+import { Scanner } from '../components/xray/Scanner';
 import { usePipelineStatus, useSearchFunnel } from '../hooks';
+import { useMediaQuery } from '../hooks/useCustomHooks';
 import { mockApi } from '../services';
-import { describeFactor, formatShare } from '../utils';
+import { describeFactor, formatRelativeTime } from '../utils';
 import { AVERAGE_BOOKING_VALUE, TARGET_BOOKING_PERCENT, summarizeFunnel } from '../utils/funnel';
-import {
-    Search,
-    TrendingUp,
-    AlertTriangle,
-    ArrowRight,
-    Globe,
-    Activity,
-} from 'lucide-react';
+
+const CityGlobe = React.lazy(() => import('../components/globe/CityGlobe'));
+
+const STATE_COLORS: Record<string, string> = {
+    success: 'var(--success)',
+    running: 'var(--accent)',
+    failed: 'var(--danger)',
+    queued: 'var(--warning)',
+    pending: 'var(--text-muted)',
+};
 
 export const DashboardPage: React.FC = () => {
     const { data: dags } = usePipelineStatus();
@@ -37,11 +33,11 @@ export const DashboardPage: React.FC = () => {
         queryKey: ['users'],
         queryFn: () => mockApi.getUsers(),
     });
-
     const { data: routes } = useQuery({
         queryKey: ['top-routes'],
         queryFn: () => mockApi.getTopRoutes(),
     });
+    const roomForGlobe = useMediaQuery('(min-width: 1024px)');
 
     // Stats. `funnel` stays undefined until data arrives so "not loaded" never reads as zero.
     const funnel = funnelData && summarizeFunnel(funnelData);
@@ -57,424 +53,98 @@ export const DashboardPage: React.FC = () => {
         heroDetail = `${funnel.bookingShortfall.toLocaleString()} booking${funnel.bookingShortfall === 1 ? '' : 's'} short of an assumed ${TARGET_BOOKING_PERCENT}% search-to-booking target over the last 7 days, at an assumed $${AVERAGE_BOOKING_VALUE} each`;
     }
 
-    const atRiskUsers = (users || [])
-        .filter(u => u.riskScore.riskLevel === 'high')
-        .sort((a, b) => b.riskScore.score - a.riskScore.score)
-        .slice(0, 5);
-
-    const atRiskCount = users?.filter(u => u.riskScore.riskLevel === 'high').length;
-
-    // 7-day trends. Same definition as the headline rate: bookings per search.
-    const searchTrend = funnelData?.map(d => d.searches) ?? [];
-    // A day without searches has no rate, so leave it out instead of drawing 0%.
-    const conversionTrend = (funnelData ?? [])
-        .filter(d => d.searches > 0)
-        .map(d => (d.conversions / d.searches) * 100);
-
-    // Segment labels
-    const segmentLabels: Record<string, string> = {
-        high_value: 'High Value', at_risk: 'Inactive', new_user: 'New User',
-        regular: 'Regular', abandoned_search: 'Abandoned',
-    };
-    const segmentVariants: Record<string, 'success' | 'error' | 'info' | 'default' | 'warning'> = {
-        high_value: 'success', at_risk: 'error', new_user: 'info',
-        regular: 'default', abandoned_search: 'warning',
-    };
-
-    // Parallax for globe section
-    const { scrollYProgress } = useScroll();
-    const globeY = useTransform(scrollYProgress, [0.3, 0.6], [40, -40]);
-    const textY = useTransform(scrollYProgress, [0.3, 0.6], [0, -20]);
+    const atRisk = useMemo(() => users
+        ?.filter((u) => u.riskScore.riskLevel === 'high')
+        .sort((a, b) => b.riskScore.score - a.riskScore.score), [users]);
 
     return (
-        <MainLayout fullWidth title="Dashboard">
-            {/* ═══════════════════════════════════════════
-                SECTION 1 — HERO: BOOKING TARGET
-            ═══════════════════════════════════════════ */}
-            <section className="relative min-h-[520px] flex flex-col items-center justify-center px-4 sm:px-6 py-10 overflow-hidden">
-                {/* Particle background */}
-                <ParticleField
-                    particleCount={60}
-                    colors={['#10b981', '#f59e0b', '#ef4444', '#6366f1']}
-                />
+        <MainLayout
+            fullWidth
+            title="Dashboard"
+            origin={<><strong>On the belt: real bookings</strong> from two hotels in Portugal. <strong>Below it: simulated</strong> search traffic.</>}
+        >
+            <section className="hero">
+                <div className="hero-sign">
+                    <div className="sign">
+                        <SignMark picture="bag" />
+                        <h1><span>Some guests book, then cancel.</span> <span>See what the model sees.</span></h1>
+                    </div>
+                    <div className="sign where">
+                        <p><strong>These bookings are real</strong> 40 past bookings at a resort in the Algarve and a city hotel in Lisbon</p>
+                    </div>
+                </div>
+                <Scanner />
+                <Credit />
+            </section>
 
-                {/* Radial gradient overlay for depth */}
-                <div
-                    className="absolute inset-0 pointer-events-none"
-                    style={{
-                        background: 'radial-gradient(ellipse 60% 50% at 50% 40%, transparent 0%, var(--bg-canvas) 100%)',
-                    }}
-                />
+            <div className="crossing">
+                <div className="sign">
+                    <SignMark picture="search" />
+                    <div>
+                        <p className="crossing-title">From here on: simulated travelers</p>
+                        <p>The bookings above were real people’s. Every search, click and user below is made up by this demo.</p>
+                    </div>
+                </div>
+            </div>
 
-                {/* Hero content */}
-                <div className="relative z-10 text-center max-w-2xl mx-auto">
-                    {/* Eyebrow */}
-                    <motion.p
-                        className="text-xs font-medium tracking-[0.15em] uppercase mb-6"
-                        style={{ color: 'var(--text-muted)' }}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.2, duration: 0.5, ease: [0.05, 0.7, 0.1, 1] }}
-                    >
-                        Travel search and booking funnel
-                    </motion.p>
+            <div className="page sections">
+                <section>
+                    <h2>Most searches never become a trip</h2>
+                    <p className="lead">One suitcase for every search. Search → Click → Book — last 7 days (UTC), including today so far</p>
+                    {funnel && funnelData && funnel.searches > 0
+                        ? <WeekFunnel days={funnelData} funnel={funnel} gap={heroDetail} />
+                        : <p className="lead">{heroDetail}</p>}
+                </section>
 
-                    {/* Hero number */}
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: 0.4, duration: 0.6, ease: [0.05, 0.7, 0.1, 1] }}
-                    >
-                        <TextShimmer className="text-5xl md:text-6xl font-bold tracking-tight" as="h1">
-                            <MetricNumber
-                                value={funnel && funnel.searches > 0 ? funnel.revenueAtRisk : undefined}
-                                format={(n) => `$${Math.round(n).toLocaleString()}`}
-                            />
-                        </TextShimmer>
-                        <p className="text-lg mt-2" style={{ color: 'var(--text-secondary)', letterSpacing: '-0.01em' }}>
-                            gap to booking target
-                        </p>
-                    </motion.div>
-
-                    {/* Subtitle */}
-                    <motion.p
-                        className="text-sm mt-4 max-w-md mx-auto"
-                        style={{ color: 'var(--text-muted)' }}
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ delay: 1.2, duration: 0.6 }}
-                    >
-                        {heroDetail}
-                    </motion.p>
+                <div className="split">
+                    <section>
+                        <h2>Where travelers are searching from</h2>
+                        <p className="lead">The most searched routes of the last 7 days.</p>
+                        <div className="routes">
+                            <ul>{(routes || []).map((route) => <BagTag key={`${route.from}-${route.to}`} {...route} />)}</ul>
+                            {roomForGlobe && <Suspense fallback={null}><CityGlobe size={250} /></Suspense>}
+                        </div>
+                    </section>
+                    <LiveEventsFeed />
                 </div>
 
-                {/* KPI Cards */}
-                <StaggerContainer
-                    className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-4 mt-12 w-full max-w-4xl mx-auto"
-                    staggerDelay={0.12}
-                    initialDelay={0.8}
-                >
-                    {/* Searches */}
-                    <motion.div variants={staggerItem}>
-                        <BorderBeam duration={4}>
-                            <div className="p-5 rounded-xl" style={{ backgroundColor: 'var(--bg-card)' }}>
-                                <div className="flex items-center justify-between mb-3">
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--accent-subtle)' }}>
-                                        <Search className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-                                    </div>
-                                    <AnimatedSparkline data={searchTrend} color="var(--accent)" />
-                                </div>
-                                <MetricNumber
-                                    value={funnel?.searches}
-                                    className="text-2xl font-bold tabular-nums block"
-                                />
-                                <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                    flight & hotel searches
-                                </p>
-                            </div>
-                        </BorderBeam>
-                    </motion.div>
+                <section>
+                    <h2 className="counted"><MetricNumber value={atRisk?.length} /> <span>users with a high demo score</span></h2>
+                    <p className="lead">70 pts or more. The score is a plain rule on two things: days idle and searches without a click. <Link to="/users">View all users</Link></p>
+                    {!atRisk?.length && <p className="lead">{users ? 'Nobody has a high demo score' : 'Loading users…'}</p>}
+                    <ul className="top-users">
+                        {atRisk?.slice(0, 5).map((user) => {
+                            const top = user.riskScore.topFactors[0];
+                            return (
+                                <li key={user.userId}>
+                                    <Link to={`/users?user=${user.userId}`}>
+                                        <strong>{Math.round(user.riskScore.score * 100)} pts</strong>
+                                        <span className="font-mono">{user.userId}</span>
+                                        <span className="why">{top && <ObjectIcon feature={top.feature} up={top.value >= 0} size={26} />}<span>{describeFactor(top)}</span></span>
+                                        <small>Last active {formatRelativeTime(user.lastActive)}</small>
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
 
-                    {/* Conversion Rate */}
-                    <motion.div variants={staggerItem}>
-                        <BorderBeam duration={4.5}>
-                            <div className="p-5 rounded-xl" style={{ backgroundColor: 'var(--bg-card)' }}>
-                                <div className="flex items-center justify-between mb-3">
-                                    <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'rgba(16, 185, 129, 0.1)' }}>
-                                        <TrendingUp className="w-4 h-4" style={{ color: 'var(--success)' }} />
-                                    </div>
-                                    <AnimatedSparkline data={conversionTrend} color="var(--success)" />
-                                </div>
-                                <MetricNumber
-                                    value={funnel?.bookingRate}
-                                    format={(n) => formatShare(n, 100)}
-                                    className="text-2xl font-bold tabular-nums block"
-                                />
-                                <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                    search-to-booking rate
-                                </p>
-                            </div>
-                        </BorderBeam>
-                    </motion.div>
-
-                    {/* High demo score */}
-                    <motion.div variants={staggerItem}>
-                        <Link to="/users?sort=churn_desc" className="block">
-                            <BorderBeam duration={3.5} color="#ef4444">
-                                <div className="p-5 rounded-xl" style={{ backgroundColor: 'var(--bg-card)' }}>
-                                    <div className="flex items-center justify-between mb-3">
-                                        <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--danger-glow)' }}>
-                                            <AlertTriangle className="w-4 h-4" style={{ color: 'var(--danger)' }} />
-                                        </div>
-                                        {/* Pulsing red dot */}
-                                        <span className="relative flex h-3 w-3">
-                                            {!!atRiskCount && <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: 'var(--danger)' }} />}
-                                            <span className="relative inline-flex rounded-full h-3 w-3" style={{ backgroundColor: atRiskCount ? 'var(--danger)' : 'var(--text-muted)' }} />
-                                        </span>
-                                    </div>
-                                    <MetricNumber
-                                        value={atRiskCount}
-                                        className="text-2xl font-bold tabular-nums block"
-                                    />
-                                    <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                        users with a high demo score
-                                    </p>
-                                </div>
-                            </BorderBeam>
-                        </Link>
-                    </motion.div>
-                </StaggerContainer>
-            </section>
-
-            {/* Divider */}
-            <AnimatedDivider />
-
-            {/* ═══════════════════════════════════════════
-                SECTION 2 — BOOKING FUNNEL
-            ═══════════════════════════════════════════ */}
-            <section className="px-6 py-16 max-w-5xl mx-auto">
-                <ScrollReveal>
-                    <div
-                        className="rounded-2xl p-8 noise-overlay"
-                        style={{
-                            background: 'var(--glass-bg)',
-                            backdropFilter: 'blur(16px)',
-                            border: '1px solid var(--border-subtle)',
-                        }}
-                    >
-                        <BlurFade delay={0.1} inView>
-                            <div className="flex items-center gap-3 mb-2">
-                                <div className="w-6 h-6 rounded-md flex items-center justify-center" style={{ backgroundColor: 'var(--accent-subtle)' }}>
-                                    <TrendingUp className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                                </div>
-                                <h2 className="text-lg font-semibold tracking-tight" style={{ letterSpacing: '-0.01em' }}>
-                                    Booking Funnel
-                                </h2>
-                            </div>
-                            <p className="text-xs mb-8" style={{ color: 'var(--text-muted)' }}>
-                                Search → Click → Book — last 7 days (UTC), including today so far
-                            </p>
-                        </BlurFade>
-                        {funnel && funnel.searches > 0 ? (
-                            <AnimatedFunnel
-                                steps={[
-                                    { label: 'Searches', value: funnel.searches, color: 'var(--accent)' },
-                                    { label: 'Clicks', value: funnel.clicks, color: 'var(--chart-4)' },
-                                    { label: 'Bookings', value: funnel.conversions, color: 'var(--success)' },
-                                ]}
-                            />
-                        ) : (
-                            <p className="text-sm" style={{ color: 'var(--text-muted)' }}>{heroDetail}</p>
-                        )}
-                    </div>
-                </ScrollReveal>
-            </section>
-
-            {/* ═══════════════════════════════════════════
-                LATEST EVENTS
-            ═══════════════════════════════════════════ */}
-            <section className="px-6 py-8 max-w-5xl mx-auto">
-                <ScrollReveal>
-                    <LiveEventsFeed />
-                </ScrollReveal>
-            </section>
-
-            {/* ═══════════════════════════════════════════
-                SECTION 3 — GLOBE: SEARCH ORIGINS
-            ═══════════════════════════════════════════ */}
-            <section className="px-6 py-16 max-w-5xl mx-auto">
-                <ScrollReveal>
-                    <div className="flex flex-col lg:flex-row items-center gap-8">
-                        <motion.div className="flex-1 text-center lg:text-left" style={{ y: textY }}>
-                            <BlurFade delay={0.15} inView>
-                                <div className="flex items-center gap-2 mb-2 justify-center lg:justify-start">
-                                    <Globe className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-                                    <span className="text-xs font-medium tracking-[0.1em] uppercase" style={{ color: 'var(--text-muted)' }}>
-                                        Search Origins
-                                    </span>
-                                </div>
-                                <h2 className="text-2xl font-bold tracking-tight mb-3" style={{ letterSpacing: '-0.02em' }}>
-                                    Where travelers are searching from
-                                </h2>
-                                <p className="text-sm leading-relaxed max-w-md" style={{ color: 'var(--text-secondary)' }}>
-                                    The most searched routes of the last 7 days.
-                                </p>
-                            </BlurFade>
-
-                            <div className="mt-6 space-y-2">
-                                {(routes || []).map((route) => (
-                                    <div
-                                        key={`${route.from}-${route.to}`}
-                                        className="flex items-center gap-3 text-sm px-3 py-2 rounded-lg"
-                                        style={{ backgroundColor: 'var(--bg-card)' }}
-                                    >
-                                        <span style={{ color: 'var(--text-secondary)' }}>{route.from}</span>
-                                        <ArrowRight className="w-3 h-3" style={{ color: 'var(--text-muted)' }} />
-                                        <span style={{ color: 'var(--text-primary)' }}>{route.to}</span>
-                                        <span className="ml-auto text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>{route.searches} searches</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </motion.div>
-
-                        <motion.div className="flex-shrink-0 hidden lg:block" style={{ y: globeY }}>
-                            <CityGlobe size={380} />
-                        </motion.div>
-                    </div>
-                </ScrollReveal>
-            </section>
-
-            {/* Divider */}
-            <AnimatedDivider />
-
-            {/* ═══════════════════════════════════════════
-                SECTION 4 — USERS AT RISK
-            ═══════════════════════════════════════════ */}
-            <section className="px-6 py-16 max-w-5xl mx-auto">
-                <ScrollReveal>
-                    <div className="flex items-center justify-between mb-6">
-                        <BlurFade delay={0.1} inView>
-                            <div className="flex items-center gap-2 mb-1">
-                                <AlertTriangle className="w-4 h-4" style={{ color: 'var(--danger)' }} />
-                                <span className="text-xs font-medium tracking-[0.1em] uppercase" style={{ color: 'var(--text-muted)' }}>
-                                    Activity over 60 days
-                                </span>
-                            </div>
-                            <h2 className="text-2xl font-bold tracking-tight" style={{ letterSpacing: '-0.02em' }}>
-                                High demo score
-                            </h2>
-                        </BlurFade>
-                        <Link
-                            to="/users"
-                            className="flex items-center gap-1.5 text-sm font-medium transition-colors"
-                            style={{ color: 'var(--accent)' }}
-                        >
-                            View all users
-                            <motion.span
-                                whileHover={{ x: 3 }}
-                                transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                            >
-                                <ArrowRight className="w-4 h-4" />
-                            </motion.span>
-                        </Link>
-                    </div>
-                </ScrollReveal>
-
-                {atRiskUsers.length === 0 && (
-                    <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                        {users ? 'No users have a high demo score' : 'Loading users…'}
-                    </p>
-                )}
-                <StaggerContainer className="space-y-3" staggerDelay={0.06} initialDelay={0.2}>
-                    {atRiskUsers.map((user) => (
-                        <motion.div key={user.userId} variants={staggerItem}>
-                            <Link to={`/users/${user.userId}`}>
-                                <motion.div
-                                    className="flex items-center gap-4 px-5 py-4 rounded-xl border transition-colors cursor-pointer"
-                                    style={{
-                                        backgroundColor: 'var(--bg-card)',
-                                        borderColor: 'var(--border-subtle)',
-                                    }}
-                                    whileHover={{
-                                        y: -2,
-                                        borderColor: 'var(--border-hover)',
-                                        backgroundColor: 'var(--bg-card-hover)',
-                                        boxShadow: '0 4px 20px rgba(99, 102, 241, 0.08)',
-                                    }}
-                                    transition={{ duration: 0.2 }}
-                                >
-                                    {/* User ID */}
-                                    <span className="font-mono text-sm font-medium w-24" style={{ color: 'var(--text-primary)' }}>
-                                        {user.userId}
-                                    </span>
-
-                                    {/* Churn badge */}
-                                    <ChurnBadge probability={user.riskScore.score} />
-
-                                    {/* Top score factor */}
-                                    <span className="text-xs flex-1 hidden md:block" style={{ color: 'var(--text-secondary)' }}>
-                                        {describeFactor(user.riskScore.topFactors[0])}
-                                    </span>
-
-                                    {/* Segment */}
-                                    <Badge variant={segmentVariants[user.segment]} size="sm">
-                                        {segmentLabels[user.segment]}
-                                    </Badge>
-
-                                    <ArrowRight className="w-4 h-4 ml-2" style={{ color: 'var(--text-muted)' }} />
-                                </motion.div>
-                            </Link>
-                        </motion.div>
-                    ))}
-                </StaggerContainer>
-            </section>
-
-            {/* ═══════════════════════════════════════════
-                SECTION 5 — PIPELINE BAR
-            ═══════════════════════════════════════════ */}
-            <section className="px-6 py-8 max-w-5xl mx-auto">
-                <ScrollReveal>
-                    <div
-                        className="flex items-center justify-between px-5 py-3 rounded-xl"
-                        style={{
-                            backgroundColor: 'var(--bg-card)',
-                            border: '1px solid var(--border-subtle)',
-                        }}
-                    >
-                        <div className="flex items-center gap-3">
-                            <Activity className="w-4 h-4" style={{ color: 'var(--text-muted)' }} />
-                            <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                Pipelines
-                            </span>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                            {/* Pipeline status dots */}
-                            {(dags || []).filter((dag) => !dag.isPaused).map((dag) => {
-                                const state = dag.lastRun?.state || 'pending';
-                                const dotColors: Record<string, string> = {
-                                    success: 'var(--success)',
-                                    running: 'var(--accent)',
-                                    failed: 'var(--danger)',
-                                    queued: 'var(--warning)',
-                                    pending: 'var(--text-muted)',
-                                };
-                                const isRunning = state === 'running';
-                                return (
-                                    <div key={dag.dagId} className="flex items-center gap-2">
-                                        <span className="relative flex h-2.5 w-2.5">
-                                            {isRunning && (
-                                                <span
-                                                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
-                                                    style={{ backgroundColor: dotColors[state] }}
-                                                />
-                                            )}
-                                            <span
-                                                className="relative inline-flex rounded-full h-2.5 w-2.5"
-                                                style={{ backgroundColor: dotColors[state] }}
-                                            />
-                                        </span>
-                                        <span className="text-xs hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
-                                            {dag.dagId.replace('searchflow_', '').replace('_', ' ')}
-                                        </span>
-                                    </div>
-                                );
-                            })}
-
-                            <Link
-                                to="/pipelines"
-                                className="text-xs font-medium ml-2 transition-colors"
-                                style={{ color: 'var(--accent)' }}
-                            >
-                                Details →
-                            </Link>
-                        </div>
-                    </div>
-                </ScrollReveal>
-            </section>
-
-            {/* Bottom spacer */}
-            <div className="h-12" />
+                <section className="pipes">
+                    <h2>Pipelines</h2>
+                    <ul>
+                        {(dags || []).filter((dag) => !dag.isPaused).map((dag) => {
+                            const state = dag.lastRun?.state || 'pending';
+                            return (
+                                <li key={dag.dagId}>
+                                    <i style={{ background: STATE_COLORS[state] }} />
+                                    {dag.dagId.replace('searchflow_', '').replace(/_/g, ' ')} <small>{state}</small>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <Link to="/pipelines">Details →</Link>
+                </section>
+            </div>
         </MainLayout>
     );
 };

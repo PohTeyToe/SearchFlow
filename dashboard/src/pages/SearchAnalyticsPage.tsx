@@ -1,326 +1,168 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { MainLayout } from '../components/layout';
 import { MetricNumber } from '../components/motion/MetricNumber';
-import { StaggerContainer, staggerItem } from '../components/motion/StaggerContainer';
 import { AnimatedFunnel } from '../components/charts/AnimatedFunnel';
-import { ScrollReveal } from '../components/motion/ScrollReveal';
+import { Crowd } from '../components/charts/Crowd';
+import { LoadingRows, Notice } from '../components/ui/Notice';
+import { FunnelSteps } from '../components/dashboard/WeekFunnel';
+import { useMediaQuery } from '../hooks/useCustomHooks';
 import { useSearchFunnel, useTopQueries, useUserSegments } from '../hooks';
+import type { SearchFunnelData } from '../types';
 import { formatShare } from '../utils';
 import { summarizeFunnel } from '../utils/funnel';
-import { Search, BarChart3, Users, Layers } from 'lucide-react';
 
 type TabId = 'funnel' | 'queries' | 'segments';
 
-const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
-    { id: 'funnel', label: 'Funnel', icon: <Layers className="w-3.5 h-3.5" /> },
-    { id: 'queries', label: 'Top Queries', icon: <Search className="w-3.5 h-3.5" /> },
-    { id: 'segments', label: 'Segments', icon: <Users className="w-3.5 h-3.5" /> },
+const tabs: { id: TabId; label: string }[] = [
+    { id: 'funnel', label: 'Funnel' },
+    { id: 'queries', label: 'Top Queries' },
+    { id: 'segments', label: 'Segments' },
 ];
+
+const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** One suitcase per search, sorted into the days it arrived on. Stacks side by side, or on a phone one strip per day. */
+const Days: React.FC<{ days: SearchFunnelData[]; strips: boolean }> = ({ days, strips }) => (
+    <ol className={strips ? 'days strips' : 'days'}>
+        {days.map(({ date, searches, clicks, conversions }) => {
+            const kinds = [
+                { count: conversions, className: 'k-booked' },
+                { count: clicks - conversions, className: 'k-clicked' },
+                { count: searches - clicks, className: 'k-left' },
+            ];
+            return (
+                <li key={date}>
+                    <div>
+                        {searches > 0 && clicks <= searches && conversions <= clicks && (
+                            strips ? <Crowd flow="rows" columns={20} groups={kinds} /> : <Crowd flow="stack" columns={7} groups={kinds.reverse()} />
+                        )}
+                    </div>
+                    <b>{dayName(date)}</b>
+                    <span>{searches} searched</span>
+                    <span>{clicks} clicked</span>
+                    <span>{conversions} booked</span>
+                </li>
+            );
+        })}
+    </ol>
+);
 
 export const SearchAnalyticsPage: React.FC = () => {
     const [activeTab, setActiveTab] = useState<TabId>('funnel');
+    const [plain, setPlain] = useState(false);
+    const phone = useMediaQuery('(max-width: 639px)');
 
     const { data: funnelData } = useSearchFunnel();
     const { data: topQueries } = useTopQueries();
     const { data: userSegments } = useUserSegments();
 
-    /** What to show in place of an empty list */
-    const emptyText = (name: string, data?: unknown[]) =>
-        data ? `No ${name} in this period` : `Loading ${name}…`;
-
     // Funnel totals
     const funnel = funnelData && summarizeFunnel(funnelData);
+    const mostSearched = Math.max(1, ...(topQueries ?? []).map((q) => q.count));
 
     return (
         <MainLayout
             title="Search Analytics"
             subtitle="Searches, clicks and bookings"
+            picture="search"
+            figures={
+                <div className="figures">
+                    <p><span className="label">Total Searches</span><strong><MetricNumber value={funnel?.searches} /></strong></p>
+                    <p><span className="label">Click-Through Rate</span><strong><MetricNumber value={funnel?.clickRate} format={(n) => formatShare(n, 100)} /></strong></p>
+                    <p><span className="label">Search-to-Booking Rate</span><strong><MetricNumber value={funnel?.bookingRate} format={(n) => formatShare(n, 100)} /></strong></p>
+                </div>
+            }
         >
-            {/* Tab bar with sliding indicator */}
-            <div className="flex items-center gap-1 mb-8 p-1 rounded-lg w-fit max-w-full overflow-x-auto" style={{ backgroundColor: 'var(--bg-card)' }}>
+            <div className="segments tabs" role="group" aria-label="View">
                 {tabs.map((tab) => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className="relative flex items-center gap-2 px-2 sm:px-4 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors z-10"
-                        style={{
-                            color: activeTab === tab.id ? 'var(--text-primary)' : 'var(--text-muted)',
-                        }}
-                    >
-                        {activeTab === tab.id && (
-                            <motion.div
-                                layoutId="activeTab"
-                                className="absolute inset-0 rounded-md"
-                                style={{
-                                    backgroundColor: 'var(--bg-card-hover)',
-                                    border: '1px solid var(--border-subtle)',
-                                }}
-                                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                            />
-                        )}
-                        <span className="relative z-10 flex items-center gap-2">
-                            <span className="hidden sm:inline">{tab.icon}</span>
-                            {tab.label}
-                        </span>
-                    </button>
+                    <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>
                 ))}
             </div>
 
-            {/* Tab content */}
-            <AnimatePresence mode="wait">
-                {activeTab === 'funnel' && (
-                    <motion.div
-                        key="funnel"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -12 }}
-                        transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
-                    >
-                        <ScrollReveal>
-                            <div
-                                className="rounded-2xl p-5 sm:p-8 noise-overlay"
-                                style={{
-                                    background: 'var(--glass-bg)',
-                                    backdropFilter: 'blur(16px)',
-                                    border: '1px solid var(--border-subtle)',
-                                }}
-                            >
-                                <div className="flex items-center gap-3 mb-2">
-                                    <div
-                                        className="w-6 h-6 rounded-md flex items-center justify-center"
-                                        style={{ backgroundColor: 'var(--accent-subtle)' }}
-                                    >
-                                        <BarChart3 className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                                    </div>
-                                    <h2 className="text-lg font-semibold tracking-tight">
-                                        Booking Funnel
-                                    </h2>
-                                </div>
-                                <p className="text-xs mb-6" style={{ color: 'var(--text-muted)' }}>
-                                    Search → Click → Book, last 7 days (UTC), including today so far
-                                </p>
-
-                                {/* Summary stats */}
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-                                    <div
-                                        className="rounded-xl p-4 text-center"
-                                        style={{
-                                            backgroundColor: 'var(--bg-card-hover)',
-                                            border: '1px solid var(--border-subtle)',
-                                        }}
-                                    >
-                                        <MetricNumber
-                                            value={funnel?.searches}
-                                            className="text-2xl font-bold tabular-nums block"
-                                        />
-                                        <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                            Total Searches
-                                        </p>
-                                    </div>
-                                    <div
-                                        className="rounded-xl p-4 text-center"
-                                        style={{
-                                            backgroundColor: 'var(--bg-card-hover)',
-                                            border: '1px solid var(--border-subtle)',
-                                        }}
-                                    >
-                                        <MetricNumber
-                                            value={funnel?.clickRate}
-                                            format={(n) => formatShare(n, 100)}
-                                            className="text-2xl font-bold tabular-nums block"
-                                        />
-                                        <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                            Click-Through Rate
-                                        </p>
-                                    </div>
-                                    <div
-                                        className="rounded-xl p-4 text-center"
-                                        style={{
-                                            backgroundColor: 'var(--bg-card-hover)',
-                                            border: '1px solid var(--border-subtle)',
-                                        }}
-                                    >
-                                        <MetricNumber
-                                            value={funnel?.bookingRate}
-                                            format={(n) => formatShare(n, 100)}
-                                            className="text-2xl font-bold tabular-nums block"
-                                        />
-                                        <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                            Search-to-Booking Rate
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {funnel && funnel.searches > 0 ? (
-                                    <AnimatedFunnel
-                                        steps={[
-                                            { label: 'Searches', value: funnel.searches, color: 'var(--accent)' },
-                                            { label: 'Clicks', value: funnel.clicks, color: 'var(--chart-4, #a855f7)' },
-                                            { label: 'Conversions', value: funnel.conversions, color: 'var(--success)' },
-                                        ]}
-                                    />
-                                ) : (
-                                    <p className="text-sm text-center" style={{ color: 'var(--text-muted)' }}>
-                                        {funnel ? 'No searches recorded in the last 7 days' : 'Loading search data…'}
-                                    </p>
-                                )}
+            {activeTab === 'funnel' && (
+                <section>
+                    <h2>Booking Funnel</h2>
+                    <p className="lead">Search → Click → Book, last 7 days (UTC), including today so far. One suitcase is one search.</p>
+                    {funnel && funnelData && funnel.searches > 0 ? (
+                        <>
+                            <div className="segments view" role="group" aria-label="Show the funnel as">
+                                <button type="button" aria-pressed={!plain} onClick={() => setPlain(false)}>Suitcases by day</button>
+                                <button type="button" aria-pressed={plain} onClick={() => setPlain(true)}>Plain bars</button>
                             </div>
-                        </ScrollReveal>
-                    </motion.div>
-                )}
-
-                {activeTab === 'queries' && (
-                    <motion.div
-                        key="queries"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -12 }}
-                        transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
-                    >
-                        <div
-                            className="rounded-2xl overflow-hidden"
-                            style={{
-                                backgroundColor: 'var(--bg-card)',
-                                border: '1px solid var(--border-subtle)',
-                            }}
-                        >
-                            <div className="px-6 py-5">
-                                <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-                                    Top Search Queries
-                                </h2>
-                                <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                                    Most searched in the last 7 days (UTC). Position is that of the clicked result.
-                                </p>
-                            </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full">
-                                    <thead>
-                                        <tr style={{ borderTop: '1px solid var(--border-subtle)' }}>
-                                            <th className="px-2 sm:px-6 py-3 text-left text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                                                Query
-                                            </th>
-                                            <th className="px-2 sm:px-6 py-3 text-right text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                                                Count
-                                            </th>
-                                            <th className="px-2 sm:px-6 py-3 text-right text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                                                Avg Position
-                                            </th>
-                                            <th className="px-2 sm:px-6 py-3 text-right text-[10px] sm:text-xs font-medium uppercase sm:tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                                                Click Rate
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {(topQueries || []).map((query, i) => (
-                                            <motion.tr
-                                                key={query.query}
-                                                className="transition-colors"
-                                                style={{ borderTop: '1px solid var(--border-subtle)' }}
-                                                initial={{ opacity: 0, y: 12 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                transition={{
-                                                    duration: 0.3,
-                                                    delay: 0.1 + i * 0.05,
-                                                    ease: [0.05, 0.7, 0.1, 1],
-                                                }}
-                                                whileHover={{ backgroundColor: 'var(--bg-card-hover)' }}
-                                            >
-                                                <td className="px-2 sm:px-6 py-3">
-                                                    <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                                                        {query.query}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 sm:px-6 py-3 text-right">
-                                                    <span className="text-sm tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                                                        {query.count.toLocaleString()}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 sm:px-6 py-3 text-right">
-                                                    <span className="text-sm tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                                                        {query.avgPosition.toFixed(1)}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 sm:px-6 py-3 text-right">
-                                                    <span className="text-sm tabular-nums font-medium" style={{ color: 'var(--accent)' }}>
-                                                        {(query.clickRate * 100).toFixed(0)}%
-                                                    </span>
-                                                </td>
-                                            </motion.tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                            {!topQueries?.length && (
-                                <p className="px-6 py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                                    {emptyText('queries', topQueries)}
-                                </p>
+                            {plain ? (
+                                <AnimatedFunnel
+                                    steps={[
+                                        { label: 'Searches', value: funnel.searches, color: 'var(--k-left)' },
+                                        { label: 'Clicks', value: funnel.clicks, color: 'var(--k-clicked)' },
+                                        { label: 'Conversions', value: funnel.conversions, color: 'var(--k-booked)' },
+                                    ]}
+                                />
+                            ) : (
+                                <>
+                                    <FunnelSteps funnel={funnel} />
+                                    <Days days={funnelData} strips={phone} />
+                                </>
                             )}
-                        </div>
-                    </motion.div>
-                )}
+                        </>
+                    ) : funnel
+                        ? <Notice text="No searches recorded in the last 7 days" />
+                        : <><p className="lead">Loading search data…</p><LoadingRows label="Loading" rows={3} /></>}
+                </section>
+            )}
 
-                {activeTab === 'segments' && (
-                    <motion.div
-                        key="segments"
-                        initial={{ opacity: 0, y: 12 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -12 }}
-                        transition={{ duration: 0.25, ease: [0.2, 0, 0, 1] }}
-                    >
-                        {!userSegments?.length && (
-                            <p className="py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-                                {emptyText('segments', userSegments)}
-                            </p>
-                        )}
-                        <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-                            Last 60 days. Booked is the share of searches that ended in a booking. Inactive travelers booked before and have been away for over 30 days.
-                        </p>
-                        <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-4" staggerDelay={0.08} initialDelay={0.1}>
-                            {(userSegments || []).map((segment) => (
-                                <motion.div
-                                    key={segment.segmentId}
-                                    variants={staggerItem}
-                                    className="rounded-xl border p-6"
-                                    style={{
-                                        backgroundColor: 'var(--bg-card)',
-                                        borderColor: 'var(--border-subtle)',
-                                    }}
-                                >
-                                    <h3 className="text-base font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
-                                        {segment.name}
-                                    </h3>
-                                    <div className="grid grid-cols-3 gap-4">
-                                        <div>
-                                            <MetricNumber
-                                                value={segment.userCount}
-                                                className="text-2xl font-bold tabular-nums block"
-                                            />
-                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Users</p>
-                                        </div>
-                                        <div>
-                                            <MetricNumber
-                                                value={segment.avgSearches}
-                                                format={(n) => n.toFixed(1)}
-                                                className="text-2xl font-bold tabular-nums block"
-                                            />
-                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Searches each</p>
-                                        </div>
-                                        <div>
-                                            <MetricNumber
-                                                value={segment.conversionRate}
-                                                format={(n) => `${n.toFixed(1)}%`}
-                                                className="text-2xl font-bold tabular-nums block"
-                                            />
-                                            <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>Booked</p>
-                                        </div>
+            {activeTab === 'queries' && (
+                <section>
+                    <h2>Top Search Queries</h2>
+                    <p className="lead">Most searched in the last 7 days (UTC). Position is that of the clicked result. Bold cases are searches that led to a click.</p>
+                    {topQueries?.length ? (
+                        <table className="list queries">
+                            <thead><tr><th>Query</th><th className="num">Count</th><th className="num">Avg Position</th><th className="num">Click Rate</th></tr></thead>
+                            <tbody>
+                                {topQueries.map((query) => {
+                                    const clicked = Math.min(query.count, Math.round(query.count * query.clickRate));
+                                    return (
+                                        <tr key={query.query}>
+                                            <td>
+                                                <b>{query.query}</b>
+                                                <div style={{ width: phone ? undefined : `${(query.count / mostSearched) * 100}%` }}>
+                                                    <Crowd {...(phone ? { flow: 'rows', columns: 20 } as const : { columns: query.count })} groups={[{ count: clicked, className: 'k-booked' }, { count: query.count - clicked, className: 'k-left' }]} />
+                                                </div>
+                                            </td>
+                                            <td className="num" data-name="Count">{query.count.toLocaleString()}</td>
+                                            <td className="num" data-name="Avg position">{query.avgPosition.toFixed(1)}</td>
+                                            <td className="num" data-name="Click rate"><strong>{(query.clickRate * 100).toFixed(0)}%</strong></td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    ) : topQueries ? <Notice text="No queries in this period" /> : <LoadingRows label="Loading queries…" />}
+                </section>
+            )}
+
+            {activeTab === 'segments' && (
+                <section>
+                    <h2>Who is searching</h2>
+                    <p className="lead">
+                        Last 60 days. Booked is the share of searches that ended in a booking. Inactive travelers booked before and have been away for over 30 days. One case per user.
+                    </p>
+                    {userSegments?.length ? (
+                        <ul className="trolleys">
+                            {userSegments.map((segment) => (
+                                <li key={segment.segmentId}>
+                                    <h3>{segment.name}</h3>
+                                    <div className="trolley"><Crowd flow="stack" columns={30} groups={[{ count: segment.userCount, className: 'k-clicked' }]} /></div>
+                                    <div className="figures">
+                                        <p><span className="label">Users</span><strong>{segment.userCount.toLocaleString()}</strong></p>
+                                        <p><span className="label">Searches each</span><strong>{segment.avgSearches.toFixed(1)}</strong></p>
+                                        <p><span className="label">Booked</span><strong>{segment.conversionRate.toFixed(1)}%</strong></p>
                                     </div>
-                                </motion.div>
+                                </li>
                             ))}
-                        </StaggerContainer>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+                        </ul>
+                    ) : userSegments ? <Notice text="No segments in this period" /> : <LoadingRows label="Loading segments…" />}
+                </section>
+            )}
         </MainLayout>
     );
 };

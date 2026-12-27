@@ -7,14 +7,12 @@ describe('themeStore', () => {
     useThemeStore.setState({
       theme: 'system',
       resolvedTheme: 'light',
-      sidebarCollapsed: false,
     });
   });
 
-  it('has correct default state', () => {
-    const state = useThemeStore.getState();
-    expect(state.theme).toBe('system');
-    expect(state.sidebarCollapsed).toBe(false);
+  it('starts in the light theme for someone who never chose one', () => {
+    // The state before any test or visitor touched it
+    expect(useThemeStore.getInitialState()).toMatchObject({ theme: 'light', resolvedTheme: 'light' });
   });
 
   it('setTheme updates theme and resolvedTheme', () => {
@@ -30,20 +28,5 @@ describe('themeStore', () => {
 
     useThemeStore.getState().toggleTheme();
     expect(useThemeStore.getState().resolvedTheme).toBe('dark');
-  });
-
-  it('toggleSidebar flips collapsed state', () => {
-    expect(useThemeStore.getState().sidebarCollapsed).toBe(false);
-    useThemeStore.getState().toggleSidebar();
-    expect(useThemeStore.getState().sidebarCollapsed).toBe(true);
-    useThemeStore.getState().toggleSidebar();
-    expect(useThemeStore.getState().sidebarCollapsed).toBe(false);
-  });
-
-  it('setSidebarCollapsed sets explicit value', () => {
-    useThemeStore.getState().setSidebarCollapsed(true);
-    expect(useThemeStore.getState().sidebarCollapsed).toBe(true);
-    useThemeStore.getState().setSidebarCollapsed(false);
-    expect(useThemeStore.getState().sidebarCollapsed).toBe(false);
   });
 });

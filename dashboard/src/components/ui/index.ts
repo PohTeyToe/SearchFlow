@@ -11,5 +11,4 @@ export { Avatar, AvatarGroup } from './Avatar';
 export { Tabs, TabList, Tab, TabPanel } from './Tabs';
 export { EmptyState } from './EmptyState';
 export { Input } from './Input';
-export { Select } from './Select';
 export { Checkbox } from './Checkbox';
