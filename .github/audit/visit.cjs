@@ -20,13 +20,13 @@ if(["users","TopQueries"].includes(name)){
 }
 await p.screenshot({path:"images/"+name+".png",animations:"disabled"});
 };
-const click=async loc=>{try{await loc.first().click();await wait(280)}catch(e){problems.push(e.message.slice(0,150));log(e.message.slice(0,150))}};
+const click=async loc=>{try{await loc.first().click();await wait(280)}catch(e){problems.push(e.message.slice(0,780));log(e.message.slice(0,780))}};
 const button=name=>click(p.getByRole("button",{name}));
 const nav=async name=>{
 if(mobile&&!await p.getByRole("link",{name,exact:true}).isVisible())await button(/menu|navigation|sidebar/i);
 await click(p.getByRole("link",{name,exact:true}));
 };
-await p.clock.setFixedTime(new Date("2026-12-27T14:22:25Z"));
+await p.clock.install({time:new Date("2026-12-27T14:22:25Z")});
 await p.route("**/*", r=>r.request().url().startsWith("http://127.0.0.1:4173/")?r.continue():r.abort());
 await p.goto("http://127.0.0.1:4173/",{timeout:30000});
 await p.getByText(/flight & hotel searches/i).first().waitFor({timeout:10000}).catch(()=>{});
@@ -63,7 +63,9 @@ await button(/^Clear$/);
 const q=p.getByPlaceholder(/Ask anything/i);
 await q.fill('Tell me about user_9999');await q.press("Enter");await wait(1300);
 if(!await p.getByText(/couldn.t find/i).count())problems.push("missing user");
-await p.keyboard.press("Escape");await wait(450);
+await p.keyboard.press("Escape");await wait(550);
+log(await p.evaluate(()=>[document.elementFromPoint(26,60).outerHTML.slice(0,450), document.querySelector('[data-testid=palette-overlay]')?.outerHTML.slice(0,350)]));
+await shot('closed');
 await nav("Dashboard");await wait(700);
 await click(p.getByRole("link",{name:/view all users/i}));await wait(500);
 log(p.url());

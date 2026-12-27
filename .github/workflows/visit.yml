@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [dashboard, replay]
+        suite: [dashboard, assistant]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,10 +33,11 @@ jobs:
         run: |
           pip install pytest numpy 'pandas<3' scikit-learn xgboost shap joblib
           python -m pytest tests/test_booking_holdout.py -q
-      - if: matrix.suite == 'replay'
+      - if: matrix.suite == 'assistant'
         run: |
-          pip install pytest duckdb jinja2
-          python -m pytest tests/test_event_replay.py -q
+          pip install pytest duckdb fastapi httpx langchain-core
+          cd search_assistant
+          python -m pytest tests/test_tools.py -q
   visit:
     runs-on: ubuntu-latest
     timeout-minutes: 6
