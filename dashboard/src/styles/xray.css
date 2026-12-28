@@ -22,7 +22,8 @@
 .xo.icon .ln { stroke-width: 3; stroke-opacity: .95; }
 .xo.icon .thin { stroke-opacity: 0; }
 
-/* Grey until it has crossed the light, then in the colour of what it does */
-.item { transition: color .15s; }
+/* A fact is there once it has come through */
+.item { transition: opacity .18s; }
+.item.unseen { opacity: 0; }
 .item text { fill: currentColor; font-weight: 700; }
-.thing { transition: transform .25s cubic-bezier(.2, .8, .3, 1); }
+.arrow { fill: none; stroke: currentColor; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }

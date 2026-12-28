@@ -1,79 +1,68 @@
-import type { BookingValues } from '../../model';
+import { bookings, type Booking, type BookingValues } from '../../model';
 import type { ScoreFactor } from '../../types';
-import { objectFor } from './objects';
 import { shortFact } from './reading';
+
+const placeOf = (b: Booking) => Number(b.id.replace(/\D/g, ''));
+/** In the order of the names. The first six are picked examples, the rest a random draw. */
+export const SUITCASES: readonly Booking[] = [...bookings].sort((a, b) => placeOf(a) - placeOf(b));
+
+/** Two of the picked ones hold the same as the one before them. By their line in the source file. */
+export const LIKE_THE_LAST: Record<number, string> = {
+    25334: 'To the computer, the same trip, but booked 15 days ahead, not 315.',
+    1260: 'To the computer, exactly the same as the last one.',
+};
 
 /** A suitcase in its own units: lying on a wide screen, standing on a phone */
 export interface Shape {
     w: number;
     h: number;
     body: { x: number; y: number; width: number; height: number };
-    /** Middle of each of the five things, in the order they reach the light. No two reach it together. */
+    /** Middle of each of the four facts, in the order they come through. No two come together. */
     slots: { x: number; y: number }[];
-    /** Room for one thing, without its name */
+    /** Every drawing gets the same room, because its size means nothing */
     box: { w: number; h: number };
+    /** Names in two lines, for want of width */
+    narrow: boolean;
+    /** Size of the names */
+    label: number;
 }
 const bodyOf = (w: number, h: number, x: number) => ({ x, y: 46, width: w - 2 * x, height: h - 62 });
 export const LYING: Shape = {
-    w: 460, h: 312, body: bodyOf(460, 312, 20), box: { w: 108, h: 84 },
-    slots: [{ x: 97, y: 221 }, { x: 163, y: 114 }, { x: 230, y: 221 }, { x: 297, y: 114 }, { x: 363, y: 221 }],
+    w: 460, h: 312, body: bodyOf(460, 312, 20), box: { w: 78, h: 66 }, narrow: false, label: 15.5,
+    slots: [{ x: 98, y: 222 }, { x: 178, y: 110 }, { x: 274, y: 222 }, { x: 354, y: 110 }],
 };
 export const STANDING: Shape = {
-    w: 340, h: 440, body: bodyOf(340, 440, 12), box: { w: 114, h: 92 },
-    slots: [{ x: 83, y: 344 }, { x: 124, y: 122 }, { x: 170, y: 233 }, { x: 214, y: 344 }, { x: 259, y: 122 }],
+    w: 340, h: 440, body: bodyOf(340, 440, 12), box: { w: 88, h: 78 }, narrow: true, label: 20,
+    slots: [{ x: 84, y: 300 }, { x: 112, y: 116 }, { x: 226, y: 300 }, { x: 254, y: 116 }],
 };
-export const LABEL = { size: 14.5, gap: 16 };
 
-export interface Thing {
+/** In a small picture the names keep a size that can be read */
+const READABLE = 12.5;
+export const drawnAt = (shape: Shape, unit: number): Shape => {
+    if (shape.label * unit >= READABLE - 0.5) return shape;
+    if (shape.narrow) return { ...shape, label: READABLE / unit };
+    return { ...shape, narrow: true, label: READABLE / unit, box: { w: 72, h: 54 }, slots: shape.slots.map(({ x, y }) => ({ x, y: y - 11 })) };
+};
+
+export interface Fact {
     id: string;
     label: string;
-    /** What it does to the number, in log-odds */
-    value: number;
+    /** Makes canceling more likely */
+    up: boolean;
 }
-export interface Placed extends Thing { x: number; y: number; w: number; h: number }
 
-const REST = 'rest';
-/** Besides the calendar */
-const NAMED = 3;
+/** Besides the days booked ahead */
+const OTHERS = 3;
 
 /**
- * What lies in a case: the calendar, the three other facts that move the number most,
- * and one bag with the sum of all that is left. Together they are exactly what the model adds up.
- * They keep the model's own order, so bookings that are alike are packed alike. The calendar goes first.
+ * What the X-ray shows: the days booked ahead and the three other facts that count most, out of all the model looks at.
+ * They keep the model's own order, so bookings that are alike are packed alike.
  */
-export function contentsOf(factors: ScoreFactor[], values: BookingValues): Thing[] {
-    const [calendar, ...others] = factors;
-    const most = [...others].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, NAMED);
-    const names = [calendar, ...most].map((f) => f.feature);
-    const inside = factors.filter((f) => names.includes(f.feature));
-    const left = factors.filter((f) => !names.includes(f.feature));
-    return [
-        ...inside.map(({ feature, value }) => ({ id: feature, label: shortFact(feature, values), value })),
-        { id: REST, label: 'everything else', value: left.reduce((sum, f) => sum + f.value, 0) },
-    ];
+export function factsOf(factors: ScoreFactor[], values: BookingValues): Fact[] {
+    const [days, ...rest] = factors;
+    const most = new Set([days, ...[...rest].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, OTHERS)]);
+    return factors.filter((f) => most.has(f)).map(({ feature, value }) => ({ id: feature, label: shortFact(feature, values), up: value >= 0 }));
 }
 
-/** Three sizes, for a lot, some and a little. More would only be guessed at. */
-const sizeOf = (value: number): number => (Math.abs(value) >= 0.9 ? 1 : Math.abs(value) >= 0.25 ? 0.84 : 0.5);
-
-export function lay(things: Thing[], { slots, box }: Shape, size = sizeOf): Placed[] {
-    return things.map((thing, i) => {
-        const { w, h } = objectFor(thing.id);
-        const scale = Math.min(box.w / w, box.h / h) * size(thing.value);
-        const { x, y } = slots[i];
-        // Everything in a row stands on the same line
-        return { ...thing, x, y: y + (box.h - h * scale) / 2, w: w * scale, h: h * scale };
-    });
-}
-
-export interface Load { base: number; chance: number; things: readonly Placed[] }
-const logistic = (margin: number) => 1 / (1 + Math.exp(-margin));
-
-/** How many things have crossed the light. Each counts at once, with its middle. */
-export const countedAt = (things: readonly Placed[], passed: number) => things.filter((t) => t.x <= passed).length;
-
-/** The model's sum over the things that have crossed so far */
-export function chanceAfter({ base, chance, things }: Load, counted: number) {
-    if (counted >= things.length) return chance;
-    return logistic(things.slice(0, counted).reduce((sum, t) => sum + t.value, Math.log(base / (1 - base))));
-}
+/** How many facts have come through, each once its drawing has */
+export const throughAt = ({ slots, box }: Shape, passed: number) => slots.filter(({ x }) => x + box.w / 2 <= passed).length;

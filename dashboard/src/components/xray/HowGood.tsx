@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { facts, features } from '../../model';
 import { START } from './reading';
 
@@ -28,6 +28,8 @@ interface HowGoodProps {
 export const HowGood: React.FC<HowGoodProps> = ({ chance, aboutRef }) => {
     const [touched, setTouched] = useState<number>();
     const mine = chance === undefined ? undefined : bandOf(chance);
+    // A new suitcase shows its own column, whatever was touched before
+    useEffect(() => setTouched(undefined), [chance]);
     const band = touched ?? mine ?? 7;
 
     return (
@@ -71,14 +73,15 @@ export const HowGood: React.FC<HowGoodProps> = ({ chance, aboutRef }) => {
                         “Canceled” includes guests who never showed up.
                     </p>
                     <p>
-                        The number starts at the model’s average, {percent(START)}%, before it looks at anything. In the test {percent(heldOut.canceled / heldOut.count)}% really canceled.
-                        The model looks at 14 facts: {features.map((f) => f.label.toLowerCase()).join(', ')}. A suitcase names the days booked ahead and the three others that count most.
-                        “Everything else” is the sum of the other ten. Orange things push the number up, blue ones down. They come in three sizes: a lot, some, a little.
-                        Part way through, the number is only the sum so far. It is the chance of canceling, and above 50% counts as saying they will.
+                        The computer is a model that looks at {features.length} facts: {features.map((f) => f.label.toLowerCase()).join(', ')}.
+                        The scanner shows the days booked ahead and the three others that count most for that booking. The arrows say which way each one moves the chance of canceling.
+                        They do not add up to the number, because the other ten count too.
                     </p>
                     <p>
+                        Before a suitcase is in, the number is where the model starts, {percent(START)}%, before it looks at any fact. In the test {percent(heldOut.canceled / heldOut.count)}% really canceled. Above 50% counts as saying they will.
                         To the model, the second suitcase differs from the first only in the days booked ahead, and the fourth not at all from the third.
-                        In other ways they differ: the first two were at different hotels, which the model is not told. Another date gives you the model’s answer to a what-if, not what the guest would have done. Only the calendar is drawn anew for it, the number is the whole answer.
+                        In other ways they differ: the first two were at different hotels, which the model is not told.
+                        The four facts and their arrows belong to the booking as it was made, so they fade when you try another date. That gives you the model’s answer to a what-if, not what the guest would have done. It can go up and down on the way, as the model does.
                     </p>
                     <p>
                         The model does not know why anyone cancels, and it was not tested on bookings from a later time. Many of its surest answers are stays marked non-refundable:

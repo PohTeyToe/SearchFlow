@@ -11,7 +11,7 @@ export interface Reading {
     factors: ScoreFactor[];
 }
 
-/** The average the number starts from, there before the model is. A test holds it to the trees. */
+/** Where the model starts before it looks at any fact. It is there before the model is, and a test holds it to the trees. */
 export const START = 0.3658;
 
 export const logit = (p: number) => Math.log(p / (1 - p));
@@ -19,7 +19,7 @@ export const logit = (p: number) => Math.log(p / (1 - p));
 const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;
 
 /**
- * Under the thing itself: short, and in words nobody has to look up. The authors: transient means not part of a group
+ * Short, and in words nobody has to look up. The authors: transient means not part of a group
  * or contract, and a party is tied to at least one other booking.
  */
 const SHORT: Record<string, string> = {

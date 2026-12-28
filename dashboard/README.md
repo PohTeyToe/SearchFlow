@@ -47,7 +47,7 @@ The dashboard runs without a backend. The first page scores real held-out bookin
 
 | Page | Description |
 |------|-------------|
-| **Suitcases** (`/`) | 40 real past bookings on a belt, pulled through an X-ray by hand, and how good the model is |
+| **Suitcases** (`/`) | 40 real past bookings, dragged into a scanner one by one, and how good the model is |
 | **Dashboard** | The simulated week: funnel, latest events, top routes, users with a high demo score |
 | **Search Analytics** | Funnel for the week or by day, top queries, user segments |
 | **Users** | Demo scores in points based on idle days and unclicked searches, with search, segment and high-score filters |

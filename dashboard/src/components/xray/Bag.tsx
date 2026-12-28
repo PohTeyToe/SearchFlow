@@ -1,7 +1,6 @@
 import React from 'react';
 import { objectFor } from './objects';
-import { LABEL, type Placed, type Shape } from './contents';
-import { GuestsSticker, NightsSticker, PortugalSticker } from './stickers';
+import type { Fact, Shape } from './contents';
 
 /** Main, shade, trim. No orange or blue: those mean something here. */
 const COLORS = [
@@ -24,8 +23,8 @@ const handle = (w: number, style: Style) => {
 
 interface CaseProps { place: number; shape: Shape }
 
-/** What everyone can see: the case, and stickers with what the front desk knows */
-export const BagOutside = React.memo(({ place, shape, nights, guests }: CaseProps & { nights: number; guests: number }) => {
+/** What everyone can see */
+export const BagOutside = React.memo(({ place, shape }: CaseProps) => {
     const look = lookOf(place);
     const [main, shade, trim] = COLORS[look % COLORS.length];
     const style = STYLES[look % STYLES.length];
@@ -35,7 +34,6 @@ export const BagOutside = React.memo(({ place, shape, nights, guests }: CaseProp
     const bottom = y + height;
     const lid = y + height * 0.42;
     const straps = [x + width * 0.17, right - width * 0.17 - 28];
-    const standing = h > w;
 
     return (
         <svg className="bag" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
@@ -87,10 +85,6 @@ export const BagOutside = React.memo(({ place, shape, nights, guests }: CaseProp
             )}
             {/* Light from above */}
             <path d={`M${x + 28} ${y + 7}h${width - 56}`} stroke="#fff" strokeOpacity=".28" strokeWidth="4" strokeLinecap="round" />
-
-            <g transform={standing ? 'translate(228 150) rotate(-9) scale(1.25)' : 'translate(238 132) rotate(-9) scale(1.25)'}><PortugalSticker /></g>
-            <g transform={standing ? 'translate(108 268) rotate(7) scale(1.15)' : 'translate(366 120) rotate(7) scale(1.12)'}>{nights > 0 && <NightsSticker nights={nights} />}</g>
-            <g transform={standing ? 'translate(226 330) rotate(-4) scale(1.3)' : 'translate(290 230) rotate(-4) scale(1.2)'}>{guests > 0 && <GuestsSticker guests={guests} />}</g>
         </svg>
     );
 });
@@ -100,14 +94,31 @@ const ribs = ({ body: { x, width } }: Shape) => {
     return Array.from({ length: count }, (_, i) => x + (width / (count + 1)) * (i + 1));
 };
 
+/** One fact: its drawing, its name, and which way it moves the chance of canceling */
+const FactInside: React.FC<{ fact: Fact; shape: Shape; index: number; shown: boolean }> = ({ fact: { id, label, up }, shape: { slots, box, narrow, label: size }, index, shown }) => {
+    const { w, h, draw } = objectFor(id);
+    const scale = Math.min(box.w / w, box.h / h);
+    const { x, y } = slots[index];
+    const half = label.indexOf(' ', Math.ceil(label.length / 2) - 3);
+    const lines = narrow && label.length > 9 && half > 0 ? [label.slice(0, half), label.slice(half + 1)] : [label];
+    return (
+        <g data-fact={id} className={`xo item ${up ? 'up' : 'down'} ${shown ? '' : 'unseen'}`}>
+            <g transform={`translate(${x - (w * scale) / 2} ${y - (h * scale) / 2}) scale(${scale})`}>{draw}</g>
+            <path className="arrow" d="M0 13V-11M-9-3 0-12 9-3" transform={`translate(${x + (w * scale) / 2 + 16} ${y}) rotate(${up ? 0 : 180})`} />
+            {lines.map((text, i) => <text key={text} x={x} y={y + box.h / 2 + size * (1.15 + i * 1.12)} textAnchor="middle" fontSize={size}>{text}</text>)}
+        </g>
+    );
+};
+
 interface BagInsideProps extends CaseProps {
-    things?: readonly Placed[];
-    /** How many have crossed the light. They get their colour when they start to count. */
-    lit?: number;
+    facts?: Fact[];
+    /** How many have come through the scanner */
+    through?: number;
+    children?: React.ReactNode;
 }
 
 /** What the scanner sees: the outline of the same case, and in it what counts */
-export const BagInside = React.memo(({ place, shape, things = [], lit = Infinity }: BagInsideProps) => {
+export const BagInside = React.memo(({ place, shape, facts = [], through = Infinity, children }: BagInsideProps) => {
     const style = STYLES[lookOf(place) % STYLES.length];
     const { w, h, body } = shape;
     const { x, y, width, height } = body;
@@ -118,15 +129,8 @@ export const BagInside = React.memo(({ place, shape, things = [], lit = Infinity
                 <rect className="d0" {...body} rx={style === 'trunk' ? 18 : 34} />
                 <rect className="ln" x={x + 9} y={y + 9} width={width - 18} height={height - 18} rx={style === 'trunk' ? 11 : 26} />
             </g>
-            {things.map(({ id, value, label, x: tx, y: ty, w: tw, h: th }, i) => {
-                const object = objectFor(id);
-                return (
-                    <g key={id} data-thing={id} className={`xo item ${i >= lit ? '' : value >= 0 ? 'up' : 'down'}`}>
-                        <g className="thing" style={{ transform: `translate(${tx - tw / 2}px, ${ty - th / 2}px) scale(${tw / object.w})` }}>{object.draw}</g>
-                        {label && <text x={tx} y={ty + th / 2 + LABEL.gap} textAnchor="middle" fontSize={LABEL.size}>{label}</text>}
-                    </g>
-                );
-            })}
+            {facts.map((fact, i) => <FactInside key={fact.id} fact={fact} shape={shape} index={i} shown={i < through} />)}
+            {children}
         </svg>
     );
 });
