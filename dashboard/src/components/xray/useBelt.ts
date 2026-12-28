@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { clamp } from '../../utils';
+import { chanceAfter, countedAt, LYING, STANDING, type Load, type Shape } from './contents';
 import { showChance } from './reading';
-import { LYING, STANDING, type Placed, type Shape } from './pack';
 
 /** Everything in pixels, for the scene above the desk. The scan line stands still, and only the belt moves. */
 export function measure(width: number, height: number) {
@@ -10,7 +10,6 @@ export function measure(width: number, height: number) {
     const short = !phone && height < 520;
     /** The question on a line of its own above the number, where there is no room beside it */
     const stacked = compact && !short;
-    const gutter = clamp(width * 0.036, 16, 52);
     const line = Math.round(width * (phone ? 0.72 : 0.66));
     const belt = phone ? 18 : 30;
     /** Room above the bag for the number */
@@ -25,56 +24,41 @@ export function measure(width: number, height: number) {
     const digits = phone ? Math.min(100, line * 0.355) : Math.min(210, (bagTop - (stacked ? 95 : 0)) * 0.8);
     return {
         width, height, phone, compact, short, stacked, line, belt, floor, shape, unit, bag, bagTop, rest, digits,
-        /** What is left of the number for the line under the question */
-        beside: Math.round(line - gutter - (phone ? 12 : digits * 1.02 + (stacked ? 4 : 140))),
         /** From one bag to the next. While one is read, the next one stands just outside. */
         pitch: Math.round(line - rest + bag / 2 + (phone ? 12 : 26)),
     };
 }
 export type Size = ReturnType<typeof measure>;
 
-/** Belt position, in bags: at n, bag n lies fully read in the window. The first one starts part way in. */
-export const startOf = ({ line, bag, rest, pitch }: Size) => -(line - bag * 0.47 + bag / 2 - rest) / pitch;
+/** Belt position, in bags: at n, bag n lies in the window. At -1 the first one still waits in front of the light. */
+const WAITING = -1;
 /** How much of bag n is past the line, in its own units */
-export const passedAt = (pos: number, n: number, { line, bag, rest, pitch, unit }: Size) => (line - (rest + (n - pos) * pitch - bag / 2)) / unit;
+const passedAt = (pos: number, n: number, { line, bag, rest, pitch, unit }: Size) => (line - (rest + (n - pos) * pitch - bag / 2)) / unit;
 /** The bag whose number shows: the last one that has reached the line */
-export const bagAt = (pos: number, last: number, size: Size) => {
+const bagAt = (pos: number, last: number, size: Size) => {
     let n = clamp(Math.ceil(pos), 0, last);
-    while (n > 0 && passedAt(pos, n, size) < size.shape.inside.left * 0.5) n--;
+    while (n > 0 && passedAt(pos, n, size) < 8) n--;
     return n;
 };
+/** Everything in it has crossed the light */
+const through = (pos: number, n: number, size: Size) => passedAt(pos, n, size) >= size.shape.slots.at(-1)!.x;
 
-/** The bag to read next from here. One still on its way in comes first, one that has shown everything is done. */
+/** The bag to read next from here. One still on its way in comes first. */
 const after = (pos: number, last: number, size: Size) => {
     const n = bagAt(pos, last, size);
-    return passedAt(pos, n, size) >= size.shape.inside.right ? n + 1 : n;
+    return through(pos, n, size) ? n + 1 : n;
+};
+/** Once everything has crossed, a bag that is let go rolls the rest of the way in */
+const rollsIn = (pos: number, last: number, size: Size) => {
+    const n = bagAt(pos, last, size);
+    return pos < n && through(pos, n, size) ? n : undefined;
 };
 const before = (pos: number) => Math.ceil(pos - 0.1) - 1;
 
-/** Past this share a bag is as good as through. Let go here, it rolls the rest of the way, so no name stays cut in half. */
-const NEARLY = 0.85;
-const nearlyIn = (pos: number, last: number, size: Size) => {
-    const n = bagAt(pos, last, size);
-    return pos < n && passedAt(pos, n, size) >= size.shape.inside.right * NEARLY ? n : undefined;
-};
-
-export interface Load { base: number; chance: number; packed: readonly Placed[] }
-const logistic = (margin: number) => 1 / (1 + Math.exp(-margin));
-
-/** The model's sum so far. A thing counts by as much of it as has passed, so a slow hand sees it push. */
-export function chanceSoFar({ base, chance, packed }: Load, passed: number) {
-    let margin = Math.log(base / (1 - base));
-    let whole = true;
-    for (const { factor, x, w } of packed) {
-        const part = clamp((passed - (x - w / 2)) / w, 0, 1);
-        if (part < 1) whole = false;
-        margin += factor.value * part;
-    }
-    return whole ? chance : logistic(margin);
-}
-
 /** In bags per second. Anything slower is a hand that puts the bag somewhere. */
 const FAST = 0.75;
+/** As fast as the belt goes by itself: slow enough to see each thing cross the light */
+const CALM = 0.55;
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface BeltOptions {
@@ -87,7 +71,7 @@ interface BeltOptions {
     onRest: (pos: number) => void;
 }
 
-/** The belt as a thing with weight. A hand moves it one to one. Let go gently and it stays, throw it and it rolls on to the next bag. */
+/** The belt. A hand moves it one to one. Let go gently and it stays, throw it and it rolls on to the next bag. By itself it never moves. */
 export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions) {
     const stageRef = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState(() => measure(1440, 720));
@@ -95,21 +79,20 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
     const [index, setIndex] = useState(() => clamp(Math.round(from ?? 0), 0, last));
     const [current, setCurrent] = useState(index);
     const [read, setRead] = useState(false);
-    /** The number where the belt came to rest */
-    const [rested, setRested] = useState(base);
+    /** How many things of the current bag have crossed the light */
+    const [counted, setCounted] = useState(0);
     const [touched, setTouched] = useState(from !== undefined);
-    const b = useRef({ pos: from ?? -1, speed: 0, target: undefined as number | undefined, held: false, frame: 0, time: 0, shown: base, fresh: true, glow: 0, swing: 0, spin: 0, before: 0, ready: false });
+    const b = useRef({ pos: from ?? WAITING, speed: 0, target: undefined as number | undefined, held: false, frame: 0, time: 0, shown: base, fresh: true, leaving: false });
     const fresh = useRef({ loadOf, onRest });
     fresh.current = { loadOf, onRest };
 
     const paint = useCallback(() => {
         const stage = stageRef.current;
         if (!stage) return;
-        const { pos, shown, glow, swing } = b.current;
+        const { pos, shown } = b.current;
         const s = sizeRef.current;
         const x = -pos * s.pitch;
         stage.querySelectorAll<HTMLElement>('[data-row]').forEach((el) => { el.style.transform = `translate3d(${x}px,0,0)`; });
-        stage.querySelectorAll<HTMLElement>('[data-swing]').forEach((el) => { el.style.transform = `rotate(${swing.toFixed(2)}deg)`; });
         const roll = stage.querySelector<HTMLElement>('[data-roll]');
         if (roll) roll.style.transform = `translate3d(${(x % 90) - 90}px,0,0)`;
         const text = showChance(shown);
@@ -119,10 +102,6 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
             if (before.textContent !== sign) before.textContent = sign;
             if (digits.textContent !== text.slice(sign.length)) digits.textContent = text.slice(sign.length);
         });
-        const up = stage.querySelector<HTMLElement>('[data-beam=up]');
-        const down = stage.querySelector<HTMLElement>('[data-beam=down]');
-        if (up) up.style.opacity = clamp(glow, 0, 1).toFixed(2);
-        if (down) down.style.opacity = clamp(-glow, 0, 1).toFixed(2);
     }, []);
 
     const run = useCallback(() => {
@@ -136,13 +115,17 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
             if (now.held) {
                 now.speed *= 0.84;
             } else if (now.target !== undefined) {
-                // A heavy case on a motor: quick to start, soft to stop
-                now.speed += ((now.target - now.pos) * 52 - now.speed * 14) * dt;
+                // A heavy case on a motor: quick to start, calm on the way, soft to stop
+                const way = now.target - now.pos;
+                now.speed += (way * 52 - now.speed * 14) * dt;
+                const calm = CALM * Math.max(1, Math.abs(way));
+                if (Math.abs(now.speed) > calm) now.speed = Math.sign(now.speed) * Math.max(calm, Math.abs(now.speed) * Math.exp(-dt * 7));
                 now.pos += now.speed * dt;
                 if (Math.abs(now.target - now.pos) < 0.0008 && Math.abs(now.speed) < 0.01) {
                     now.pos = now.target;
                     now.speed = 0;
                     now.target = undefined;
+                    now.leaving = false;
                 }
             } else {
                 now.pos += now.speed * dt;
@@ -150,41 +133,29 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
                 if (Math.abs(now.speed) < 0.012) now.speed = 0;
             }
 
-            // The tag is a pendulum on the case
-            const moved = (now.pos - now.before) / dt;
-            now.before = now.pos;
-            now.spin += (-now.swing * 90 - now.spin * 5 + clamp(moved, -4, 4) * 260) * dt;
-            now.swing = clamp(now.swing + now.spin * dt, -38, 38);
-            if (reducedMotion()) now.swing = now.spin = 0;
-
             const n = bagAt(now.pos, last, s);
             const load = fresh.current.loadOf(n);
             const passed = passedAt(now.pos, n, s);
+            const crossed = load ? countedAt(load.things, passed) : 0;
             let settled = true;
             if (load) {
-                const wanted = chanceSoFar(load, passed);
+                const wanted = chanceAfter(load, crossed);
                 // After a reload the number is simply there
                 const old = now.fresh && from !== undefined ? wanted : now.shown;
                 now.fresh = false;
-                now.shown = old + (wanted - old) * (1 - Math.exp(-dt * 20));
-                const change = (now.shown - old) / dt;
-                now.glow += (clamp(change * 3, -1, 1) - now.glow) * (1 - Math.exp(-dt * 12));
+                now.shown = old + (wanted - old) * (1 - Math.exp(-dt * 12));
                 if (Math.abs(wanted - now.shown) < 0.0004) now.shown = wanted;
                 else settled = false;
-                if (Math.abs(now.glow) < 0.01) now.glow = 0;
-                else settled = false;
             }
-            const done = passed >= s.shape.inside.right;
             setCurrent(n);
-            setRead(done && !!load);
+            setCounted(crossed);
+            // On its way out after "Start over" a bag is not read again
+            setRead(!!load && !now.leaving && passed >= s.shape.w - 20);
             setIndex(clamp(Math.round(now.pos), 0, last));
             paint();
-            const still = !now.held && now.target === undefined && now.speed === 0 && settled && Math.abs(now.swing) < 0.05 && Math.abs(now.spin) < 0.5;
+            const still = !now.held && now.target === undefined && now.speed === 0 && settled;
             now.frame = still ? 0 : requestAnimationFrame(tick);
-            if (still) {
-                setRested(now.shown);
-                fresh.current.onRest(now.pos);
-            }
+            if (still) fresh.current.onRest(now.pos);
         };
         now.frame = requestAnimationFrame(tick);
     }, [from, last, paint]);
@@ -194,14 +165,14 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
         const now = b.current;
         const target = clamp(n, 0, last);
         setTouched(true);
-        now.held = false;
+        now.held = now.leaving = false;
         if (reducedMotion()) {
-            now.pos = now.before = target;
+            now.pos = target;
             now.speed = 0;
             now.target = undefined;
         } else {
             // A long way: skip the cases in between
-            if (Math.abs(target - now.pos) > 3) now.pos = now.before = target - 2.4 * Math.sign(target - now.pos);
+            if (Math.abs(target - now.pos) > 3) now.pos = target - 1.4 * Math.sign(target - now.pos);
             now.target = target;
         }
         run();
@@ -216,20 +187,19 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
     const nudge = useCallback((by: number) => {
         const now = b.current;
         setTouched(true);
-        const wanted = clamp((now.target ?? now.pos) + by, -1, last);
+        const wanted = clamp((now.target ?? now.pos) + by, WAITING, last);
         now.target = Math.abs(wanted - Math.round(wanted)) < 0.039 ? Math.round(wanted) : wanted;
         if (reducedMotion()) { now.pos = now.target; now.target = undefined; }
         run();
     }, [last, run]);
     const restart = useCallback(() => {
         const now = b.current;
-        const start = startOf(sizeRef.current);
         setTouched(false);
-        // Nothing that is still lying in the window counts as read any more
         setRead(false);
-        if (Math.abs(now.pos - start) > 2) now.pos = now.before = 1;
-        now.target = start;
-        if (reducedMotion()) { now.pos = now.before = start; now.target = undefined; }
+        now.leaving = true;
+        now.pos = Math.min(now.pos, 0);
+        now.target = WAITING;
+        if (reducedMotion()) { now.pos = WAITING; now.target = undefined; now.leaving = false; }
         run();
     }, [run]);
 
@@ -243,17 +213,6 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
                 sizeRef.current = measure(width, height);
                 setSize(sizeRef.current);
             }
-            const now = b.current;
-            if (!now.ready) {
-                now.ready = true;
-                if (from === undefined) {
-                    // The first case rolls in once, up to the line
-                    const start = startOf(sizeRef.current);
-                    now.pos = reducedMotion() ? start : start - 0.42;
-                    now.target = start;
-                }
-                now.before = now.pos;
-            }
             run();
         };
         fit();
@@ -265,7 +224,7 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
             cancelAnimationFrame(now.frame);
             now.frame = 0;
         };
-    }, [from, run]);
+    }, [run]);
     // Rows are new after a render, and so may be the numbers behind them
     useLayoutEffect(paint);
 
@@ -295,13 +254,13 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
         else {
             const landing = now.pos + speed * 0.13;
             const near = Math.round(landing);
-            now.target = Math.abs(landing - near) < 0.07 ? near : nearlyIn(landing, last, s);
+            now.target = Math.abs(landing - near) < 0.07 ? near : rollsIn(landing, last, s);
         }
         if (now.target !== undefined) now.target = clamp(now.target, 0, last);
         else if (now.pos > last) now.target = last;
         if (reducedMotion()) {
             // It is there at once, and nothing coasts
-            if (now.target !== undefined) now.pos = now.before = now.target;
+            if (now.target !== undefined) now.pos = now.target;
             now.target = undefined;
             now.speed = 0;
         }
@@ -311,6 +270,7 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
         onPointerDown: (e: React.PointerEvent) => {
             if (e.button !== 0 || drag.current || (e.target as Element).closest('[data-still]')) return;
             const now = b.current;
+            now.leaving = false;
             drag.current = { id: e.pointerId, x: e.clientX, pos: now.pos, at: e.clientX, time: e.timeStamp, moved: false, going: now.target, slow: now.pos };
             // A hand on a moving belt stops it
             if (Math.abs(now.speed) > 0.05) {
@@ -344,7 +304,7 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
             d.pos += by;
             const wanted = d.pos;
             // Past either end the belt gives a little and pulls back
-            now.pos = wanted < -1 ? -1 + (wanted + 1) * 0.25 : wanted > last ? last + (wanted - last) * 0.25 : wanted;
+            now.pos = wanted < WAITING ? WAITING + (wanted - WAITING) * 0.25 : wanted > last ? last + (wanted - last) * 0.25 : wanted;
             run();
         },
         onPointerUp: release,
@@ -355,5 +315,5 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
         },
     };
 
-    return { stageRef, size, index, current, read, rested, touched, hand, goTo, step, nudge, restart, wake: run, where };
+    return { stageRef, size, index, current, counted, read, touched, hand, goTo, step, nudge, restart, wake: run, where };
 }

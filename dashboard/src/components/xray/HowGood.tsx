@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { facts } from '../../model';
-import type { LastRead } from './Scanner';
+import { facts, features } from '../../model';
+import { START } from './reading';
 
 const bands = facts.calibration;
 export const bandOf = (chance: number) => Math.min(bands.length - 1, Math.floor(chance * 10));
@@ -19,15 +19,15 @@ const W = 26;
 const H = 21.5;
 
 interface HowGoodProps {
-    /** The bag that was read last */
-    read?: LastRead;
+    /** The chance of the real booking that was read last */
+    chance?: number;
     aboutRef: React.Ref<HTMLDetailsElement>;
 }
 
 /** Ten columns of ten suitcases. What the model said goes across, what really happened fills them up. */
-export const HowGood: React.FC<HowGoodProps> = ({ read, aboutRef }) => {
+export const HowGood: React.FC<HowGoodProps> = ({ chance, aboutRef }) => {
     const [touched, setTouched] = useState<number>();
-    const mine = read && bandOf(read.chance);
+    const mine = chance === undefined ? undefined : bandOf(chance);
     const band = touched ?? mine ?? 7;
 
     return (
@@ -35,7 +35,7 @@ export const HowGood: React.FC<HowGoodProps> = ({ read, aboutRef }) => {
             <div className="good-text">
                 <h2>When it says 70%, about 7 in 10 cancel.</h2>
                 <p>
-                    Checked on {n(heldOut.count)} bookings it had never seen. It was right about {percent(accuracy)}% of them.
+                    Checked on {n(heldOut.count)} bookings it had never seen. The computer was right about {percent(accuracy)}% of them.
                     Always answering “stayed” gets {percent(1 - heldOut.canceled / heldOut.count)}%.
                 </p>
             </div>
@@ -60,19 +60,25 @@ export const HowGood: React.FC<HowGoodProps> = ({ read, aboutRef }) => {
                         </button>
                     ))}
                 </div>
-                <figcaption>{trackRecord(band)}{read && band === mine && (read.real ? ' Your last suitcase is one of these.' : ' Your what-if lands here.')}</figcaption>
+                <figcaption>{trackRecord(band)}{band === mine && ' Your last suitcase is one of these.'}</figcaption>
             </figure>
             <details id="about" ref={aboutRef}>
                 <summary>About the bookings and the model</summary>
                 <div>
                     <p>
                         The {facts.sample.count} suitcases are real past bookings from a resort in the Algarve and a city hotel in Lisbon. The model never saw them in training.
-                        Six are picked examples: two pairs to compare, and its worst miss in each direction. The other {facts.sample.count - 6} are a random draw that mirrors the scores and outcomes of all {n(heldOut.count)} test bookings.
+                        The first six are picked examples: two pairs to compare, and its worst miss in each direction. The other {facts.sample.count - 6} are a random draw that mirrors the scores and outcomes of all {n(heldOut.count)} test bookings.
                         “Canceled” includes guests who never showed up.
                     </p>
                     <p>
-                        The number starts at what the model says before it looks at anything. Orange things push it up, blue ones down, and bigger ones push harder.
-                        While a suitcase is part way through, it is only the sum so far. Change a thing and you get the model’s answer to your own what-if, not what the guest would have done.
+                        The number starts at the model’s average, {percent(START)}%, before it looks at anything. In the test {percent(heldOut.canceled / heldOut.count)}% really canceled.
+                        The model looks at 14 facts: {features.map((f) => f.label.toLowerCase()).join(', ')}. A suitcase names the days booked ahead and the three others that count most.
+                        “Everything else” is the sum of the other ten. Orange things push the number up, blue ones down. They come in three sizes: a lot, some, a little.
+                        Part way through, the number is only the sum so far. It is the chance of canceling, and above 50% counts as saying they will.
+                    </p>
+                    <p>
+                        To the model, the second suitcase differs from the first only in the days booked ahead, and the fourth not at all from the third.
+                        In other ways they differ: the first two were at different hotels, which the model is not told. Another date gives you the model’s answer to a what-if, not what the guest would have done. Only the calendar is drawn anew for it, the number is the whole answer.
                     </p>
                     <p>
                         The model does not know why anyone cancels, and it was not tested on bookings from a later time. Many of its surest answers are stays marked non-refundable:

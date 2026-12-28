@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { BagInside } from '../xray/Bag';
 import { ObjectIcon } from '../xray/objects';
-import { LYING, packBag } from '../xray/pack';
+import { LYING, lay } from '../xray/contents';
 import { pushes } from '../xray/reading';
 import { Sum } from './Sum';
 import type { ScoreFactor } from '../../types';
@@ -15,13 +15,15 @@ interface ScoreBreakdownProps {
 }
 
 const points = (share: number) => Math.round(share * 100);
-/** Drawn area for a full score. 45 points, the most one rule can add, fill about a quarter of the case. */
-const AREA_PER_SCORE = 38000;
+/** 45 points, the most one rule can add, fill the place a thing has. The area stands for the points. */
+const sizeOf = (share: number) => Math.max(0.2, Math.min(1, Math.sqrt(Math.abs(share) / 0.45)));
+/** Two rules, two places */
+const PLACES = { ...LYING, box: { w: 170, h: 180 }, slots: [{ x: 135, y: 172 }, { x: 325, y: 172 }] };
 
 /** The demo score opened up: two things in a bag, the sum they make, and the same two as a list */
 export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({ factors, baseValue, finalScore, userId = '1' }) => {
     const [active, setActive] = useState<string>();
-    const packed = useMemo(() => packBag(factors, { area: AREA_PER_SCORE }).things, [factors]);
+    const packed = useMemo(() => lay(factors.map(({ feature, value }) => ({ id: feature, label: '', value })), PLACES, sizeOf), [factors]);
     const sorted = [...factors].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     const most = Math.max(0.01, ...sorted.map((f) => Math.abs(f.value)));
     const { up, down } = pushes(factors);
@@ -32,7 +34,7 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({ factors, baseVal
             <p className="breakdown-rule">
                 The score uses activity rules for the last 60 days. It is not a prediction of booking cancellation.
             </p>
-            <div className="screen"><BagInside place={parseInt(userId.replace(/\D/g, ''), 10) || 0} shape={LYING} packed={packed} active={active} onPick={setActive} /></div>
+            <div className="screen"><BagInside place={parseInt(userId.replace(/\D/g, ''), 10) || 0} shape={LYING} things={packed} /></div>
             <Sum
                 start={points(baseValue)}
                 up={points(up)}

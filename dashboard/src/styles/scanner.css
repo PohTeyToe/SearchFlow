@@ -1,9 +1,9 @@
 /* The first page: one belt, one line of light. Left of it the X-ray, right of it the hall. */
 .stage {
-  --xr-up: #ff8126; --xr-down: #4f97ff; --xr-shell: #86c8ba; --up-text: #ff9a52; --down-text: #82b4ff;
+  --xr-up: #ff8126; --xr-down: #4f97ff; --xr-shell: #86c8ba;
   --ink: #1d1016; --rose: #f39ab0; --rose-deep: #e07f98; --sun: #fbb9c8; --accent: #fff;
   /* The desk is at least this high, and taller when what is on it needs more */
-  --desk: 132px; --small-print: 45px;
+  --desk: 150px; --small-print: 45px;
   position: relative; overflow: clip;
   background: #05090b; color: #fff; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
 }
@@ -21,149 +21,95 @@
 .stage .row { position: absolute; width: 0; height: 0; will-change: transform; }
 .on-belt { position: absolute; bottom: 0; }
 .on-belt .bag { position: relative; }
-.tag-hang { position: absolute; margin-left: 0; }
-.tag-hang > div { transform-origin: 50% 0; will-change: transform; }
-.tag-hang .tag { display: block; width: 100%; height: auto; margin-left: -50%; margin-top: -6%; font-family: 'B612', system-ui, sans-serif; overflow: visible; }
-.hall .tag-paper { fill: #fffdf6; } .hall .tag text { fill: var(--ink); } .hall .tag-hole { fill: #c4b8a4; }
+.tag-hang { position: absolute; pointer-events: none; }
+.tag { display: block; width: 100%; height: auto; margin-left: -50%; margin-top: -6%; font-family: 'B612', system-ui, sans-serif; overflow: visible; }
+.tag-paper { fill: #fffdf6; } .tag text { fill: var(--ink); } .tag-hole { fill: #c4b8a4; }
 .tag-string { fill: none; stroke: #1d1016; stroke-width: 3; }
-.window .tag { color: var(--xr-shell); opacity: .5; }
-.window .tag-paper { fill: currentColor; fill-opacity: .08; stroke: currentColor; stroke-width: 1.6; }
-.window .tag text { fill: currentColor; } .window .tag-string { stroke: currentColor; } .window .tag-hole { fill: none; stroke: currentColor; stroke-width: 2; }
 
 .rubber { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; background: #17181c; box-shadow: inset 0 3px 0 #3c3e45, inset 0 -5px 0 #0a0b0d; }
 .rubber i { position: absolute; inset: 0 -180px 0 0; background: repeating-linear-gradient(90deg, transparent 0 86px, #33353c 86px 90px); will-change: transform; }
 
 .beam { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
-.beam::before, .beam i { content: ''; position: absolute; top: 0; bottom: 0; right: -2px; width: 90px; background: linear-gradient(270deg, #eafffb 0 4px, rgb(150 235 220 / .26) 4px, transparent 70%); }
-.beam i { opacity: 0; width: 170px; }
-.beam [data-beam=up] { background: linear-gradient(270deg, #fff 0 4px, rgb(255 129 38 / .62) 4px, transparent); }
-.beam [data-beam=down] { background: linear-gradient(270deg, #fff 0 4px, rgb(79 151 255 / .66) 4px, transparent); }
+.beam::before { content: ''; position: absolute; top: 0; bottom: 0; right: -2px; width: 90px; background: linear-gradient(270deg, #eafffb 0 4px, rgb(150 235 220 / .26) 4px, transparent 70%); }
 
 .number { position: absolute; display: flex; align-items: baseline; line-height: .82; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; transform: translateX(-50%); pointer-events: none; font-variant-numeric: tabular-nums; }
 .number small { font-size: .5em; letter-spacing: 0; margin-left: .06em; }
 .number b small { margin: 0; }
-.number-name { position: absolute; width: 7em; text-align: right; font-size: 17px; line-height: 1.2; color: #c9dedb; pointer-events: none; }
+.number-name { position: absolute; width: 7.6em; text-align: right; font-size: 17px; line-height: 1.2; color: #c9dedb; pointer-events: none; }
 
-.ask { position: absolute; left: var(--gutter); top: 74px; pointer-events: none; }
-.ask h1 { font-size: clamp(38px, 3.9vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
-.ask p { margin-top: 11px; font-size: 17px; line-height: 1.3; color: #c9dedb; }
-.short .ask { top: 58px; }
-.short .ask h1 { font-size: 32px; }
-.short .ask p { margin-top: 5px; font-size: 14.5px; }
-.stacked .ask { top: 58px; }
-.stacked .ask h1 { font-size: 46px; }
+.scene h1 { position: absolute; left: var(--gutter); top: 74px; font-size: clamp(38px, 3.9vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; pointer-events: none; }
+.short h1 { top: 58px; font-size: 32px; }
+.stacked h1 { top: 58px; font-size: 46px; }
+.phone h1 { top: 53px; font-size: clamp(24px, 7.9vw, 36px); }
+/* Beside the case that waits for it */
+.hint { position: absolute; right: 34px; width: 9em; text-align: right; font-size: clamp(22px, 2.4vw, 36px); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; transform: translateY(50%); pointer-events: none; }
+.phone .hint { right: 20px; }
 
-/* The two answers, tied to the handle, and what becomes of them */
-.answers, .answered { position: absolute; inset: 0; pointer-events: none; }
+/* The two answers, tied to the handle, and what became of them */
+.answers, .stamped { position: absolute; inset: 0; pointer-events: none; }
 .strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .strings line { stroke: #f2ead6; stroke-width: 2.5; }
-.stage .paper { position: absolute; display: grid; place-items: center; padding: 0; background: #fffdf6; color: var(--ink); font-weight: 700; line-height: 1; letter-spacing: -.02em; pointer-events: auto; cursor: grab; touch-action: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transition: transform .34s cubic-bezier(.3, 1.5, .5, 1); }
+.stage .paper { position: absolute; display: grid; place-items: center; padding: 0; background: #fffdf6; color: var(--ink); font-weight: 700; line-height: 1; letter-spacing: -.02em; pointer-events: auto; cursor: grab; touch-action: none; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transition: transform .25s cubic-bezier(.2, .8, .3, 1); }
 .stage .paper.canceled { padding-right: .6em; border-radius: 5px; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 34%, 100% 66%, calc(100% - 14px) 100%, 0 100%); }
 .stage .paper.stayed { padding-left: .6em; border-radius: 5px; clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 66%, 0 34%); }
 .stage .paper::after { content: ''; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #b9a98c; }
 .stage .paper.canceled::after { right: 5px; }
 .stage .paper.stayed::after { left: 5px; }
 .stage .paper.held { transition: none; cursor: grabbing; z-index: 2; }
-.answers .paper { animation: drop .45s cubic-bezier(.3, 1.5, .5, 1) backwards; }
-.answers .stayed { animation-delay: .07s; }
+.answers { animation: appear .3s backwards; }
 .answers .paper:focus-visible { outline: 0; background: var(--rose); }
 .answers .paper:focus-visible::before { content: ''; position: absolute; inset: 4px; border: 3px solid var(--ink); }
 @media (hover: hover) { .answers .paper:hover { background: #ffe9a8; } }
-.strings line { animation: appear .3s .1s backwards; }
-@keyframes drop { from { transform: translateY(-46px) rotate(9deg); opacity: 0; } }
 @keyframes appear { from { opacity: 0; } }
-.stage .answered .paper { pointer-events: none; }
-.answered .gone { opacity: 0; }
-.truth { position: absolute; display: grid; place-items: center; }
+.stage .stamped .paper { pointer-events: none; }
+.truth { position: absolute; left: 0; right: 0; display: grid; place-items: center; }
 .truth b { padding: .14em .4em .2em; border: .11em solid #fff; border-radius: .16em; background: #05090b; color: #fff; line-height: 1; letter-spacing: -.02em; transform: rotate(-4deg); }
-.now .mine { animation: tie .26s cubic-bezier(.2, .8, .4, 1) backwards; }
-.now .gone { animation: fall .55s cubic-bezier(.5, 0, .9, .6); }
-.now .truth b { animation: slam .3s .42s cubic-bezier(.6, 0, .9, .4) backwards; }
-/* The case takes the blow */
-.hit { animation: hit .32s .7s cubic-bezier(.2, .8, .4, 1); transform-origin: 50% 100%; }
-@keyframes tie { from { transform: translate(var(--x), var(--y)) rotate(8deg); } }
-@keyframes fall { from { opacity: 1; } 60% { opacity: 1; } to { transform: translateY(260px) rotate(38deg); opacity: 0; } }
-@keyframes slam { from { transform: rotate(-16deg) scale(2.7); opacity: 0; } 35% { opacity: 1; } }
-@keyframes hit { 0% { transform: none; } 25% { transform: scale(1.012, .972); } 60% { transform: scale(.997, 1.008); } }
+/* One after the other: the tag stays where it was let go, the stamp comes down, then the line below, then what to do next */
+.stamped .other { opacity: 0; animation: gone .25s; }
+.stamped .mine { opacity: 0; animation: gone .25s .4s backwards; }
+.now .truth b { animation: slam .28s .7s cubic-bezier(.6, 0, .9, .4) backwards; }
+.desk.now .say { animation: appear .3s 1.1s backwards; }
+.desk.now .later, .desk.now .next { animation: appear .3s 1.9s backwards; }
+@keyframes gone { from { opacity: 1; } }
+@keyframes slam { from { transform: rotate(-12deg) scale(2.2); opacity: 0; } 35% { opacity: 1; } }
 
-.desk { position: relative; display: grid; grid-template-columns: calc(var(--line) - 14px) minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 0 14px; min-height: var(--desk); padding: 12px var(--gutter) 10px 0; background: #0b0f12; cursor: default; touch-action: auto; }
-.tape-place { grid-row: 1 / 3; padding: 0 26px 0 var(--gutter); min-width: 0; }
-.tape-top > * { white-space: nowrap; }
-.tape-top { display: flex; align-items: baseline; gap: 8px 16px; font-size: 16px; }
-.tape-name { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 30px; }
-.tape-name select { position: absolute; inset: -6px -8px; width: calc(100% + 16px); opacity: 0; cursor: pointer; font-size: 16px; }
-.tape-name select:focus-visible ~ b { outline: 3px solid #fff; outline-offset: 5px; border-radius: 2px; }
-.tape-name svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
-.tape-effect { color: var(--up-text); }
-.down .tape-effect { color: var(--down-text); }
-.stage .tape-note { margin-top: 6px; font-size: 12.5px; color: #c9dedb; }
-.stretch { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-.stretch > button { flex: none; width: 36px; height: 44px; display: grid; place-items: center; }
-.stretch > button[aria-disabled=true] { opacity: .3; }
-.stretch svg { width: 18px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
-.strip { --grip: 26px; position: relative; flex: 1; height: 48px; color: var(--xr-up); }
-.down .strip { color: var(--xr-down); }
+
+/* What to do now, right below the case */
+.desk { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px clamp(28px, 5vw, 80px); min-height: var(--desk); padding: 14px var(--gutter) 16px; background: #0b0f12; cursor: default; touch-action: auto; }
+.say { grid-column: 1 / -1; align-self: start; min-height: 1.3em; font-size: 22px; line-height: 1.3; font-weight: 700; letter-spacing: -.015em; }
+.later label { display: block; margin-bottom: 4px; font-size: 16px; color: #c9dedb; font-variant-numeric: tabular-nums; }
+.stage .next, .stuck button { min-height: 50px; padding: 0 24px; border-radius: 6px; background: #fff; color: #0b0f12; font-size: 17px; font-weight: 700; white-space: nowrap; }
+@media (hover: hover) { .stage .next:hover { background: #ffe9a8; } }
+.stage .next:focus-visible { outline-offset: 3px; }
+
+.strip { --grip: 26px; position: relative; display: block; height: 48px; color: #f2ead6; }
 .strip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; appearance: none; -webkit-appearance: none; }
 /* Unseen, but as wide as the drawn grip, so both sit in the same place */
 .strip input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 48px; }
 .strip input::-moz-range-thumb { width: 26px; height: 48px; border: 0; }
-.pages { position: absolute; inset: 4px 0 4px; clip-path: inset(0 calc(100% - var(--grip) / 2 - var(--at) * (100% - var(--grip))) 0 0); background: currentColor; mask: linear-gradient(90deg, transparent 2px, #000 2px) 0 0 / calc(var(--page) * (100% - var(--grip))) 100%; -webkit-mask: linear-gradient(90deg, transparent 2px, #000 2px) 0 0 / calc(var(--page) * (100% - var(--grip))) 100%; }
-.tape.months .pages { --leaf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 57 40' preserveAspectRatio='none'%3E%3Cpath d='M2 10h54v30H2z' fill-opacity='.3'/%3E%3Cpath d='M2 3h54v9H2z'/%3E%3Cpath d='M13 0h5v8h-5zM40 0h5v8h-5z'/%3E%3Cpath d='M8 17h7v5H8zm12 0h7v5h-7zm12 0h7v5h-7zm12 0h7v5h-7zM8 25h7v5H8zm12 0h7v5h-7zm12 0h7v5h-7zm12 0h7v5h-7zM8 33h7v4H8zm12 0h7v4h-7zm12 0h7v4h-7z'/%3E%3C/svg%3E"); mask: var(--leaf) 0 0 / calc(var(--page) * (100% - var(--grip))) 100%; -webkit-mask: var(--leaf) 0 0 / calc(var(--page) * (100% - var(--grip))) 100%; }
+.pages { position: absolute; inset: 4px 0 4px; clip-path: inset(0 calc(100% - var(--grip) / 2 - var(--at) * (100% - var(--grip))) 0 0); background: currentColor; }
+.pages { --leaf: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 57 40' preserveAspectRatio='none'%3E%3Cpath d='M2 10h54v30H2z' fill-opacity='.3'/%3E%3Cpath d='M2 3h54v9H2z'/%3E%3Cpath d='M13 0h5v8h-5zM40 0h5v8h-5z'/%3E%3Cpath d='M8 17h7v5H8zm12 0h7v5h-7zm12 0h7v5h-7zm12 0h7v5h-7zM8 25h7v5H8zm12 0h7v5h-7zm12 0h7v5h-7zm12 0h7v5h-7zM8 33h7v4H8zm12 0h7v4h-7zm12 0h7v4h-7z'/%3E%3C/svg%3E"); mask: var(--leaf) 0 0 / calc(var(--page) * (100% - var(--grip))) 100%; -webkit-mask: var(--leaf) 0 0 / calc(var(--page) * (100% - var(--grip))) 100%; }
 .grip { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * (100% - var(--grip))); width: var(--grip); border-radius: 6px; background: #fff; }
 .grip::after { content: ''; position: absolute; inset: 15px 8px; border: solid #0b0f12; border-width: 0 2px; }
 .was { position: absolute; top: -2px; bottom: -2px; left: calc(var(--grip) / 2 + var(--was) * (100% - var(--grip))); border-left: 2px dashed #fff; }
-/* What the strip could still become, quietly */
+/* How far it can go, quietly */
 .pages.rail { clip-path: none; color: #fff; opacity: .15; }
-.pages, .grip { transition: clip-path .3s cubic-bezier(.2, .8, .3, 1), left .3s cubic-bezier(.2, .8, .3, 1), background-color .25s; }
-.held .pages, .held .grip { transition: none; }
 .strip:focus-within .grip { outline: 3px solid #fff; outline-offset: 3px; }
-.choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
-.many { display: block; margin-top: 5px; max-width: 100%; }
-.many option { color: #1d1016; }
-.nothing { display: block; padding-top: 12px; }
-.stage .choices button, .status button, .many { min-height: 42px; padding: 0 14px; border: 2px solid #fff; border-radius: 6px; font-size: 15px; font-weight: 700; color: #fff; background: none; }
-.stage .choices button[aria-pressed=true], .status button:hover { background: #fff; color: #0b0f12; }
-.status { display: flex; align-items: center; gap: 6px 14px; min-height: 44px; padding-left: 12px; font-size: 16px; line-height: 1.3; outline: 0; }
-
-.status p { text-wrap: balance; }
-.status span { color: #c9dedb; }
-.status button { flex: none; }
-.turn { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 14px; color: #c9dedb; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.turn button { min-width: 36px; height: 40px; display: grid; place-items: center; }
-.turn button[aria-disabled=true] { opacity: .3; }
-.turn svg { height: 17px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.turn .drawn { margin-left: 8px; }
-.turn .over { margin-left: auto; padding-left: 10px; text-decoration: underline; text-underline-offset: 4px; }
 .stuck { position: absolute; left: 0; top: 0; width: 66%; height: 70%; display: grid; place-content: center; justify-items: center; gap: 14px; }
 
-/* Narrower than a desk: one thing below the other */
-@media (max-width: 1099px) {
-  .stage { --desk: 150px; }
-  .desk { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; padding: 6px var(--gutter) 8px; }
-  .tape-place { grid-row: 1; grid-column: 1 / -1; padding: 0; min-height: 92px; }
-  .status { padding: 0; }
-  .turn .over { margin-left: 8px; }
-}
+.small-print { margin: 0; min-height: 45px; padding: 12px var(--gutter); background: #0b0f12; border-top: 1px solid #2a3135; color: #c9dedb; font-size: 13.5px; line-height: 1.45; }
+.small-print a, .small-print button { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.small-print button { margin-left: 14px; }
+
 @media (max-width: 759px) {
-  .stage { --desk: 182px; --small-print: 65px; }
-  .desk { grid-template-columns: minmax(0, 1fr); padding-bottom: 4px; }
-  .status { min-height: 42px; font-size: 14px; gap: 4px 10px; }
-  .status button { min-height: 40px; }
-  .turn .drawn { margin: 0 auto; }
-  .turn .over { margin: 0; padding: 0; }
-  .turn button { min-width: 32px; min-height: 44px; }
-  .turn button:first-child { margin-left: -8px; }
+  .stage { --desk: 186px; --small-print: 65px; }
+  .scene { min-height: 350px; }
+  .desk { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 7px; padding: 10px var(--gutter); }
+  .say { font-size: clamp(16px, 4.7vw, 18px); }
+  .later label { font-size: 15px; }
+  .stage .next { min-height: 48px; }
+  .number-name { font-size: 14px; }
 }
-/* What does not fit on the line drops below it and out of sight */
-.compact .tape-top { flex-wrap: wrap; height: 30px; overflow: hidden; gap: 12px; }
-.phone .ask { top: 53px; }
-.phone .ask h1 { font-size: clamp(24px, 7.9vw, 36px); }
-.phone .ask p { margin-top: 4px; font-size: 14px; line-height: 1.25; }
-.phone .number-name { font-size: 14px; width: 5em; }
-.phone .tape-top { font-size: 15px; gap: 12px 10px; }
-@media (max-width: 370px) { .turn, .phone .ask p { font-size: 13px; } }
-.small-print { margin: 0; min-height: 45px;  padding: 12px var(--gutter); background: #0b0f12; border-top: 1px solid #2a3135; color: #c9dedb; font-size: 13.5px; line-height: 1.45; }
-.small-print a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 
 /* How good it is: a staircase of suitcases */
 .good { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.15fr); gap: 40px clamp(36px, 7vw, 120px); align-items: start; padding: clamp(40px, 7vw, 96px) var(--gutter) 40px; background: var(--wall); color: var(--on-wall); --accent: currentColor; }

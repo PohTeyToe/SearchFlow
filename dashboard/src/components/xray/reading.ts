@@ -1,6 +1,5 @@
 import type { ScoreFactor } from '../../types';
 import { features, type BookingValues, type Explanation, type FeatureId } from '../../model';
-import { weekendNights } from './edits';
 
 /**
  * What the scanner shows for one booking. `value` of a factor is the model's own contribution in log-odds.
@@ -12,42 +11,40 @@ export interface Reading {
     factors: ScoreFactor[];
 }
 
-/** What the model says before it looks at anything. The number starts there while the model is still on its way. A test holds it to the trees. */
+/** The average the number starts from, there before the model is. A test holds it to the trees. */
 export const START = 0.3658;
 
 export const logit = (p: number) => Math.log(p / (1 - p));
 
-export const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;
+const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;
 
-/** The data's own shorthand, spelled out */
-const WORDS: Record<string, string> = {
-    'Online TA': 'Online travel agent',
-    'Offline TA/TO': 'Travel agent or tour operator',
-    'No Deposit': 'No deposit',
-    // The authors: transient means not part of a group or contract, and a party is tied to at least one other booking
-    Transient: 'Not in a group',
-    'Transient-Party': 'Linked to another booking',
-    Contract: 'On a contract',
-};
-export const showFact = (id: string, values: BookingValues) => {
-    if (id === 'weekend_stay_ratio') {
-        const nights = values.total_stay_nights;
-        return nights > 0 ? `${weekendNights(values)} of ${nights} night${nights === 1 ? '' : 's'}` : 'No nights';
-    }
-    const text = featureOf(id).show(values[id as FeatureId]);
-    return WORDS[text] ?? text;
-};
-
-/** Short enough to stand under the thing itself */
+/**
+ * Under the thing itself: short, and in words nobody has to look up. The authors: transient means not part of a group
+ * or contract, and a party is tied to at least one other booking.
+ */
 const SHORT: Record<string, string> = {
-    'Online travel agent': 'Online agent', 'Travel agent or tour operator': 'Tour operator', 'Linked to another booking': 'Linked booking',
+    'Online TA': 'Travel website', 'Offline TA/TO': 'Travel agency', Direct: 'Booked directly', Groups: 'Group booking',
+    Corporate: 'Company booking', Complementary: 'Free stay', Aviation: 'Airline booking', Undefined: 'Unknown',
+    Transient: 'Not in a group', 'Transient-Party': 'Linked booking', Contract: 'On a contract', Group: 'In a group',
+    'No Deposit': 'No deposit', 'Non Refund': 'Non-refundable', Refundable: 'Refundable',
 };
 export const shortFact = (id: string, values: BookingValues) => {
-    if (id === 'adr') return `€${Math.round(values.adr)}`;
-    if (id === 'previous_cancellations') return `${values.previous_cancellations} canceled`;
-    if (id === 'previous_bookings_not_canceled') return `${values.previous_bookings_not_canceled} kept`;
-    const text = showFact(id, values);
-    return SHORT[text] ?? text;
+    const value = values[id as FeatureId];
+    if (typeof value === 'string') return SHORT[value] ?? value;
+    const count = (noun: string, many = `${noun}s`) => `${value} ${value === 1 ? noun : many}`;
+    switch (id) {
+        case 'lead_time': return value === 0 ? 'Same day' : `${count('day')} ahead`;
+        case 'total_stay_nights': return count('night');
+        case 'adr': return `€${Math.round(value)} a night`;
+        case 'is_repeated_guest': return value ? 'Been here before' : 'First visit';
+        case 'previous_cancellations': return value ? 'Canceled before' : 'Never canceled';
+        case 'previous_bookings_not_canceled': return value ? 'Stayed before' : 'No past stays';
+        case 'booking_changes': return count('change');
+        case 'total_of_special_requests': return count('special request');
+        case 'days_in_waiting_list': return `${count('day')} waiting`;
+        case 'guests_total': return count('guest');
+        default: return `${Math.round(value * 100)}% weekend`;
+    }
 };
 
 export const toReading = ({ base, chance, contributions }: Explanation): Reading => ({
@@ -70,14 +67,6 @@ export function pushes(factors: ScoreFactor[]) {
         else down -= value;
     }
     return { up, down };
-}
-
-/** Size in a word. One unit of log-odds is a lot: it takes an even chance to 73%. */
-export function effect(value: number): string {
-    const size = Math.abs(value);
-    const how = size >= 1 ? 'a lot' : size >= 0.35 ? 'clearly' : size >= 0.1 ? 'a little' : 'hardly';
-    const verb = value >= 0 ? 'aises it' : 'owers it';
-    return how === 'hardly' ? `Hardly ${value >= 0 ? 'r' : 'l'}${verb}` : `${value >= 0 ? 'R' : 'L'}${verb} ${how}`;
 }
 
 /** A chance is never certain, however far it rounds */

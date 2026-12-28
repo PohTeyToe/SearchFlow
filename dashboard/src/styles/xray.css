@@ -1,6 +1,5 @@
 /* Suitcases and what the scanner sees in them */
 .bag { display: block; width: 100%; height: auto; overflow: visible; font-family: 'B612', system-ui, sans-serif; }
-.bag .mono { font-family: 'B612 Mono', ui-monospace, monospace; }
 
 .xo { color: var(--xr-shell); overflow: visible; }
 .xo.up { color: var(--xr-up); }
@@ -15,7 +14,6 @@
 .xo .ring { fill-opacity: 0; stroke-width: 5; }
 .xo .gear { fill: none; stroke: currentColor; stroke-opacity: .8; stroke-width: 4; stroke-dasharray: 3.4 3.4; }
 .xo .coin { fill-opacity: .55; stroke-opacity: 1; stroke-width: 2; }
-.xo .zip { fill: none; stroke: currentColor; stroke-opacity: .7; stroke-width: 5; stroke-dasharray: 2 3; }
 .xo.shell { opacity: .5; }
 
 /* Small, beside a label: fewer rays get through, so the shape stays readable */
@@ -24,7 +22,7 @@
 .xo.icon .ln { stroke-width: 3; stroke-opacity: .95; }
 .xo.icon .thin { stroke-opacity: 0; }
 
-.item { cursor: pointer; transition: opacity .16s, color .25s; }
-.item .touch { fill: transparent; }
-.thing { transition: transform .34s cubic-bezier(.3, 1.2, .5, 1); }
-.thing-name { fill: currentColor; font-weight: 700; transition: transform .34s cubic-bezier(.3, 1.2, .5, 1); }
+/* Grey until it has crossed the light, then in the colour of what it does */
+.item { transition: color .15s; }
+.item text { fill: currentColor; font-weight: 700; }
+.thing { transition: transform .25s cubic-bezier(.2, .8, .3, 1); }
