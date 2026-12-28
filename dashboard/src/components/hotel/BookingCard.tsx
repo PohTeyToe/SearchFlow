@@ -3,7 +3,7 @@ import { explain, facts, type Explanation } from '../../model';
 import { clamp } from '../../utils';
 import { twinOf, type Guest, type Nights, type Place } from './night';
 import { aboutGuest, howMany, inHundred, whatHappened, whyOf } from './words';
-import type { Rect } from './painter';
+import { LOW, type Rect } from './painter';
 import { room, seedOf } from './sprites';
 
 /** The room behind the window. Dark means that nobody came, as everywhere on this page. */
@@ -73,7 +73,8 @@ export const BookingCard: React.FC<CardProps> = ({ guest, place, from, nights, t
             const W = box.clientWidth, H = box.clientHeight, wide = el.offsetWidth, tall = el.offsetHeight, right = x + w + 18;
             const left = W < 700 ? (W - wide) / 2 : right + wide < W - 12 ? right : Math.max(12, x - 18 - wide);
             el.style.left = `${left}px`;
-            const top = clamp(W < 700 ? (y > H / 2 ? y - tall - 14 : y + h + 14) : y - tall * 0.35, 60, Math.max(60, H - tall - 14));
+            const least = H < LOW ? 8 : 60, edge = H < LOW ? 8 : 14;
+            const top = clamp(W < 700 ? (y > H / 2 ? y - tall - 14 : y + h + 14) : y - tall * 0.35, least, Math.max(least, H - tall - edge));
             el.style.top = `${top}px`;
             return [left, top];
         };
@@ -99,13 +100,14 @@ export const BookingCard: React.FC<CardProps> = ({ guest, place, from, nights, t
     const band = facts.calibration[Math.floor(inHundred(guest.risk) / 10)];
     const alike = other && inHundred(other.risk) === inHundred(guest.risk);
     const risks = other && [guest, other].map((g) => inHundred(g.risk)).sort((a, b) => b - a);
-    const same = alike ? 'Same risk' : 'Nearly the same risk';
+    const far = risks && risks[0] - risks[1] > 1;
+    const step = far ? `The closest one that ${guest.came ? 'never came' : 'came'}` : `${alike ? 'Same' : 'Nearly the same'} risk, but they ${guest.came ? 'never came' : 'came'}`;
     const first = guest.came ? guest : other;
     const second = guest.came ? other : guest;
 
     return (
         <div
-            className={`booking ${guest.came || twin ? '' : 'dark-room'}`} ref={card} role="dialog" aria-label={twin ? 'Two bookings with the same risk' : 'One booking'} tabIndex={-1}
+            className={`booking ${guest.came || twin ? '' : 'dark-room'}`} ref={card} role="dialog" aria-label={!twin ? 'One booking' : alike ? 'Two bookings with the same risk' : `Two bookings, ${risks?.join(' and ')} in 100`} tabIndex={-1}
         >
             <button type="button" className="shut" onClick={onClose} aria-label="Close"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="2.6" /></svg></button>
             {twin && first && second ? (
@@ -120,7 +122,7 @@ export const BookingCard: React.FC<CardProps> = ({ guest, place, from, nights, t
                         ))}
                     </div>
                     <div className="said">
-                        <p className="big">{alike ? `To the model, both had a ${inHundred(guest.risk)} in 100 chance of canceling.` : `To the model, ${risks?.join(' and ')} in 100.${risks && risks[0] - risks[1] > 1 ? ` In its test, nobody above ${risks[1]} came.` : ''}`}</p>
+                        <p className="big">{alike ? `To the model, both had a ${inHundred(guest.risk)} in 100 chance of canceling.` : `To the model, ${risks?.join(' and ')} in 100.${far ? ` In its test, nobody above ${risks[1]} came.` : ''}`}</p>
                         <p>It can’t know about one booking. {howMany(band)}</p>
                         <button type="button" className="step" onClick={() => onTwin(false)}>Back to the booking</button>
                     </div>
@@ -137,11 +139,11 @@ export const BookingCard: React.FC<CardProps> = ({ guest, place, from, nights, t
                         {answer && (
                             <label className="try-date">
                                 <span>Try another date</span>
-                                <input type="range" min={0} max={400} value={Math.min(400, days)} aria-valuetext={`Booked ${days} days ahead`} onChange={(e) => setDays(Number(e.target.value))} />
+                                <input type="range" min={0} max={Math.max(400, guest.values.lead_time)} value={days} aria-valuetext={`Booked ${days} days ahead`} onChange={(e) => setDays(Number(e.target.value))} />
                             </label>
                         )}
                         <ul>{why?.map((line) => <li key={line}>{line}</li>)}</ul>
-                        {other && <button type="button" className="step" onClick={() => onTwin(true)}>{`${same}, but they ${guest.came ? 'never came' : 'came'}`}</button>}
+                        {other && <button type="button" className="step" onClick={() => onTwin(true)}>{step}</button>}
                     </div>
                 </>
             )}

@@ -33,8 +33,20 @@
 .bar.over > button { color: #fff; }
 @font-face { font-family: 'Hotel'; src: url('@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2') format('woff2'); font-display: swap; }
 
+/* Less motion gives everything a very short transition (index.css). Here it would leave things a frame behind their new place. */
+@media (prefers-reduced-motion: reduce) { .stage, .stage *, .stage *::before { transition-property: none !important; } }
+
 /* A phone on its side */
-@media (max-height: 599px) and (orientation: landscape) { .stage { height: max(100svh, 430px); } }
+@media (max-height: 599px) and (orientation: landscape) { .stage { height: max(100svh, 300px); } }
+.stage[data-low] .tale { top: 54px; }
+.stage[data-low] .tale h1 { font-size: clamp(17px, calc(var(--room) * .072), 30px); }
+.stage[data-low] .line { margin-top: 6px; min-height: 2.3em; font-size: clamp(15px, calc(var(--room) * .054), 21px); }
+.stage[data-low] .hands { margin-top: 7px; gap: 6px; }
+.stage[data-low] .hands button { min-height: 44px; padding: 0 14px; font-size: 14.5px; }
+.stage[data-low] .note { bottom: 5px; font-size: 12px; }
+.stage[data-low] .booking { z-index: 7; max-height: calc(100% - 16px); }
+/* The text passes beside the button that closes the card, not below it */
+.stage[data-low] .said { padding-right: 52px; }
 
 /* One booking, opened: its window, large */
 .booking { position: absolute; z-index: 5; width: min(390px, calc(100% - 24px)); max-height: calc(100% - 74px); overflow: auto; border: 6px solid #fff8ea; background: #ffd66b; color: #231a3a; transform-origin: 0 0; --accent: #231a3a; outline: 0; }
@@ -49,7 +61,7 @@
 .booking .big { margin-top: 12px; font-size: 19px; line-height: 1.22; font-weight: 700; font-variant-numeric: tabular-nums; }
 .booking ul { margin: 12px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.35; }
 .booking li + li { margin-top: 3px; }
-.booking .shut { position: absolute; z-index: 1; right: 0; top: 0; display: grid; place-items: center; width: 46px; height: 46px; background: #fff8ea; color: #231a3a; }
+.booking .shut { position: sticky; z-index: 1; top: 0; display: grid; place-items: center; width: 46px; height: 46px; margin: 0 0 -46px auto; background: #fff8ea; color: #231a3a; }
 .booking .step { margin-top: 14px; min-height: 46px; padding: 0 16px; border-radius: 3px; background: #231a3a; color: #fff; font-size: 15.5px; font-weight: 700; }
 .booking.dark-room .step { background: #ffd66b; color: #231a3a; }
 .try-date { display: block; margin-top: 10px; font-size: 14px; }

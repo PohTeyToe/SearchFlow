@@ -34,6 +34,13 @@ interface Round { kind: Kind; night: number; sold: number; again?: boolean; quic
 export const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const same = (a: Place, b: Place) => a.at === b.at && (a.at === 'room' ? a.room === (b as typeof a).room : a.at === 'street' ? a.spot === (b as typeof a).spot : a.at === 'stack' ? a.slot === (b as typeof a).slot : true);
 
+/** How long the way into a room takes, and the way outside */
+const INSIDE = 620;
+const OUTSIDE = 820;
+const LONG_AGO = 1e5;
+/** A slow frame. Whoever sets off in it arrives that much later. */
+const FRAME = 50;
+
 /** One figure is one booking and needs one room, however many people it is for */
 const bookings = (n: number) => `${n} booking${n === 1 ? '' : 's'}`;
 const rooms = (n: number) => `${n} room${n === 1 ? '' : 's'}`;
@@ -49,6 +56,14 @@ export function compared(e: Ending, o: Ending, sold: number): string {
     if (e.dark && o.dark) return `${now} instead of ${o.dark}.`;
     const would = o.outside ? `left ${bookings(o.outside)} outside` : o.dark ? `left ${rooms(o.dark)} dark` : 'filled every room';
     return `${now}. Selling ${sold} would have ${would}.`;
+}
+
+/** How a night ends. Everything that is seen then follows from these: the windows, whoever is outside and the sentence. */
+export interface Picture {
+    night: number;
+    sold: number;
+    /** Sold by the model, and this is the number it is compared with */
+    beside?: number;
 }
 
 /**
@@ -70,7 +85,8 @@ export class Film {
     paused = false;
     /** Without motion: straight to how each night ends */
     still = false;
-    model = false;
+    /** The model sells, and this is the number it is compared with */
+    private beside?: number;
     /** What the visitor pulled the roof to */
     mine?: number;
     line = '';
@@ -99,6 +115,11 @@ export class Film {
     get end() { return endOf(this.night, this.sold); }
     /** The round after this one, so that it can be got ready */
     get ahead() { const { night, sold } = this.script(this.round + 1); return { night: this.nights[night] ?? firstNight, sold }; }
+    get model() { return this.beside !== undefined; }
+    /** How this night ends, whatever is still on its way */
+    get picture(): Picture { return { night: this.index, sold: this.sold, beside: this.beside }; }
+    /** The same for the number on the sign at this moment. The model is only done when all are sold. */
+    get moment(): Picture { return { night: this.index, sold: this.shown, beside: this.shown === this.sold ? this.beside : undefined }; }
     get resting() { return this.todo.length === 0; }
 
     // ---- the script ----
@@ -138,7 +159,6 @@ export class Film {
         this.waiting = (n > 1 || this.mine !== undefined) && !this.nights.length && !this.alone;
         if (this.waiting) return;
         const round = this.script(n);
-        if (round.kind === 'model') this.model = n >= 3;
         this.begin(round);
     }
 
@@ -147,12 +167,10 @@ export class Film {
         this.index = round.night;
         this.night = this.nights[round.night] ?? firstNight;
         this.sold = sold;
+        this.beside = kind === 'model' ? this.mine ?? USUAL : undefined;
+        if (this.still) { this.put(this.picture); return; }
         this.plan = settle(this.night, sold);
-        this.todo = [];
-        this.bus = undefined;
-        this.scan = undefined;
-        this.counted = undefined;
-        if (this.still) { this.finish(); this.say(this.lastLine(round)); return; }
+        this.clear();
 
         const e = this.end;
         const first = kind === 'plain';
@@ -211,17 +229,18 @@ export class Film {
             const gap = Math.min(80, 2000 / here.length) * pace;
             here.forEach((i, k) => {
                 const out = this.plan[i].at === 'street';
-                if (out && (k === 0 || this.plan[here[k - 1]].at !== 'street')) { t += 300; this.in(t + k * gap - 60, () => this.say('Now the house is full.')); }
-                this.in(t + k * gap, () => this.go(i, this.plan[i], out ? 820 : 620));
+                // Full is when the last one is in. Only then do the others go outside.
+                if (out && (k === 0 || this.plan[here[k - 1]].at !== 'street')) { t += k ? INSIDE - gap + FRAME + 60 : 300; this.in(t + k * gap - 60, () => this.say('Now the house is full.')); }
+                this.in(t + k * gap, () => this.go(i, this.plan[i], out ? OUTSIDE : INSIDE));
                 // A whole row has gone, so everybody above comes down one, and the roof with them
                 if ((k + 1) % ROW === 0) this.in(t + k * gap + 90, () => this.lower(here, k + 1));
             });
             t += here.length * gap;
             this.in(t + 60, () => { this.target = 0; });
-            t += e.outside ? 700 : 420;
+            t += (e.outside ? OUTSIDE : INSIDE) + FRAME - gap;
         }
 
-        this.in(t, () => { if (e.dark) this.counted = this.now; this.say(first ? `${rooms(e.dark)} stay dark.` : this.lastLine(round)); });
+        this.in(t, () => { if (e.dark) this.counted = this.now; this.say(this.sentence()); });
         const said = t;
         t += first ? 1300 : round.doubt ? 2100 : round.quick ? 1250 : 1400;
         const more = this.moral(round);
@@ -229,14 +248,12 @@ export class Film {
         this.leave(more ? said + 700 : t - 500, t);
     }
 
-    /** What the round showed */
-    private lastLine({ kind }: Round): string {
+    /** What this night showed. It follows from the picture alone, so it is the same however one gets there. */
+    private sentence(): string {
         const e = this.end;
-        if (this.still && kind !== 'model') return `${this.sold} sold, ${e.never} canceled. ${ending(e)}`;
-        if (kind !== 'model') return ending(e);
-        const other = this.mine ?? USUAL;
-        const o = endOf(this.night, other);
-        return compared(e, o, other);
+        if (this.beside !== undefined) return compared(e, endOf(this.night, this.beside), this.beside);
+        if (this.still) return `${this.sold} sold, ${e.never} canceled. ${ending(e)}`;
+        return this.sold === ROOMS && e.dark > 1 ? `${rooms(e.dark)} stay dark.` : ending(e);
     }
     /** The sentence worth knowing */
     private moral({ kind, doubt }: Round): string | undefined {
@@ -273,12 +290,17 @@ export class Film {
         if (!this.held) return;
         this.held = false;
         this.target = 0;
+        this.say(this.sentence());
         this.afterHand(1800);
     }
     /** One more or one less, without lifting anything */
     step(by: number) {
-        this.sell(Math.min(MOST, Math.max(ROOMS, this.shown + by)));
-        this.target = this.still ? 0 : this.sold - ROOMS;
+        const n = Math.min(MOST, Math.max(ROOMS, this.shown + by));
+        this.mine = n;
+        if (this.still) { this.put({ night: this.index, sold: n }); return; }
+        this.sell(n);
+        this.say(this.sentence());
+        this.target = this.sold - ROOMS;
         this.in(1200, () => { this.target = 0; });
         this.afterHand(3200);
     }
@@ -289,12 +311,9 @@ export class Film {
     }
 
     private sell(n: number) {
-        this.model = false;
+        this.beside = undefined;
         this.mine = n;
-        this.todo = [];
-        this.bus = undefined;
-        this.scan = undefined;
-        this.counted = undefined;
+        this.clear();
         this.sold = n;
         this.plan = settle(this.night, n);
         if (this.sky.to !== 1) this.light(1, 500);
@@ -316,7 +335,6 @@ export class Film {
     /** The same night again, sold by the model or not */
     choose(model: boolean) {
         this.held = false;
-        this.model = model;
         if (this.waiting) { this.waiting = false; this.index = FIRST_NIGHT; }
         const mine = this.mine ?? USUAL;
         this.begin(model ? { kind: 'model', night: this.index, sold: modelSells(this.night), again: true } : { kind: 'same', night: this.index, sold: mine, quick: true, again: true });
@@ -325,28 +343,49 @@ export class Film {
         if (!model) this.mine = mine;
     }
 
-    /** Straight to the end of a night, for a booking that is opened from its address and for less motion */
-    finish() {
+    // ---- the settled picture ----
+    /** Whatever was going on is over */
+    private clear() {
         this.todo = [];
-        this.light(1, 1);
-        this.now += 1;
-        this.roof = this.target = 0;
-        this.actors = this.plan.map((to, i): Actor => ({ guest: this.night[i], to: to.at === 'nowhere' ? (i < ROOMS ? { at: 'room', room: i } : { at: 'nowhere' }) : to, since: 0, takes: 0, dim: 0, gone: to.at === 'nowhere' ? -1e5 : undefined }));
-        this.counted = -1e5;
-        this.sign(this.sold);
+        this.bus = undefined;
+        this.scan = undefined;
+        this.counted = undefined;
     }
-    /** Opens on this night, at its end */
-    show(night: number, sold = USUAL) {
-        this.round = Math.max(this.round, 5);
+    /**
+     * Puts up how a night ends, at once and from nothing, so that nobody is left from what was played before. The only
+     * way to a picture that is not played: from an address, after Back and Forward, in another size and without motion.
+     */
+    private put({ night, sold, beside }: Picture) {
+        this.clear();
+        this.held = false;
+        this.roof = this.target = this.speed = 0;
+        this.sky = { from: 1, to: 1, since: this.now, takes: 1 };
         this.index = night;
-        this.night = this.nights[night];
-        this.sold = sold;
-        this.model = false;
+        this.night = this.nights[night] ?? firstNight;
+        this.sold = Math.min(MOST, Math.max(ROOMS, sold));
+        // The model sells one number and no other
+        this.beside = beside !== undefined && this.sold === modelSells(this.night) ? Math.min(MOST, Math.max(ROOMS, beside)) : undefined;
         this.plan = settle(this.night, this.sold);
-        this.finish();
-        this.say(ending(this.end));
-        if (!this.still) this.leave(2200, 3000);
+        this.actors = this.plan.map((to, i): Actor => ({
+            guest: this.night[i], since: this.now, takes: 0, dim: 0,
+            to: to.at === 'nowhere' && i < ROOMS ? { at: 'room', room: i } : to,
+            gone: to.at === 'nowhere' ? -LONG_AGO : undefined,
+        }));
+        this.counted = -LONG_AGO;
+        this.sign(this.sold);
+        this.say(this.sentence());
+        // The film goes on from there
+        if (!this.still && !this.waiting) this.leave(2200, 3000);
     }
+    /** A picture from an address. The opening rounds are not needed any more. */
+    show(picture: Picture) {
+        this.round = Math.max(this.round, 5);
+        this.waiting = false;
+        if (picture.beside !== undefined && picture.beside !== USUAL) this.mine = picture.beside;
+        this.put(picture);
+    }
+    /** Whatever is under way comes to its end at once. Beside an open booking it is the picture of its address. */
+    settle() { if (this.round >= 0) this.put(this.paused ? this.moment : this.picture); }
 
     // ---- moving ----
     private in(ms: number, run: () => void) { this.todo.push({ at: this.at + ms, run }); }

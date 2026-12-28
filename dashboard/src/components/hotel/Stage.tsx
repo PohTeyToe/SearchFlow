@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
-import { Film } from './film';
+import { Film, type Picture } from './film';
 import { loadNights, MOST, ROOMS, USUAL, type Nights } from './night';
 import { move, Painter, type Eye, type Rect } from './painter';
 
@@ -8,9 +8,10 @@ export interface Opened { index: number; from: Rect; film: Film }
 interface StageProps {
     /** The booking that is open, as "night-place" */
     booking?: string;
-    /** How many were sold when it was opened */
+    /** How many were sold when it was opened, and what the model was compared with if it sold them */
     sold?: number;
-    onOpen: (id: string, sold: number) => void;
+    beside?: number;
+    onOpen: (id: string, picture: Picture) => void;
     onClose: () => void;
     onNights: (nights: Nights) => void;
     /** Where the open booking is on the screen */
@@ -18,11 +19,13 @@ interface StageProps {
 }
 
 /** The hotel. It plays by itself, and anybody can take the roof, a window or the model at any moment. */
-export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, onNights, children }) => {
+export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onClose, onNights, children }) => {
     const still = useReducedMotion();
     const scene = useRef<HTMLDivElement>(null);
     const stage = useRef<HTMLElement>(null);
     const roof = useRef<HTMLDivElement>(null);
+    const hands = useRef<HTMLDivElement>(null);
+    const note = useRef<HTMLParagraphElement>(null);
     const [, draw] = useState(0);
     const film = useRef<Film>();
     film.current ??= new Film(() => draw((n) => n + 1));
@@ -36,11 +39,11 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
 
     // The picture, one frame after the other, as long as somebody can see it
     useLayoutEffect(() => {
-        f.still = still;
         const box = stage.current!;
         // Without a canvas the words and the controls still tell it
         let p: Painter | undefined;
         try { p = painter.current = new Painter(scene.current!); } catch { p = undefined; }
+        let W = 0, H = 0;
         let frame = 0, last = 0, seen = true, here = true, shown = -1;
         const place = () => {
             if (shown !== f.shown) roof.current!.setAttribute('aria-valuenow', String(shown = f.shown));
@@ -63,9 +66,16 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
             if (seen && !document.hidden && !stepped()) frame = requestAnimationFrame(tick);
         };
         const fit = () => {
+            const w0 = box.clientWidth, h0 = box.clientHeight;
+            // In another size everybody would be somewhere else on the way. So the night is over at once.
+            if (W && (w0 !== W || h0 !== H)) { pull.current = undefined; eye.current.hover = -1; f.settle(); }
+            W = w0; H = h0;
             if (!p) return;
-            const { wide, text: room, road } = p.layout(box.clientWidth, box.clientHeight, devicePixelRatio, f.still);
+            // Below the hotel there is as much room as the buttons and the small print need
+            const under = 12 + hands.current!.offsetHeight + 7 + note.current!.offsetHeight + 8;
+            const { wide, low, text: room, road } = p.layout(W, H, devicePixelRatio, Math.ceil(under));
             box.toggleAttribute('data-wide', wide);
+            box.toggleAttribute('data-low', low);
             box.style.setProperty('--room', `${room}px`);
             box.style.setProperty('--road', `${road}px`);
             const { w, h } = p.grip(f);
@@ -82,7 +92,7 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
         const handle = roof.current!, keep = (e: TouchEvent) => e.preventDefault();
         handle.addEventListener('touchstart', keep, { passive: false });
         const size = new ResizeObserver(fit);
-        size.observe(box);
+        for (const el of [box, hands.current!, note.current!]) size.observe(el);
         const view = new IntersectionObserver(([e]) => { seen = e.intersectionRatio > 0.1; run(); }, { threshold: 0.1 });
         view.observe(box);
         document.addEventListener('visibilitychange', run);
@@ -90,13 +100,12 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
         void document.fonts?.load('40px Hotel').then(() => { if (here) fit(); });
         run();
         return () => { here = false; cancelAnimationFrame(frame); p?.remove(); handle.removeEventListener('touchstart', keep); size.disconnect(); view.disconnect(); document.removeEventListener('visibilitychange', run); };
-        // Without motion there is one button more, and it needs its place
-    }, [f, still]);
+    }, [f]);
 
     // Without motion every night stands still at its end
     useEffect(() => {
         f.still = still;
-        if (!f.paused) f.start(still ? 1 : 0);
+        if (f.paused) f.settle(); else f.start(still ? 1 : 0);
     }, [f, still]);
     useEffect(() => {
         let here = true;
@@ -107,26 +116,37 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
     // A booking opens where it is. From an address it opens on its own night.
     const [night, place] = (booking ?? '').split('-').map(Number);
     const ready = booking !== undefined && place < MOST && nights?.nights[night]?.[place] !== undefined;
+    // What was opened by hand is on stage already, and stays as it is
+    const onStage = useRef<string>();
     useLayoutEffect(() => {
-        // The same number as when it was opened, also for whoever gets the link. Whoever is open was sold a room.
-        const then = Math.min(MOST, Math.max(ROOMS, place + 1, sold || USUAL));
-        if (ready && (f.index !== night || f.sold !== then)) f.show(night, then);
+        const name = ready ? nameOf(booking!, sold, beside) : undefined;
+        // Any other way to a booking puts up the picture it was opened in. Whoever is open was sold a room.
+        if (name && name !== onStage.current) f.show({ night, sold: Math.max(place + 1, sold ?? USUAL), beside });
+        onStage.current = name;
         f.paused = ready;
         eye.current.open = ready ? place : -1;
         draw((n) => n + 1);
-    }, [f, ready, night, place, sold]);
+    }, [f, ready, booking, night, place, sold, beside]);
 
     const at = (e: React.PointerEvent | React.MouseEvent) => {
         const r = stage.current!.getBoundingClientRect();
         return painter.current?.hit(f, e.clientX - r.left, e.clientY - r.top) ?? -1;
     };
-    const open = (i: number) => { if (i >= 0 && f.night[i]) onOpen(f.night[i].id, f.sold); };
-    const byHand = () => setSaid(f.line);
+    const open = (i: number) => {
+        if (i < 0 || !f.night[i]) return;
+        const { id } = f.night[i], { moment } = f;
+        onStage.current = nameOf(id, moment.sold, moment.beside);
+        onOpen(id, moment);
+    };
+    // The number is on the sign for whoever sees it
+    const spoken = () => (f.line.startsWith(`${f.shown} sold`) ? f.line : `${f.shown} sold. ${f.line}`);
+    const byHand = () => setSaid(spoken());
 
     const roofKeys = (e: React.KeyboardEvent) => {
         const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10, Home: -MOST, End: MOST }[e.key];
         if (!by) return;
         e.preventDefault();
+        if (booking) onClose();
         f.step(by);
     };
     const houseKeys = (e: React.KeyboardEvent) => {
@@ -143,7 +163,7 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
         }
     };
 
-    const opened: Opened | undefined = ready ? {
+    const opened: Opened | undefined = ready && f.index === night ? {
         index: place, film: f,
         from: painter.current?.around(f, place) ?? { x: 0, y: 0, w: 1, h: 1 },
     } : undefined;
@@ -164,7 +184,7 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
             <div className="tale">
                 <h1>Why hotels sell more rooms than they have</h1>
                 <p className="line">{f.line}</p>
-                <div className="hands">
+                <div className="hands" ref={hands}>
                     <button type="button" aria-pressed={f.model} onClick={() => { if (booking) onClose(); f.choose(!f.model); byHand(); }}>
                         {f.model ? 'Without the model' : 'Let the model guess who cancels'}
                     </button>
@@ -173,7 +193,7 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
             </div>
             <div
                 ref={roof} className="roof" tabIndex={0} role="slider" aria-label="Rooms sold" aria-orientation="vertical"
-                aria-valuemin={ROOMS} aria-valuemax={MOST} aria-valuenow={f.shown} aria-valuetext={`${f.shown} sold. ${f.line}`}
+                aria-valuemin={ROOMS} aria-valuemax={MOST} aria-valuenow={f.shown} aria-valuetext={spoken()}
                 onPointerDown={(e) => { e.preventDefault(); if (booking) onClose(); e.currentTarget.setPointerCapture(e.pointerId); pull.current = { y: e.clientY, roof: f.roof, moved: false }; }}
                 onPointerMove={(e) => {
                     const p = pull.current;
@@ -186,13 +206,14 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, onOpen, onClose, on
                 onPointerCancel={() => { if (pull.current?.moved) f.letGo(); pull.current = undefined; }}
                 onKeyDown={roofKeys}
             />
-            <p className="note">Each figure is one real booking, for one room. The nights are invented. <a href="#yours">Try your own hotel</a></p>
+            <p className="note" ref={note}>Each figure is one real booking, for one room. The nights are invented. <a href="#yours">Try your own hotel</a></p>
             <p className="sr-only" aria-live="polite">{said}</p>
             {opened && children?.(opened)}
         </section>
     );
 };
 
+const nameOf = (booking: string, sold?: number, beside?: number) => `${booking} ${sold} ${beside}`;
 /** Who sleeps in this room now, or −1 */
 const inRoom = (f: Film, room: number) => f.actors.findIndex((a) => a && a.gone === undefined && a.to.at === 'room' && a.to.room === room);
 /** A recorder or a measurement moves the clock itself */

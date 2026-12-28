@@ -31,8 +31,16 @@ afterEach(() => { cleanup(); window.matchMedia = originalMatchMedia; });
 
 const inBed = (f: Film) => f.actors.filter((a) => a && a.gone === undefined && a.to.at === 'room');
 const outside = (f: Film) => f.actors.filter((a) => a && a.gone === undefined && a.to.at === 'street');
+/** What is seen of a night that is over: who is in which window, who is outside, the sign, the sentence and the button */
+const seen = (f: Film) => ({
+    windows: inBed(f).map((a) => `${(a!.to as { room: number }).room}: ${a!.guest.id}`).sort(),
+    outside: outside(f).map((a) => `${(a!.to as { spot: number }).spot}: ${a!.guest.id}`).sort(),
+    stack: f.actors.filter((a) => a && a.gone === undefined && a.to.at === 'stack').length,
+    aboard: f.actors.filter((a) => a?.seat !== undefined).length,
+    bus: f.bus, dark: Math.round(f.dark), roof: Math.round(f.roof), sold: f.shown, line: f.line, model: f.model,
+});
 /** Lets the film run in steps of one frame */
-const run = (f: Film, until: () => boolean, most = 20_000) => { let t = 0; while (!until()) { f.tick(16); t += 16; if (t > most) throw new Error(`Still "${f.line}" after ${most} ms`); } return t; };
+const run = (f: Film, until: () => boolean, most = 30_000) => { let t = 0; while (!until()) { f.tick(16); t += 16; if (t > most) throw new Error(`Still "${f.line}" after ${most} ms`); } return t; };
 
 describe('the nights', () => {
     it('are thirty times 220 real bookings, with the risk that the model in this repository gives them', () => {
@@ -235,7 +243,7 @@ describe('the film', () => {
         expect([f.line, outside(f).length]).toEqual(['159 sold, 39 canceled. 20 bookings have no room.', 20]);
         f.step(-10);
         f.tick(16);
-        expect(f.line).toBe('149 sold: 11 bookings outside.');
+        expect(f.line).toBe('149 sold, 38 canceled. 11 bookings have no room.');
         expect(outside(f)).toHaveLength(endOf(all.nights[9], 149).outside);
     });
 
@@ -295,6 +303,39 @@ describe('the film', () => {
         expect(compared(e(0, 0), e(0, 0), 159)).toBe('Every room full, the same as with 159 sold.');
     });
 
+    it('says that the house is full when the last one is in, and never before', () => {
+        for (const first of [2, 3, 4, 5]) {
+            const f = start();
+            run(f, () => f.round === first && f.line === 'Now the house is full.', 90_000);
+            const there = inBed(f).filter((a) => !a!.from || f.now - a!.since >= a!.takes);
+            expect(there).toHaveLength(ROOMS);
+        }
+    });
+
+    it('comes to the same settled picture from the middle of anything', () => {
+        for (const round of [0, 1, 2, 3, 4, 5, 9]) {
+            const played = start();
+            run(played, () => played.round === round && played.resting === false && played.counted !== undefined || played.round === round && played.end.outside > 0 && /(no room|instead of \d+|dark|outside)\.$/.test(played.line) && !!played.bus === false && outside(played).length === played.end.outside, 120_000);
+            for (let t = 0; t < 850 && !played.bus; t += 16) played.tick(16);
+            played.bus = undefined;
+            const expected = seen(played);
+            for (const wait of [0, 300, 1200, 2500, 4000, 6000, 7600]) {
+                const f = start();
+                run(f, () => f.round === round, 120_000);
+                for (let t = 0; t < wait && f.round === round; t += 16) f.tick(16);
+                // As the painter does it: some are on the bus already
+                if (f.bus) outside(f).slice(0, 2).forEach((a) => { a!.seat = f.bus!.riders.length; f.bus!.riders.push(a!); });
+                if (f.round !== round) continue;
+                f.settle();
+                expect(seen(f)).toEqual(expected);
+                const linked = start();
+                run(linked, () => linked.round === 2 && !!linked.bus, 60_000);
+                linked.show(f.picture);
+                expect(seen(linked)).toEqual(expected);
+            }
+        }
+    });
+
     it('fits everybody it ever sells to under the roof', () => {
         expect((MOST - ROOMS) % ROW).toBe(0);
     });
@@ -352,12 +393,12 @@ describe('the first page', { timeout: 20_000 }, () => {
         calm();
         await open('/');
         const roof = screen.getByRole('slider', { name: 'Rooms sold' });
-        await waitFor(() => expect(roof).toHaveAttribute('aria-valuetext', '159 sold. 159 sold, 62 canceled. 3 rooms dark, nobody outside.'));
+        await waitFor(() => expect(roof).toHaveAttribute('aria-valuetext', '159 sold, 62 canceled. 3 rooms dark, nobody outside.'));
         fireEvent.keyDown(roof, { key: 'ArrowUp' });
         expect(roof).toHaveAttribute('aria-valuenow', '160');
         fireEvent.keyDown(roof, { key: 'Home' });
         expect(roof).toHaveAttribute('aria-valuenow', '100');
-        expect(roof).toHaveAttribute('aria-valuetext', '100 sold. 100 sold: 38 rooms dark.');
+        expect(roof).toHaveAttribute('aria-valuetext', '100 sold, 38 canceled. 38 rooms dark, nobody outside.');
         fireEvent.click(screen.getByRole('button', { name: 'Let the model guess who cancels' }));
         expect(await screen.findByRole('button', { name: 'Without the model' })).toHaveAttribute('aria-pressed', 'true');
         expect(roof).toHaveAttribute('aria-valuenow', '165');
@@ -400,6 +441,100 @@ describe('the first page', { timeout: 20_000 }, () => {
         await open('/?booking=3-20&sold=9999');
         await screen.findByRole('dialog', { name: 'One booking' });
         expect(screen.getByRole('slider', { name: 'Rooms sold' })).toHaveAttribute('aria-valuenow', '180');
+    });
+
+    it('puts up the same settled picture after playing, a reload, Back, Forward and another size', async () => {
+        const sizes: (() => void)[] = [];
+        const { ResizeObserver: Watch } = window;
+        let width = 1440;
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
+        window.ResizeObserver = class { constructor(run: () => void) { sizes.push(run); } observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+        type Hotel = { film: Film; step: (ms: number) => void };
+        const hotel = () => (window as unknown as { hotel: Hotel }).hotel;
+        const play = (until: (f: Film) => boolean) => act(() => { const { film, step } = hotel(); for (let i = 0; i < 9000 && !until(film); i++) step(16); expect(until(film)).toBe(true); });
+        const card = () => screen.findByRole('dialog', { name: 'One booking' });
+        const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        try {
+            // With the model, and compared with another number than usual
+            await open('/#step');
+            await waitFor(() => expect(hotel().film.nights).toHaveLength(30));
+            play((f) => f.line === '20 bookings have no room.');
+            act(() => { hotel().film.pull(50); hotel().film.letGo(); });
+            fireEvent.click(screen.getByRole('button', { name: 'Let the model guess who cancels' }));
+            play((f) => f.line === '4 bookings outside instead of 12.');
+            const played = seen(hotel().film);
+            expect(played).toMatchObject({ sold: 141, model: true, aboard: 0, bus: undefined });
+
+            fireEvent.keyDown(screen.getByRole('group', { name: /^The hotel/ }), { key: 'Enter' });
+            await card();
+            const { pathname, search } = window.location;
+            expect(search).toBe(`?booking=${hotel().film.night[0].id}&sold=141&instead=150`);
+            expect(seen(hotel().film)).toEqual(played);
+
+            width = 390;
+            act(() => sizes.forEach((run) => run()));
+            expect(seen(hotel().film)).toEqual(played);
+
+            // Back closes it and the film goes on. Forward comes in the middle of another night, with its bus.
+            act(() => window.history.back());
+            await closed();
+            play((f) => f.index !== 9 && !!f.bus);
+            act(() => window.history.forward());
+            await card();
+            expect(seen(hotel().film)).toEqual(played);
+
+            // Back from another page
+            fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+            fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+            await screen.findByRole('heading', { name: 'Settings' });
+            act(() => window.history.back());
+            await card();
+            expect(seen(hotel().film)).toEqual(played);
+
+            cleanup();
+            await open(`${pathname}${search}#step`);
+            await card();
+            expect(seen(hotel().film)).toEqual(played);
+        } finally {
+            window.ResizeObserver = Watch;
+            vi.restoreAllMocks();
+        }
+    });
+
+    it('writes the number on the sign into the address, also while more are being sold', async () => {
+        await open('/#step');
+        const { film, step } = (window as unknown as { hotel: { film: Film; step: (ms: number) => void } }).hotel;
+        await waitFor(() => expect(film.nights).toHaveLength(30));
+        act(() => { while (!(film.round === 2 && film.shown === 107)) step(16); });
+        fireEvent.keyDown(screen.getByRole('group', { name: /^The hotel/ }), { key: 'Enter' });
+        await screen.findByRole('dialog', { name: 'One booking' });
+        expect(window.location.search).toBe('?booking=9-0&sold=107');
+        const { search } = window.location;
+        cleanup();
+        await open(`/${search}#step`);
+        await screen.findByRole('dialog', { name: 'One booking' });
+        expect((window as unknown as { hotel: { film: Film } }).hotel.film.shown).toBe(107);
+    });
+
+    it('closes a booking when the roof is moved by key, and tells the two risks of a far twin', async () => {
+        calm();
+        await open('/?booking=3-163&sold=180');
+        await screen.findByText('They came, but every room was taken.');
+        fireEvent.keyDown(screen.getByRole('slider', { name: 'Rooms sold' }), { key: 'Home' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(window.location.search).toBe('');
+        expect(screen.getByRole('slider', { name: 'Rooms sold' })).toHaveAttribute('aria-valuenow', '100');
+        cleanup();
+        await open('/?booking=0-14&twin');
+        expect(await screen.findByRole('dialog', { name: 'Two bookings, 99 and 92 in 100' })).toBeInTheDocument();
+        cleanup();
+        // The slider holds the date of the booking itself, also when that is more than a year away
+        const n = all.nights[3].findIndex((g, i) => i < ROOMS && g.values.lead_time > 400);
+        const night = n < 0 ? all.nights.findIndex((list) => list.slice(0, ROOMS).some((g) => g.values.lead_time > 400)) : 3;
+        const place = all.nights[night].findIndex((g) => g.values.lead_time > 400);
+        await open(`/?booking=${night}-${place}`);
+        const date = await screen.findByRole('slider', { name: 'Try another date' });
+        expect(date).toHaveValue(String(all.nights[night][place].values.lead_time));
     });
 
     it('says once that each figure is one booking', async () => {

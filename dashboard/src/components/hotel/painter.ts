@@ -4,6 +4,8 @@ import { ease, ROW, type Actor, type Film, type From } from './film';
 import { MOST, ROOMS, type Guest } from './night';
 import { C, coach, INK, LIT, number, PALE, person, roof, roofMargin, scenery, sheet, walls, windowIn, type House, type Pen } from './sprites';
 
+/** Lower than this, a screen is a phone on its side */
+export const LOW = 500;
 export interface Rect { x: number; y: number; w: number; h: number }
 const mid = (a: Rect, b: Rect, p: number): Rect => ({ x: a.x + (b.x - a.x) * p, y: a.y + (b.y - a.y) * p, w: a.w + (b.w - a.w) * p, h: a.h + (b.h - a.h) * p });
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -109,18 +111,17 @@ export class Painter {
         Object.assign(canvas.style, { left: `${x}px`, top: `${y}px`, width: `${canvas.width / this.S}px`, height: `${canvas.height / this.S}px` });
     }
 
-    /** Text stands beside the hotel, or above it on a narrow screen. Returns where it may go. */
-    layout(W: number, H: number, ratio: number, still = false) {
+    /** Text stands beside the hotel, or above it on a narrow screen. Returns where it may go. `under` is what it needs below the hotel then. */
+    layout(W: number, H: number, ratio: number, under: number) {
         this.W = W; this.H = H; this.S = Math.min(ratio || 1, 2);
-        const wide = this.wide = W >= 700 && W > H * 0.95;
-        const u = this.unit = wide ? clamp(H / 900, 0.5, 1.2) : clamp(H / 1000, 0.62, 1);
-        // Without motion there are two buttons
-        const road = wide ? 50 * u : still ? 162 : 106, ground = wide ? 76 * u : 52 * u, head = wide ? 14 * u : 176;
+        const wide = this.wide = W > H * 0.95 && (W >= 700 || H < 600), low = H < LOW && wide;
+        const u = this.unit = low ? H / 860 : wide ? clamp(H / 900, 0.5, 1.2) : clamp(H / 1000, 0.62, 1);
+        const road = low ? (W < 660 ? 40 : 28) : wide ? 50 * u : under, ground = wide ? 76 * u : 52 * u, head = wide ? 14 * u : 176;
         this.pave = wide ? 62 * u : 50 * u;
-        this.roofH = wide ? 92 * u : 58 * u;
-        this.gripH = wide ? 44 * u : 32 * u;
+        this.roofH = low ? 32 : wide ? 92 * u : 58 * u;
+        this.gripH = low ? 24 : wide ? 44 * u : 32 * u;
         const flex = H - road - this.pave - ground - this.roofH - this.gripH - head, share = 0.96;
-        const rowH = clamp(flex / (10 + 4 * share), 13, 60);
+        const rowH = clamp(flex / (10 + 4 * share), low ? 9 : 13, 60);
         this.stackH = rowH * share;
         const w = Math.min(wide ? W * 0.41 : W - 40, rowH * (wide ? 15 : 16));
         const winH = rowH * (wide ? 0.66 : 0.68), winW = Math.min(w / 10 * (wide ? 0.52 : 0.66), winH * 1.15);
@@ -152,7 +153,7 @@ export class Painter {
         this.seaAt = [0, px(this.horizon - 74 * u)];
         this.lay(this.sea, ...this.seaAt, wide ? this.left + 70 * u : 1, wide ? this.ground - this.seaAt[1] - 20 * u : 1);
         // In front: beside, over and below the hotel
-        const across = this.left > 60 ? [0, px(this.left - m - 12), px(this.left + w + m + 12), W] : [0, W], low = px(this.ground - 2.5 * this.tall()), down = [0, this.pileAt[1], px(this.top + 6), px(this.top + 5 * rowH), low, px(this.ground + this.pave + 16 * u)];
+        const across = this.left > 60 ? [0, px(this.left - m - 12), px(this.left + w + m + 12), W] : [0, W], near = px(this.ground - 2.5 * this.tall()), down = [0, this.pileAt[1], px(this.top + 6), px(this.top + 5 * rowH), near, px(this.ground + this.pave + 16 * u)];
         this.tiles = [];
         for (let j = 0; j < down.length - 1; j++) for (let i = 0; i < across.length - 1; i++) {
             const tile = { pen: pencil(), busy: 0, x: across[i], y: down[j], w: across[i + 1] - across[i], h: down[j + 1] - down[j] };
@@ -168,7 +169,7 @@ export class Painter {
         this.shadow = this.nobody();
         this.ready = [];
         this.ride = undefined;
-        return { wide, text: this.left - 34, road };
+        return { wide, low, text: this.left - 34, road };
     }
 
     // ---- where things are ----
@@ -390,7 +391,12 @@ export class Painter {
         const g = this.night;
         g.setTransform(this.S, 0, 0, this.S, 0, 0);
         g.globalCompositeOperation = 'destination-over'; g.fillStyle = PALE;
-        for (let i = 0; i < 34; i++) { const s = i % 5 ? 1.5 : 2.6; g.fillRect((i * 397.3) % W, (i * 211.7) % (this.horizon * 0.8), s, s); }
+        for (let i = 0; i < 34; i++) {
+            const s = i % 5 ? 1.5 : 2.6, sky = this.horizon * 0.8;
+            // On a small sky the first would stand in rows
+            if (H < LOW) g.fillRect(((i * 0.7549) % 1) * W, ((i * 0.5698) % 1) * sky, s, s);
+            else g.fillRect((i * 397.3) % W, (i * 211.7) % sky, s, s);
+        }
         g.globalCompositeOperation = 'source-over';
     }
     /** The light of the day, and what hangs in the air */
