@@ -12,6 +12,9 @@ export interface Reading {
     factors: ScoreFactor[];
 }
 
+/** What the model says before it looks at anything. The number starts there while the model is still on its way. A test holds it to the trees. */
+export const START = 0.3658;
+
 export const logit = (p: number) => Math.log(p / (1 - p));
 
 export const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { facts } from '../../model';
+import type { LastRead } from './Scanner';
 
 const bands = facts.calibration;
 export const bandOf = (chance: number) => Math.min(bands.length - 1, Math.floor(chance * 10));
@@ -18,15 +19,15 @@ const W = 26;
 const H = 21.5;
 
 interface HowGoodProps {
-    /** The score of the bag that was read last */
-    chance?: number;
+    /** The bag that was read last */
+    read?: LastRead;
     aboutRef: React.Ref<HTMLDetailsElement>;
 }
 
 /** Ten columns of ten suitcases. What the model said goes across, what really happened fills them up. */
-export const HowGood: React.FC<HowGoodProps> = ({ chance, aboutRef }) => {
+export const HowGood: React.FC<HowGoodProps> = ({ read, aboutRef }) => {
     const [touched, setTouched] = useState<number>();
-    const mine = chance === undefined ? undefined : bandOf(chance);
+    const mine = read && bandOf(read.chance);
     const band = touched ?? mine ?? 7;
 
     return (
@@ -59,7 +60,7 @@ export const HowGood: React.FC<HowGoodProps> = ({ chance, aboutRef }) => {
                         </button>
                     ))}
                 </div>
-                <figcaption>{trackRecord(band)}{band === mine && ' Your last suitcase is one of these.'}</figcaption>
+                <figcaption>{trackRecord(band)}{read && band === mine && (read.real ? ' Your last suitcase is one of these.' : ' Your what-if lands here.')}</figcaption>
             </figure>
             <details id="about" ref={aboutRef}>
                 <summary>About the bookings and the model</summary>
@@ -76,6 +77,8 @@ export const HowGood: React.FC<HowGoodProps> = ({ chance, aboutRef }) => {
                     <p>
                         The model does not know why anyone cancels, and it was not tested on bookings from a later time. Many of its surest answers are stays marked non-refundable:
                         {' '}{n(nonRefund.heldOut.canceled)} of {n(nonRefund.heldOut.count)} in the test were canceled.
+                        That mark was worked out afterwards from the payments, for stays paid in full before arrival or before they were canceled.
+                        Booking changes and time on the waiting list may also only be known later than the day of booking.
                     </p>
                     <p>
                         Data: <a href={source.url}>{source.title}</a> by {source.authors}, <a href={source.licenseUrl}>{source.license}</a>, by way of <a href={source.csv}>TidyTuesday</a>. {source.changes}

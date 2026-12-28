@@ -48,6 +48,7 @@ const Stretch: React.FC<StretchProps> = ({ label, text, min, max, page, value, o
     const letGo = (e: React.PointerEvent) => {
         const f = finger.current;
         finger.current = undefined;
+        e.currentTarget.parentElement!.classList.remove('held');
         if (!f) return;
         if (e.type === 'pointercancel') onChange(f.start);
         // Lifted before it went anywhere sideways: a tap sets the value, a swipe up or down was meant for the page
@@ -59,6 +60,7 @@ const Stretch: React.FC<StretchProps> = ({ label, text, min, max, page, value, o
         <div className="stretch" style={{ '--at': at(value), '--was': at(original), '--page': page / (max - min) } as React.CSSProperties}>
             <button type="button" onClick={() => step(-1)} aria-disabled={value <= min} aria-label={`Less: ${label}`}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12" /></svg></button>
             <span className="strip">
+                <i className="pages rail" aria-hidden="true" />
                 <i className="pages" aria-hidden="true" />
                 {value !== original && <i className="was" aria-hidden="true" />}
                 <i className="grip" aria-hidden="true" />
@@ -71,7 +73,7 @@ const Stretch: React.FC<StretchProps> = ({ label, text, min, max, page, value, o
                     step={1}
                     value={value}
                     onChange={(e) => set(Number(e.target.value))}
-                    onPointerDown={(e) => { finger.current = { x: e.clientX, y: e.clientY, start: value, waiting: e.pointerType === 'touch' }; }}
+                    onPointerDown={(e) => { e.currentTarget.parentElement!.classList.add('held'); finger.current = { x: e.clientX, y: e.clientY, start: value, waiting: e.pointerType === 'touch' }; }}
                     onPointerMove={(e) => {
                         const f = finger.current;
                         if (!f?.waiting) return;
@@ -95,13 +97,15 @@ interface TapeProps {
     chosen: string;
     values: BookingValues;
     original: BookingValues;
+    /** Room for four choices side by side */
+    roomy: boolean;
     onPick: (feature: string) => void;
     /** For the weekend share, the value is a number of nights */
     onChange: (value: Value) => void;
 }
 
 /** The chosen thing, taken out of the bag and laid out so it can be made longer or shorter */
-export const Tape: React.FC<TapeProps> = ({ factors, chosen, values, original, onPick, onChange }) => {
+export const Tape: React.FC<TapeProps> = ({ factors, chosen, values, original, roomy, onPick, onChange }) => {
     const factor = factors.find((f) => f.feature === chosen);
     if (!factor) return null;
     const spec = featureOf(chosen);
@@ -113,7 +117,7 @@ export const Tape: React.FC<TapeProps> = ({ factors, chosen, values, original, o
         // The model has hardly seen a refundable deposit and guesses wildly there, so it is only offered where it was booked
         const offered = options.filter((option) => option !== 'Refundable' || original.deposit_type_encoded === option);
         const write = (option: Value) => showFact(id, { ...values, [id]: option });
-        control = offered.length > 4 ? (
+        control = offered.length > (roomy ? 4 : 2) ? (
             <select className="many" aria-label={label} value={values[id]} onChange={(e) => onChange(e.target.value)}>
                 {offered.map((option) => <option key={option} value={option}>{write(option)}</option>)}
             </select>
@@ -155,7 +159,7 @@ export const Tape: React.FC<TapeProps> = ({ factors, chosen, values, original, o
             {id === 'deposit_type_encoded' && (
                 <p className="tape-note">
                     {values[id] === 'Refundable'
-                        ? `Only ${n(REFUNDABLE.count)} of all ${n(facts.rawCount)} bookings were refundable, and ${REFUNDABLE.canceled} of those were canceled. Too few for the model to know them well.`
+                        ? `Only ${n(REFUNDABLE.count)} of all ${n(facts.rawCount)} bookings had a refundable deposit, and ${REFUNDABLE.canceled} of those were canceled. Too few for the model to know them well.`
                         : `${n(all.canceled)} of all ${n(all.count)} bookings marked non-refundable were canceled. The records cannot say why.`}
                 </p>
             )}

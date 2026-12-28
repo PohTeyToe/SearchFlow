@@ -1,18 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, configure, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Scanner } from '../components/xray/Scanner';
+import { placesOn } from '../components/xray/Answers';
+import { ScannerPage } from '../pages/ScannerPage';
 import { applyEdit, changedFacts, weekendNights } from '../components/xray/edits';
 import { HowGood, bandOf, trackRecord } from '../components/xray/HowGood';
 import { LYING, STANDING, packBag, swell } from '../components/xray/pack';
-import { chanceSoFar } from '../components/xray/useBelt';
-import { logit, pushes, showChance, toReading } from '../components/xray/reading';
+import { chanceSoFar, measure } from '../components/xray/useBelt';
+import { START, logit, pushes, showChance, toReading } from '../components/xray/reading';
 import { bookings, explain, facts, features, type BookingValues } from '../model';
 import { createEngine } from '../model/engine';
-
-// The page holds hundreds of drawn shapes. Working out for each whether it is hidden takes jsdom seconds per question.
-configure({ defaultHidden: true });
 
 // jsdom has no workers, so the real trees run on this thread
 const { file } = vi.hoisted(() => ({ file: { broken: false, silent: false } }));
@@ -53,6 +53,10 @@ describe('the sum', () => {
             expect(factors).toHaveLength(14);
             expect(1 / (1 + Math.exp(-(logit(base) + up - down)))).toBeCloseTo(chance, 5);
         }
+    });
+
+    it('starts where the model does', () => {
+        expect(START).toBeCloseTo(read(bookings[0].values).base, 3);
     });
 
     it('never calls a chance certain', () => {
@@ -119,6 +123,16 @@ describe('packing', () => {
     });
 });
 
+describe('the tags on the rim', () => {
+    it.each([[1440, 720], [1280, 620], [768, 829], [390, 597], [320, 400], [844, 400]])('stay clear of everything in the case at %i wide', (width, height) => {
+        const { shape, unit } = measure(width, height);
+        const { top, height: tall, width: wide, left } = placesOn(shape, unit);
+        expect(top + tall).toBeLessThanOrEqual(shape.inside.top * unit);
+        expect(tall).toBeGreaterThanOrEqual(40);
+        expect(left.canceled + wide).toBeLessThan(left.stayed);
+    });
+});
+
 describe('changing a booking and back', () => {
     it('gives back the very numbers of all 40 bookings', () => {
         for (const { values, id } of bookings) {
@@ -137,45 +151,68 @@ describe('changing a booking and back', () => {
 });
 
 describe('Scanner', () => {
-    const belt = () => screen.getByRole('slider', { name: 'Suitcases on the belt' });
-    const said = () => belt().getAttribute('aria-valuetext')!;
+    // Queries look at one part of the page each. The drawings hold hundreds of shapes, and jsdom needs seconds to
+    // work out for all of them that they are hidden. Within its part, a query still skips whatever is hidden.
+    const part = (selector: string) => within(document.querySelector<HTMLElement>(selector)!);
+    const belt = () => {
+        const el = document.querySelector<HTMLElement>('.handle')!;
+        expect(el).toHaveAttribute('role', 'slider');
+        expect(el).toHaveAccessibleName('Suitcases on the belt');
+        return el;
+    };
+    const said = () => document.querySelector('.handle')!.getAttribute('aria-valuetext')!;
+    const heard = () => document.querySelector('[data-heard]')!;
     const byLine = (line: number) => bookings.find((b) => b.line === line)!;
     const placeOf = (line: number) => Number(byLine(line).id.replace(/\D/g, ''));
     const chanceOf = (values: BookingValues) => `${showChance(engine.explain(values).chance)}% chance of canceling`;
-    const next = () => screen.getByRole('button', { name: 'Next bag' });
-    const button = (name: string) => screen.getByRole('button', { name });
-    const pick = (feature: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Thing in the bag' }), { target: { value: feature } });
+    const desk = (name: string | RegExp) => part('.desk').getByRole('button', { name });
+    const next = () => desk('Next bag');
+    const tag = (name: 'Canceled' | 'Stayed') => part('.answers').getByRole('button', { name });
+    const noTags = () => expect(document.querySelector('.answers')).toBeNull();
+    const pick = (feature: string) => fireEvent.change(part('.desk').getByRole('combobox', { name: 'Thing in the bag' }), { target: { value: feature } });
+    const days = () => part('.desk').getByRole('slider', { name: 'Booked ahead' });
+    const truth = () => document.querySelector('.window .truth');
     const note = () => document.querySelector('.ask')!;
-    async function pull() {
-        render(<Scanner />);
-        await waitFor(() => expect(document.querySelectorAll('.item').length).toBeGreaterThan(0));
+    const loaded = () => waitFor(() => expect(document.querySelectorAll('.window .item').length).toBeGreaterThan(0));
+    async function pull(page: React.ReactElement = <Scanner />) {
+        render(page);
+        await loaded();
         fireEvent.click(next());
-        await screen.findByRole('button', { name: 'Stayed' }, { timeout: 8000 });
+        await waitFor(() => expect(document.querySelector('.answers')).not.toBeNull(), { timeout: 8000 });
     }
     async function goTo(line: number) {
         for (let i = Number(belt().getAttribute('aria-valuenow')); i < placeOf(line); i++) fireEvent.click(next());
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(line).values)));
     }
     /** A mouse with a time for every move, since a throw is about speed */
-    const mouse = (type: string, x: number, at: number) => {
-        const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 400, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
+    const mouse = (type: string, x: number, at: number, y = 400, el = document.querySelector('.stage')!) => {
+        const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
         Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, timeStamp: { value: at } });
-        fireEvent(document.querySelector('.stage')!, event);
+        fireEvent(el, event);
     };
+    const row = () => document.querySelector<HTMLElement>('[data-row]')!.style.transform;
+    const { pitch } = measure(1440, 720);
 
-    it('starts with the first case part way through and gives no result yet', async () => {
+    beforeEach(() => { Element.prototype.setPointerCapture = vi.fn(); });
+
+    it('starts with the first case part way through and says how far the number is', async () => {
         render(<Scanner />);
-        await waitFor(() => expect(document.querySelectorAll('.item').length).toBeGreaterThan(0));
-        expect(said()).toBe('Booking 1, part way through');
-        expect(screen.queryByRole('button', { name: 'Stayed' })).toBeNull();
+        await loaded();
+        await waitFor(() => expect(said()).toMatch(/^Booking 1, part way through, \d+% so far$/));
+        expect(document.querySelector('.number-name')).toHaveTextContent('chance so far');
         expect(note()).toHaveTextContent('Pull the suitcase through.');
+        noTags();
+        expect(heard()).toBeEmptyDOMElement();
     });
+
+    it('can be reached as a slider among everything on the page', async () => {
+        render(<Scanner />);
+        expect(screen.getByRole('slider', { name: 'Suitcases on the belt' })).toBe(document.querySelector('.handle'));
+    }, 20_000);
 
     it('follows the hand one to one, stays where it is let go, and goes back', async () => {
         window.matchMedia = originalMatchMedia; // with motion
-        Element.prototype.setPointerCapture = vi.fn();
         await pull();
-        const row = () => document.querySelector<HTMLElement>('[data-row]')!.style.transform;
         await waitFor(() => expect(row()).toBe('translate3d(0px,0,0)'), { timeout: 8000 });
         mouse('pointerdown', 900, 1000);
         mouse('pointermove', 898, 1100); // too little to tell a drag from a click
@@ -187,25 +224,47 @@ describe('Scanner', () => {
         mouse('pointerdown', 600, 2000);
         mouse('pointermove', 700, 2100);
         mouse('pointermove', 900, 2400);
-        await waitFor(() => expect(row()).toMatch(/translate3d\(-?0(\.0+)?px/));
+        await waitFor(() => expect(parseFloat(row().split('(')[1])).toBeCloseTo(0, 6));
         mouse('pointerup', 900, 2900);
     }, 20_000);
 
-    it('rolls on to the next bag when it is thrown', async () => {
+    it.each([[300, 'a short throw'], [1400, 'one across the whole page']])('brings the next bag and never skips one: %i px, %s', async (way) => {
         window.matchMedia = originalMatchMedia;
-        Element.prototype.setPointerCapture = vi.fn();
         await pull();
-        mouse('pointerdown', 900, 1000);
-        for (let i = 1; i <= 6; i++) mouse('pointermove', 900 - i * 50, 1000 + i * 16);
-        mouse('pointerup', 600, 1100);
+        mouse('pointerdown', 1420, 1000);
+        for (let i = 1; i <= 6; i++) mouse('pointermove', 1420 - (i * way) / 6, 1000 + i * 9);
+        mouse('pointerup', 1420 - way, 1056);
         await waitFor(() => expect(said()).toContain('Booking 2, 26%'), { timeout: 8000 });
     }, 20_000);
 
+    it('rolls a bag that is nearly through the rest of the way, and leaves one that is half way', async () => {
+        await pull();
+        const letGoAt = (share: number) => {
+            mouse('pointerdown', 100, 1000);
+            mouse('pointermove', 100 + share * pitch, 2000);
+            mouse('pointerup', 100 + share * pitch, 3000);
+        };
+        letGoAt(0.28);
+        await waitFor(() => expect(row()).toMatch(/translate3d\(-?0px/));
+        letGoAt(0.5);
+        await waitFor(() => expect(row()).toBe(`translate3d(${pitch / 2}px,0,0)`));
+        noTags();
+    });
+
+    it('is there at once after a throw for people who ask for less motion', async () => {
+        await pull();
+        mouse('pointerdown', 900, 1000);
+        for (let i = 1; i <= 6; i++) mouse('pointermove', 900 - i * 50, 1000 + i * 9);
+        mouse('pointerup', 600, 1056);
+        await waitFor(() => expect(row()).toBe(`translate3d(${-pitch}px,0,0)`));
+    });
+
     it('moves with the keyboard, a little or a whole bag, and stops at both ends', async () => {
         render(<Scanner />);
+        await loaded();
         const at = () => belt().getAttribute('aria-valuenow');
         // Small steps catch where the bag is fully read, so nobody has to hit it exactly
-        for (let i = 0; i < 9 && !said().includes('%'); i++) {
+        for (let i = 0; i < 9 && !said().includes('chance of'); i++) {
             fireEvent.keyDown(belt(), { key: 'ArrowRight' });
             await new Promise((done) => setTimeout(done, 50));
         }
@@ -219,75 +278,166 @@ describe('Scanner', () => {
         await waitFor(() => expect(said()).toContain('Booking 1,'));
     });
 
-    it('can change every one of the 14 things', async () => {
+    /** What one honest press of its control makes of each of the 14 things in the first bag */
+    const PRESSED: Record<string, Partial<BookingValues> | string> = {
+        lead_time: { lead_time: 316 }, adr: { adr: 145 }, previous_cancellations: { previous_cancellations: 1 },
+        previous_bookings_not_canceled: { previous_bookings_not_canceled: 1 }, booking_changes: { booking_changes: 1 },
+        total_of_special_requests: { total_of_special_requests: 2 }, days_in_waiting_list: { days_in_waiting_list: 1 },
+        guests_total: { guests_total: 3 }, total_stay_nights: { total_stay_nights: 6, weekend_stay_ratio: 2 / 6 },
+        weekend_stay_ratio: { weekend_stay_ratio: 3 / 5 },
+        is_repeated_guest: 'Returning guest', deposit_type_encoded: 'Non-refundable', market_segment_encoded: 'Groups', customer_type_encoded: 'On a contract',
+    };
+    const CHOSEN: Partial<Record<string, Partial<BookingValues>>> = {
+        is_repeated_guest: { is_repeated_guest: 1 }, deposit_type_encoded: { deposit_type_encoded: 'Non Refund' },
+        market_segment_encoded: { market_segment_encoded: 'Groups' }, customer_type_encoded: { customer_type_encoded: 'Contract' },
+    };
+    it.each(features.map(({ id, label }) => [label, id] as const))('changes %s with its own control, asks the model exactly that, and puts it back', async (label, id) => {
         await pull();
-        for (const { id, label } of features) {
-            pick(id);
-            expect(document.querySelector('.tape')).toContainElement(screen.getByLabelText(label));
-        }
+        const { values } = byLine(69723);
+        pick(id);
+        const how = PRESSED[id];
+        if (typeof how === 'string') {
+            const control = part('.tape').getByLabelText(label);
+            if (control instanceof HTMLSelectElement) fireEvent.change(control, { target: { value: [...control.options].find((o) => o.text === how)!.value } });
+            else fireEvent.click(within(control).getByRole('button', { name: how }));
+        } else fireEvent.click(desk(`More: ${label}`));
+
+        const wanted = { ...values, ...(CHOSEN[id] ?? how as Partial<BookingValues>) };
+        await waitFor(() => expect(vi.mocked(explain)).toHaveBeenCalledWith(wanted));
+        await waitFor(() => expect(said()).toContain(chanceOf(wanted)));
+        expect(document.querySelector('.status')).toHaveTextContent('Your what-if. It was 67%.');
+        noTags();
+        fireEvent.click(desk('Put it back'));
+        await waitFor(() => expect(said()).toContain(chanceOf(values)));
+        expect(tag('Canceled')).toBeInTheDocument();
     });
 
     it('says size and direction of a reason, never a share of the chance', async () => {
         await pull();
-        const written = [...screen.getByRole('combobox', { name: 'Thing in the bag' }).querySelectorAll('option')].map((o) => o.textContent!);
+        const written = [...part('.desk').getByRole('combobox', { name: 'Thing in the bag' }).querySelectorAll('option')].map((o) => o.textContent!);
         expect(written).toHaveLength(14);
         // Neither a percentage nor points: a log-odds contribution is not a share of anything
         for (const text of written) expect(text).not.toMatch(/%|percent|point|[+−-]\s?\d/i);
         expect(written[0]).toBe('Booked ahead: 315 days ahead. Raises it a lot');
     });
 
-    it('shows what happened only after a guess, and keeps the score', async () => {
+    it('shows what happened only after a tag is on, and keeps the score', async () => {
         await pull();
-        expect(document.querySelector('.stamp')).toBeNull();
-        fireEvent.click(button('Stayed'));
+        expect(truth()).toBeNull();
+        fireEvent.click(tag('Stayed'));
         expect(byLine(69723).canceled).toBe(true);
-        expect(document.querySelector('.stamp')).toHaveTextContent('Canceled');
-        expect(screen.getByRole('status')).toHaveTextContent('The model got it, you didn’t. You 0, model 1 of 1.');
+        expect(truth()).toHaveTextContent('Canceled');
+        expect(document.querySelector('.window .mine')).toHaveTextContent('Stayed');
+        expect(document.querySelector('.status')).toHaveTextContent('The model got it, you didn’t. You 0, model 1 of 1.');
+        noTags();
+    });
+
+    it('takes a tag that is pulled down onto the case, and lets one that is hardly moved swing back', async () => {
+        await pull();
+        const el = tag('Canceled');
+        const drag = (dx: number, dy: number) => {
+            mouse('pointerdown', 300, 1000, 200, el);
+            mouse('pointermove', 300 + dx, 1100, 200 + dy, el);
+            expect(el.style.transform).toContain(`translate(${dx}px, ${dy}px)`); // one to one
+            mouse('pointerup', 300 + dx, 1200, 200 + dy, el);
+            const click = new MouseEvent('click', { bubbles: true, detail: 1 });
+            if (el.isConnected) fireEvent(el, click);
+        };
+        drag(14, 9);
+        expect(truth()).toBeNull();
+        expect(el.style.transform).toBe('');
+        const before = row();
+        drag(30, 120);
+        expect(truth()).toHaveTextContent('Canceled');
+        expect(row()).toBe(before); // the belt has nothing to do with it
+    });
+
+    it('is heard with the name of its booking, and only while that one is there', async () => {
+        await pull();
+        await goTo(25334);
+        fireEvent.click(tag('Canceled'));
+        expect(heard()).toHaveTextContent('Booking 2: stayed. The model got it, you didn’t. You 0, model 1 of 1.');
+        await goTo(1149);
+        expect(heard()).toHaveTextContent('Booking 3: 43% chance of canceling');
+        for (const drawn of document.querySelectorAll('.answered')) expect(drawn).toHaveAttribute('aria-hidden', 'true');
     });
 
     it('marks a what-if and takes its real outcome away', async () => {
         await pull();
-        fireEvent.click(button('Canceled'));
+        fireEvent.click(tag('Canceled'));
         pick('deposit_type_encoded');
-        fireEvent.click(within(screen.getByRole('group', { name: 'Deposit type' })).getByRole('button', { name: 'Non-refundable' }));
-
+        fireEvent.click(desk('Non-refundable'));
         const changed = { ...byLine(69723).values, deposit_type_encoded: 'Non Refund' };
         await waitFor(() => expect(said()).toContain(chanceOf(changed)));
-        expect(screen.getByText('chance in your what-if')).toBeInTheDocument();
-        expect(screen.getByText(/Your what-if/)).toHaveTextContent('It was 67%.');
-        expect(document.querySelector('.stamp')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'Canceled' })).not.toBeInTheDocument();
-        expect(screen.getByText(/14,494 of all 14,587/)).toHaveTextContent('cannot say why');
+        expect(document.querySelector('.number-name')).toHaveTextContent('chance in your what-if');
+        expect(truth()).toBeNull();
+        noTags();
+        expect(document.querySelector('.tape-note')).toHaveTextContent('14,494 of all 14,587 bookings marked non-refundable were canceled. The records cannot say why.');
 
-        fireEvent.click(button('Put it back'));
+        fireEvent.click(desk('Put it back'));
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
-        expect(document.querySelector('.stamp')).toHaveTextContent('Canceled');
+        expect(truth()).toHaveTextContent('Canceled');
     });
 
-    it('turns the first bag into the second by its calendar alone', async () => {
+    it('turns the first bag into the second by its calendar alone, and the tag outside says so', async () => {
         await pull();
-        fireEvent.change(screen.getByRole('slider', { name: 'Booked ahead' }), { target: { value: '15' } });
+        fireEvent.change(days(), { target: { value: '15' } });
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(25334).values)));
+        const [first, second] = document.querySelectorAll('.hall .tag');
+        expect(first).toHaveTextContent('what if15days ahead');
+        expect(second).toHaveTextContent('booked15days ahead');
+        fireEvent.click(desk('Put it back'));
+        expect(document.querySelector('.hall .tag')).toHaveTextContent('booked315days ahead');
+    });
+
+    it('comes back whole after a reload with a changed booking', async () => {
+        await pull();
+        fireEvent.change(days(), { target: { value: '15' } });
+        await waitFor(() => expect(said()).toContain('26%'));
+        await waitFor(() => expect(sessionStorage.getItem('searchflow-belt')).toContain('"lead_time":15'));
+        cleanup();
+        vi.mocked(explain).mockClear();
+
+        render(<Scanner />);
+        // Never a comparison with nothing behind it
+        expect(document.querySelector('.status')).not.toHaveTextContent('It was');
+        await waitFor(() => expect(said()).toContain('Booking 1, 26%'));
+        expect(document.querySelector('.status')).toHaveTextContent('Your what-if. It was 67%.');
+        expect(document.querySelectorAll('.window .on-belt')[0].querySelectorAll('.item')).toHaveLength(14);
+        expect(vi.mocked(explain).mock.calls[0][0]).toEqual(byLine(69723).values); // the real one first
+        fireEvent.click(desk('Put it back'));
+        await waitFor(() => expect(said()).toContain('67%'));
+        expect(tag('Stayed')).toBeInTheDocument();
+    });
+
+    it('never calls a changed booking a real one below, and forgets it when starting over', async () => {
+        await pull(<MemoryRouter><ScannerPage /></MemoryRouter>);
+        const below = () => document.querySelector('.good figcaption')!;
+        expect(below()).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled. Your last suitcase is one of these.');
+        fireEvent.change(days(), { target: { value: '0' } });
+        await waitFor(() => expect(below()).toHaveTextContent('Of 5,670 that scored 0 to 10%, 337 canceled. Your what-if lands here.'));
+        fireEvent.click(desk('Start over'));
+        await waitFor(() => expect(below()).not.toHaveTextContent('Your'));
     });
 
     it('is not a change when a fact is set back by hand', async () => {
         await pull();
-        const lead = () => screen.getByRole('slider', { name: 'Booked ahead' });
-        fireEvent.change(lead(), { target: { value: '20' } });
-        expect(screen.getByText(/Your what-if/)).toBeInTheDocument();
-        fireEvent.change(lead(), { target: { value: '315' } });
-        expect(screen.queryByText(/Your what-if/)).not.toBeInTheDocument();
+        fireEvent.change(days(), { target: { value: '20' } });
+        await waitFor(() => expect(document.querySelector('.status')).toHaveTextContent('Your what-if'));
+        fireEvent.change(days(), { target: { value: '315' } });
+        expect(document.querySelector('.status')).toBeEmptyDOMElement();
     });
 
     it('pulls the bag in when something is changed half way', async () => {
         render(<Scanner />);
-        fireEvent.change(await screen.findByRole('slider', { name: 'Booked ahead' }), { target: { value: '15' } });
+        await loaded();
+        fireEvent.change(days(), { target: { value: '15' } });
         await waitFor(() => expect(said()).toContain(chanceOf({ ...byLine(69723).values, lead_time: 15 })));
     });
 
     it('puts the calendar back when the finger turns out to be scrolling the page', async () => {
         await pull();
-        const lead = screen.getByRole('slider', { name: 'Booked ahead' });
+        const lead = days();
         fireEvent.pointerDown(lead, { pointerId: 1 });
         fireEvent.change(lead, { target: { value: '71' } });
         fireEvent.pointerCancel(lead, { pointerId: 1 });
@@ -304,7 +454,7 @@ describe('Scanner', () => {
         finger('pointermove', 240);
         finger('pointerup', 200);
         expect(lead).toHaveValue('315');
-        expect(button('Canceled')).toBeInTheDocument();
+        expect(tag('Canceled')).toBeInTheDocument();
 
         finger('pointerdown', 300); // a tap is meant for the slider
         fireEvent.change(lead, { target: { value: '200' } });
@@ -312,28 +462,59 @@ describe('Scanner', () => {
         expect(lead).toHaveValue('200');
     });
 
-    it('counts every quick press on Next, also while the belt is still moving', async () => {
+    /** A stage as wide as this, since jsdom has no layout */
+    const wide = (width: number, height: number) => {
+        vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(width);
+        vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(height);
+    };
+
+    it.each([['desktop', 1440, 720], ['phone', 390, 597]])('counts every quick press on Next while the bags pass, and keeps the focus there: %s', async (_, width, height) => {
+        wide(width, height);
         window.matchMedia = originalMatchMedia; // with motion
         await pull();
+        expect(document.querySelector('.stage')!.classList.contains('phone')).toBe(width < 760);
+        const button = next();
+        button.focus();
         for (let i = 0; i < 6; i++) {
-            fireEvent.click(next());
+            expect(button).toBeInTheDocument();
+            fireEvent.click(button);
             await new Promise((done) => setTimeout(done, 60));
+            // Nothing about the outcome shows while a bag is on its way
+            expect(truth()).toBeNull();
+            expect(heard()).not.toHaveTextContent(/stayed|canceled\./i);
         }
         await waitFor(() => expect(said()).toMatch(/^Booking 7, \S+ chance of canceling/), { timeout: 8000 });
+        expect(tag('Canceled')).toBeInTheDocument();
+        expect(button).toHaveFocus();
+        vi.restoreAllMocks();
     }, 20_000);
+
+    it('never puts more than two choices beside each other on a phone, and keeps the guess away from them', async () => {
+        wide(390, 597);
+        await pull();
+        pick('customer_type_encoded');
+        const choice = part('.desk').getByRole('combobox', { name: 'Customer type' });
+        fireEvent.change(choice, { target: { value: 'Transient-Party' } });
+        await waitFor(() => expect(said()).toContain(chanceOf({ ...byLine(69723).values, customer_type_encoded: 'Transient-Party' })));
+        expect(truth()).toBeNull();
+        expect(document.querySelector('.desk')!.contains(document.querySelector('.answers'))).toBe(false);
+        for (const name of ['Start over', 'Put it back']) expect(desk(name)).toBeInTheDocument();
+        expect(document.querySelector('.turn')).toHaveTextContent('picked example');
+        vi.restoreAllMocks();
+    });
 
     it('judges a guess by the booking as it was made, not by an answer for a changed one', async () => {
         await pull();
         await goTo(25334); // 26%, and the guest stayed
         const second = byLine(25334);
         pick('deposit_type_encoded');
-        fireEvent.click(button('Non-refundable'));
+        fireEvent.click(desk('Non-refundable'));
         await waitFor(() => expect(said()).toContain(chanceOf({ ...second.values, deposit_type_encoded: 'Non Refund' })));
 
         file.silent = true; // the answer for the original is still on its way
-        fireEvent.click(button('Put it back'));
-        fireEvent.click(button('Canceled'));
-        expect(screen.getByRole('status')).toHaveTextContent('The model got it, you didn’t.');
+        fireEvent.click(desk('Put it back'));
+        fireEvent.click(tag('Canceled'));
+        expect(document.querySelector('.status')).toHaveTextContent('The model got it, you didn’t.');
         expect(said()).toContain(chanceOf(second.values));
     });
 
@@ -342,14 +523,13 @@ describe('Scanner', () => {
         await goTo(line);
         for (const { id } of features) {
             pick(id);
-            const more = screen.queryByRole('button', { name: /^More:/ });
+            const more = part('.desk').queryByRole('button', { name: /^More:/ });
             if (!more) continue;
-            const less = screen.getByRole('button', { name: /^Less:/ });
-            const [there, back] = more.getAttribute('aria-disabled') === 'true' ? [less, more] : [more, less];
+            const [there, back] = more.getAttribute('aria-disabled') === 'true' ? [desk(/^Less:/), more] : [more, desk(/^Less:/)];
             fireEvent.click(there);
-            expect(screen.getByText(/Your what-if/), id).toBeInTheDocument();
+            await waitFor(() => expect(document.querySelector('.status'), id).toHaveTextContent('Your what-if'));
             fireEvent.click(back);
-            expect(screen.queryByText(/Your what-if/), id).not.toBeInTheDocument();
+            expect(document.querySelector('.status'), id).toBeEmptyDOMElement();
         }
     }, 15_000);
 
@@ -357,90 +537,94 @@ describe('Scanner', () => {
         await pull();
         pick('weekend_stay_ratio');
         expect(document.querySelector('.tape-fact')).toHaveTextContent('2 of 5 nights');
-        fireEvent.click(button('More: Weekend share'));
-        expect(document.querySelector('.tape-fact')).toHaveTextContent('3 of 5 nights');
+        fireEvent.click(desk('More: Weekend share'));
+        await waitFor(() => expect(document.querySelector('.tape-fact')).toHaveTextContent('3 of 5 nights'));
 
         await goTo(96697);
         pick('weekend_stay_ratio');
         expect(document.querySelector('.tape-fact')).toHaveTextContent('No nights');
-        expect(screen.queryByRole('slider', { name: 'Weekend share' })).not.toBeInTheDocument();
-    });
+        expect(part('.desk').queryByRole('slider', { name: 'Weekend share' })).not.toBeInTheDocument();
+    }, 15_000);
 
     it('offers a refundable deposit only where one was booked, with how that went', async () => {
         await pull();
         pick('deposit_type_encoded');
-        expect(screen.queryByRole('button', { name: 'Refundable' })).not.toBeInTheDocument();
+        expect(part('.desk').queryByRole('button', { name: 'Refundable' })).not.toBeInTheDocument();
         await goTo(4784);
         pick('deposit_type_encoded');
-        expect(screen.getByText(/Only 162 of all 119,390 bookings were refundable, and 36 of those were canceled/)).toBeInTheDocument();
+        expect(document.querySelector('.tape-note')).toHaveTextContent('Only 162 of all 119,390 bookings had a refundable deposit, and 36 of those were canceled.');
     });
 
-    it('drops a note that a change has made untrue or that would give the outcome away', async () => {
-        await pull();
-        expect(note()).toHaveTextContent('differs only in its calendar');
-        fireEvent.click(button('More: Booked ahead'));
+    it('compares a bag with the next only once it is done, and drops what a change made untrue or would give away', async () => {
+        render(<Scanner />);
+        await loaded();
+        expect(note()).not.toHaveTextContent('calendar');
+        fireEvent.click(next());
+        await waitFor(() => expect(note()).toHaveTextContent('What happened? Pull a tag.'));
+        fireEvent.click(tag('Stayed'));
+        expect(note()).toHaveTextContent('Up next: to the model, only the calendar differs.');
+        fireEvent.click(desk('More: Booked ahead'));
         expect(note()).not.toHaveTextContent('calendar');
         await goTo(25334);
         expect(note()).not.toHaveTextContent('calendar');
 
         await goTo(27468);
         expect(note()).not.toHaveTextContent('miss');
-        fireEvent.click(button('Canceled'));
+        fireEvent.click(tag('Canceled'));
         expect(note()).toHaveTextContent('guests who stayed');
-        fireEvent.click(button('More: Booked ahead'));
+        fireEvent.click(desk('More: Booked ahead'));
         expect(note()).not.toHaveTextContent('stayed');
-    });
+    }, 15_000);
 
     it('never drops the keyboard when a button disappears', async () => {
         await pull();
-        const answer = () => screen.getByRole('group', { name: 'What really happened' });
-        button('Canceled').focus();
-        fireEvent.click(button('Canceled'));
-        expect(answer()).toHaveFocus();
+        const status = () => part('.desk').getByRole('group', { name: 'Result' });
+        tag('Canceled').focus();
+        fireEvent.click(tag('Canceled'));
+        expect(status()).toHaveFocus();
         pick('deposit_type_encoded');
-        fireEvent.click(button('Non-refundable'));
-        button('Put it back').focus();
-        fireEvent.click(button('Put it back'));
-        expect(answer()).toHaveFocus();
-        button('Start over').focus();
-        fireEvent.click(button('Start over'));
+        fireEvent.click(desk('Non-refundable'));
+        await waitFor(() => desk('Put it back').focus());
+        fireEvent.click(desk('Put it back'));
+        expect(status()).toHaveFocus();
+        desk('Start over').focus();
+        fireEvent.click(desk('Start over'));
         expect(belt()).toHaveFocus();
     });
 
     it('remembers the belt over a reload, and starts over clean', async () => {
         await pull();
-        fireEvent.click(button('Canceled'));
+        fireEvent.click(tag('Canceled'));
         await goTo(25334);
         await waitFor(() => expect(sessionStorage.getItem('searchflow-belt')).toContain('"pos":1'));
         cleanup();
         render(<Scanner />);
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(25334).values)));
-        fireEvent.click(screen.getByRole('button', { name: 'Previous bag' }));
-        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('You 1, model 1 of 1.'));
+        fireEvent.click(desk('Previous bag'));
+        await waitFor(() => expect(document.querySelector('.status')).toHaveTextContent('You 1, model 1 of 1.'));
 
-        fireEvent.click(button('Start over'));
-        await waitFor(() => expect(said()).toBe('Booking 1, part way through'));
-        expect(document.querySelector('.stamp')).toBeNull();
+        fireEvent.click(desk('Start over'));
+        await waitFor(() => expect(said()).toMatch(/^Booking 1, part way through/));
+        expect(truth()).toBeNull();
         fireEvent.click(next());
-        expect(await screen.findByRole('button', { name: 'Canceled' })).toBeInTheDocument();
+        await waitFor(() => expect(tag('Canceled')).toBeInTheDocument());
     });
 
     it('says so when the model cannot be loaded, and works after trying again', async () => {
         file.broken = true;
         render(<Scanner />);
-        expect(await screen.findByRole('alert')).toHaveTextContent('The scanner could not start');
-        fireEvent.click(button('Try again'));
-        expect(await screen.findByRole('button', { name: 'Reload the page' })).toBeInTheDocument();
+        await waitFor(() => expect(part('.stage').getByRole('alert')).toHaveTextContent('The scanner could not start'));
+        fireEvent.click(part('.stuck').getByRole('button', { name: 'Try again' }));
+        await waitFor(() => expect(part('.stuck').getByRole('button', { name: 'Reload the page' })).toBeInTheDocument());
         cleanup();
 
         render(<Scanner />);
-        await screen.findByRole('alert');
+        await waitFor(() => expect(document.querySelector('.stuck')).not.toBeNull());
         file.broken = false;
-        fireEvent.click(button('Try again'));
-        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+        fireEvent.click(part('.stuck').getByRole('button', { name: 'Try again' }));
+        await waitFor(() => expect(document.querySelector('.stuck')).toBeNull());
         fireEvent.click(next());
         await waitFor(() => expect(said()).toContain('% chance of canceling'));
-        expect(vi.mocked(explain)).toHaveBeenCalled();
     });
 });
 
@@ -470,11 +654,11 @@ describe('track record', () => {
     });
 
     it('says how good the model is and is not, where the bookings come from and how they were chosen', () => {
-        render(<HowGood chance={0.67} aboutRef={null} />);
+        render(<HowGood read={{ chance: 0.67, real: true }} aboutRef={null} />);
         expect(screen.getByText(/24,141 bookings it had never seen/)).toHaveTextContent('right about 82% of them. Always answering “stayed” gets 62%.');
         expect(screen.getByText(/Your last suitcase/)).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled.');
         const about = document.querySelector('#about')!;
-        for (const truth of ['never saw them in training', 'Six are picked examples', 'The other 34 are a random draw', 'CC BY 4.0', 'Nuno Antonio, Ana de Almeida and Luis Nunes', 'not what the guest would have done', 'simulated traffic']) {
+        for (const truth of ['never saw them in training', 'Six are picked examples', 'The other 34 are a random draw', 'CC BY 4.0', 'Nuno Antonio, Ana de Almeida and Luis Nunes', 'not what the guest would have done', 'simulated traffic', 'worked out afterwards from the payments', 'only be known later']) {
             expect(about).toHaveTextContent(truth);
         }
     });

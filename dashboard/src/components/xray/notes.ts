@@ -9,8 +9,8 @@ export const BELT: readonly Booking[] = [...bookings].sort((a, b) => placeOf(a) 
  * A note about a miss would give the outcome away, so that one is only said after the guess.
  */
 const PICKED: Record<number, { before?: string; after?: string; partner?: number }> = {
-    69723: { before: 'To the model, the next one differs only in its calendar.', partner: 25334 },
-    25334: { before: 'To the model, only the calendar changed.', partner: 69723 },
+    69723: { before: 'Up next: to the model, only the calendar differs.', partner: 25334 },
+    25334: { before: 'To the model, only the calendar differs from the last one.', partner: 69723 },
     1149: { before: 'The next one holds exactly the same.', partner: 1260 },
     1260: { before: 'Exactly the same as the last one.', partner: 1149 },
     27468: { after: 'The model’s worst miss among guests who stayed.' },

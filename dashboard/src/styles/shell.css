@@ -26,6 +26,8 @@
 @media (hover: hover) { .menu a:hover, .menu button:hover { text-decoration: underline; text-underline-offset: 5px; } }
 .menu-foot { display: grid; justify-items: start; }
 .menu-foot a, .menu-foot button { min-height: 44px; font-size: 16px; font-weight: 400; letter-spacing: 0; }
+/* No keyboard, no shortcut */
+@media (hover: none) { .menu-foot kbd { display: none; } }
 .menu-foot kbd { margin-left: 6px; font-family: inherit; font-size: 13px; color: #e8c9d1; }
 @keyframes menu-in { from { transform: translateX(100%); } }
 

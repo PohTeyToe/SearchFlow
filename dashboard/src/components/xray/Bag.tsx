@@ -156,12 +156,12 @@ export const BagInside = React.memo(({ place, shape, packed, active, onPick }: B
 });
 
 /** The paper tag on the case: how long ago it was booked. It hangs on a ring and swings when the belt moves. */
-export const BagTag = React.memo(({ days }: { days: number }) => (
+export const BagTag = React.memo(({ days, invented }: { days: number; invented?: boolean }) => (
     <svg className="tag" viewBox="-50 -8 100 126" aria-hidden="true">
         <path className="tag-string" d="M0 0C-5 8-4 14 0 22" />
         <path className="tag-paper" d="M-28 12h56l18 18v76a8 8 0 0 1-8 8h-76a8 8 0 0 1-8-8V30z" />
         <circle className="tag-hole" cy="24" r="6" />
-        <text y="46" textAnchor="middle" fontSize="14">booked</text>
+        <text y="46" textAnchor="middle" fontSize="14">{invented ? 'what if' : 'booked'}</text>
         <text y="83" textAnchor="middle" fontSize="44" fontWeight="700" letterSpacing="-.04em">{days}</text>
         <text y="102" textAnchor="middle" fontSize="14">{days === 1 ? 'day ahead' : 'days ahead'}</text>
     </svg>

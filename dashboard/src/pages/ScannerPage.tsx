@@ -1,20 +1,25 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { MainLayout } from '../components/layout';
 import { HowGood } from '../components/xray/HowGood';
-import { Scanner } from '../components/xray/Scanner';
+import { Scanner, type LastRead } from '../components/xray/Scanner';
 
 export const ScannerPage: React.FC = () => {
-    const [chance, setChance] = useState<number>();
+    const [read, setRead] = useState<LastRead>();
     const about = useRef<HTMLDetailsElement>(null);
-    const onRead = useCallback((read: number | undefined) => { if (read !== undefined) setChance(read); }, []);
+
+    // index.html sets this before anything is drawn, so the page starts as dark as it stays
+    useLayoutEffect(() => {
+        document.documentElement.classList.add('at-belt');
+        return () => document.documentElement.classList.remove('at-belt');
+    }, []);
 
     return (
         <MainLayout over origin={null}>
-            <Scanner onRead={onRead} />
+            <Scanner onRead={setRead} />
             <p className="small-print">
                 Real past bookings from two hotels in Portugal. Data: Antonio et al., CC BY 4.0. <a href="#about" onClick={() => { if (about.current) about.current.open = true; }}>About</a>
             </p>
-            <HowGood chance={chance} aboutRef={about} />
+            <HowGood read={read} aboutRef={about} />
         </MainLayout>
     );
 };

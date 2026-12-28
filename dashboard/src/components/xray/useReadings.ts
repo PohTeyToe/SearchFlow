@@ -22,7 +22,8 @@ export function useReadings(wanted: Wanted[]) {
     const [failures, setFailures] = useState(0);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const latest = useRef(new Map<string, { key: string; values: BookingValues; original: boolean }>());
+    const latest = useRef(new Map<string, { key: string; values: BookingValues; original: BookingValues }>());
+    const known = useRef(new Set<string>());
     const asked = useRef(new Map<string, string>());
     const busy = useRef(new Set<string>());
     const alive = useRef(true);
@@ -40,15 +41,20 @@ export function useReadings(wanted: Wanted[]) {
             let next = latest.current.get(id);
             while (alive.current && next && asked.current.get(id) !== next.key) {
                 const { key, values, original } = next;
-                const answer = await explain(values).catch((error) => {
+                // Also for a booking that comes back changed after a reload: what it is compared with has to be there first
+                const first = !known.current.has(id);
+                const about = first ? original : values;
+                const answer = await explain(about).catch((error) => {
                     if (Date.now() - began > HICCUP) throw error;
-                    return explain(values);
+                    return explain(about);
                 });
                 const reading = toReading(answer);
-                asked.current.set(id, key);
+                if (first) known.current.add(id);
+                const same = JSON.stringify(about) === key;
+                if (same) asked.current.set(id, key);
                 if (alive.current) {
-                    setReadings((old) => new Map(old).set(id, reading));
-                    if (original) setOriginals((old) => new Map(old).set(id, reading));
+                    if (first) setOriginals((old) => new Map(old).set(id, reading));
+                    if (same) setReadings((old) => new Map(old).set(id, reading));
                 }
                 next = latest.current.get(id);
             }
@@ -63,7 +69,7 @@ export function useReadings(wanted: Wanted[]) {
     useEffect(() => {
         for (const { id, values, original } of wanted) {
             const key = JSON.stringify(values);
-            latest.current.set(id, { key, values, original: key === JSON.stringify(original) });
+            latest.current.set(id, { key, values, original });
             void ask(id);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps -- the signature stands for the list
