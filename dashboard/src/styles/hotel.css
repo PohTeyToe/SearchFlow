@@ -5,7 +5,7 @@
 .scene canvas, .scene i { position: absolute; display: block; }
 .scene .air { overflow: hidden; }
 .scene > .lid { width: 0; height: 0; will-change: transform; }
-.scene > i { left: 0; right: 0; bottom: 0; }
+.plain { inset: 0; will-change: transform; }
 .sun, .moon { border-radius: 50%; will-change: transform; }
 .sun { background: #ffcf5c; }
 .cloud { border-radius: 1em; will-change: transform; }

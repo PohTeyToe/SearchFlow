@@ -16,11 +16,18 @@ const SKIN = ['#f7d3b4', '#e0a87f', '#bb7c52', '#8b5738', '#603a29'];
 const HAIR = ['#2a1a25', '#6d3b26', '#cc913f', '#d9d4d0', '#96351f'];
 const BAG = ['#8c4b2d', '#30405c', '#2f7265', '#b23a3a', '#e6b04a'];
 
+/**
+ * Whether canvases are drawn by the processor and not by the graphics chip. Where there is no such chip, a browser may
+ * imitate one, and that takes several times as long. Set once by the painter, before anything is drawn.
+ */
+export const drawing = { plain: false };
+export const penOf = (c: HTMLCanvasElement, opaque = false) => c.getContext('2d', { alpha: !opaque, willReadFrequently: drawing.plain });
+
 export function sheet(w: number, h: number, scale: number): [HTMLCanvasElement, Pen] {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(w * scale));
     c.height = Math.max(1, Math.ceil(h * scale));
-    const g = c.getContext('2d')!;
+    const g = penOf(c)!;
     g.scale(scale, scale);
     return [c, g];
 }
