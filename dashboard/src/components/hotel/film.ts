@@ -75,6 +75,8 @@ export class Film {
     private speed = 0;
     private todo: { at: number; run: () => void }[] = [];
     private waiting = false;
+    /** The other nights will not come, so the first one goes on alone */
+    private alone = false;
 
     constructor(private changed: () => void = () => {}) {}
 
@@ -93,7 +95,7 @@ export class Film {
     private script(n: number): Round {
         const night = (i: number) => this.nights[i] ?? firstNight;
         if (this.mine !== undefined && !this.model) return { kind: 'mine', night: this.next(n), sold: this.mine, quick: true };
-        switch (n) {
+        switch (this.alone ? n % 2 : n) {
             case 0: return { kind: 'plain', night: FIRST_NIGHT, sold: ROOMS };
             case 1: return { kind: 'same', night: FIRST_NIGHT, sold: USUAL, again: true };
             case 2: return { kind: 'same', night: 9, sold: USUAL, quick: true };
@@ -102,7 +104,7 @@ export class Film {
             default: { const i = REST[(n - 5) % REST.length]; return { kind: 'model', night: i, sold: modelSells(night(i)), quick: true }; }
         }
     }
-    private next(n: number) { return (this.index + (n ? 1 : 0)) % Math.max(1, this.nights.length); }
+    private next(n: number) { return this.nights.length ? (this.index + (n ? 1 : 0)) % this.nights.length : FIRST_NIGHT; }
 
     start(round = 0) { this.play(round); }
     skip() { this.play(this.round + 1); }
@@ -112,11 +114,16 @@ export class Film {
         this.nights = nights;
         if (this.waiting) this.play(this.round);
     }
+    /** They could not be loaded */
+    giveUp() {
+        this.alone = true;
+        if (this.waiting) this.play(this.round);
+    }
 
     private play(n: number) {
         this.round = n;
         // Nights that are not here yet are waited for. The first two rounds need none.
-        this.waiting = (n > 1 || this.mine !== undefined) && !this.nights.length;
+        this.waiting = (n > 1 || this.mine !== undefined) && !this.nights.length && !this.alone;
         if (this.waiting) return;
         const round = this.script(n);
         if (round.kind === 'model') this.model = n >= 3;
@@ -138,7 +145,7 @@ export class Film {
         const e = this.end;
         const first = kind === 'plain';
         const byModel = kind === 'model';
-        if (first) this.light(0, 1); else if (this.sky.to) this.light(0, 550);
+        if (this.round === 0) this.light(0, 1); else if (this.sky.to) this.light(0, 550);
         this.target = 0;
         this.sign(ROOMS);
 
@@ -149,7 +156,7 @@ export class Film {
             else this.in((i % 10) * 30 + Math.floor(i / 10) * 12, () => this.appear(i));
         }
         let t = first ? 900 : 420;
-        this.say(first ? '100 rooms, 100 sold.' : round.quick ? 'Another night.' : 'So the hotel sells more.');
+        this.say(first ? '100 rooms, 100 sold.' : !round.quick ? 'So the hotel sells more.' : round.again ? `Same night, always ${sold}.` : 'Another night.');
         if (byModel) {
             this.say(round.again ? 'Same night. The model checks every booking.' : 'Another night. The model checks every booking.');
             const takes = round.quick ? 900 : 1500;
@@ -161,7 +168,7 @@ export class Film {
         if (extra) {
             const takes = byModel ? 1200 : round.quick ? 1000 : 2100;
             const said = (n: number) => (byModel ? `${n} sold, ${Math.round(expectedOf(this.night, n))} likely to come.`
-                : kind === 'mine' || round.quick ? `Another night, ${n} sold.` : `Sell ${n} and about ${Math.round(n * SHARE)} come.`);
+                : kind === 'mine' || round.quick ? `${round.again ? 'Same' : 'Another'} night, ${n} sold.` : `Sell ${n} and about ${Math.round(n * SHARE)} come.`);
             this.in(t, () => { this.scan = undefined; });
             for (let i = ROOMS; i < sold; i++) this.in(t + ((i - ROOMS) / extra) * takes, () => { this.appear(i, byModel ? this.night[i].risk : 0); this.sign(i + 1); this.target = Math.ceil((i + 1 - ROOMS) / ROW) * ROW; this.say(said(i + 1)); });
             t += takes + (round.quick ? 450 : 800);
@@ -297,7 +304,7 @@ export class Film {
         this.model = model;
         if (this.waiting) { this.waiting = false; this.index = FIRST_NIGHT; }
         const mine = this.mine ?? USUAL;
-        this.begin(model ? { kind: 'model', night: this.index, sold: modelSells(this.night), again: true } : { kind: 'same', night: this.index, sold: mine, quick: true });
+        this.begin(model ? { kind: 'model', night: this.index, sold: modelSells(this.night), again: true } : { kind: 'same', night: this.index, sold: mine, quick: true, again: true });
         // The five opening rounds have made their point once somebody has taken over
         this.round = Math.max(this.round, 4);
         if (!model) this.mine = mine;

@@ -90,7 +90,7 @@ export const Stage: React.FC<StageProps> = ({ booking, onOpen, onClose, onNights
     }, [f, still]);
     useEffect(() => {
         let here = true;
-        loadNights().then((all) => { if (here) { f.bring(all.nights); setNights(all); onNights(all); } }).catch(() => { /* The first night goes on without the others */ });
+        loadNights().then((all) => { if (here) { f.bring(all.nights); setNights(all); onNights(all); } }).catch(() => { if (here) f.giveUp(); });
         return () => { here = false; };
     }, [f, onNights]);
 

@@ -156,6 +156,21 @@ describe('the film', () => {
         run(f, () => f.index === 9);
     });
 
+    it('goes on with the first night when the others cannot be loaded, also by hand and with the model', () => {
+        const f = new Film();
+        f.start();
+        run(f, () => f.round === 2);
+        f.giveUp();
+        run(f, () => f.line === '4 in 10 bookings are canceled.');
+        run(f, () => f.line === '3 rooms dark, nobody outside.');
+        f.pull(80);
+        f.letGo();
+        run(f, () => f.round === 6, 40_000);
+        expect([f.index, f.sold]).toEqual([FIRST_NIGHT, MOST]);
+        f.choose(true);
+        run(f, () => f.line.startsWith('The model:') || f.line.includes('instead of'));
+    });
+
     it('is taken over in the middle of any round, at once, and goes on with that number', () => {
         for (const wait of [40, 1500, 4000, 6300, 8200, 10_100, 14_000, 17_500, 21_000, 25_000]) {
             const f = start();
@@ -189,6 +204,7 @@ describe('the film', () => {
         run(f, () => f.line === '4 outside instead of 20.');
         f.choose(false);
         expect([f.index, f.sold, f.model]).toEqual([9, 159, false]);
+        expect(f.line).toBe('Same night, always 159.');
         run(f, () => f.line === '20 guests have no room.');
     });
 
