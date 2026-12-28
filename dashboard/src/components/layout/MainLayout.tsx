@@ -32,26 +32,28 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children, title, subtitl
 
     useEffect(() => {
         document.title = title
-            ? `SearchFlow — ${title}`
-            : 'SearchFlow — Travel Search Analytics Platform';
+            ? `SearchFlow: ${title}`
+            : 'SearchFlow: will they cancel?';
     }, [title]);
 
     return (
         <div className="shell">
             {menuOpen && <Sidebar onClose={closeMenu} />}
             <Header onOpenMenu={openMenu} origin={origin === undefined ? 'Simulated data' : origin} over={over} />
-            {!over && title && (
-                <div className="band">
-                    <div className="band-row">
-                        <div>
-                            <h1>{title}</h1>
-                            {subtitle && <p>{subtitle}</p>}
+            <main>
+                {!over && title && (
+                    <div className="band">
+                        <div className="band-row">
+                            <div>
+                                <h1>{title}</h1>
+                                {subtitle && <p>{subtitle}</p>}
+                            </div>
+                            {figures}
                         </div>
-                        {figures}
                     </div>
-                </div>
-            )}
-            <main className={over ? '' : 'page'}>{children}</main>
+                )}
+                {over ? children : <div className="page">{children}</div>}
+            </main>
             <CommandPalette />
         </div>
     );

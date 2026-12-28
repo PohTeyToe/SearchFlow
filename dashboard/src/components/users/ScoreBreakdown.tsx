@@ -28,7 +28,7 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({ factors, baseVal
 
     return (
         <section className="breakdown">
-            <h3>How the demo score works</h3>
+            <h2>How the demo score works</h2>
             <p className="breakdown-rule">
                 The score uses activity rules for the last 60 days. It is not a prediction of booking cancellation.
             </p>

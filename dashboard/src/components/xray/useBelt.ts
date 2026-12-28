@@ -258,8 +258,12 @@ export function useBelt({ last, from, loadOf, onRest }: BeltOptions) {
         const thrown = Math.abs(speed) > 0.75;
         const landing = now.pos + speed * 0.13;
         const near = Math.round(landing);
-        // A bag that was just pulled in may stop there, however hard the pull was
-        if (thrown) now.target = speed > 0 ? Math.max(Math.ceil(now.pos - 0.12), near) : Math.min(Math.floor(now.pos + 0.12), near);
+        // A throw brings the next bag and never skips one, however hard it was
+        const way = Math.sign(speed);
+        const from = Math.round(d.pos);
+        // From a bag that has shown everything that is the one after it, from half way the one on its way in
+        const atLeast = Math.abs(d.pos - from) < 0.13 ? from + way : way > 0 ? Math.ceil(d.pos) : Math.floor(d.pos);
+        if (thrown) now.target = way > 0 ? Math.max(atLeast, Math.ceil(now.pos - 0.3)) : Math.min(atLeast, Math.floor(now.pos + 0.3));
         else if (Math.abs(landing - near) < 0.07) now.target = near;
         if (now.target !== undefined) now.target = clamp(now.target, 0, last);
         else if (now.pos > last) now.target = last;

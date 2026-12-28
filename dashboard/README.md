@@ -1,6 +1,6 @@
 # SearchFlow Dashboard
 
-The browser demo of SearchFlow: a baggage scanner that opens up the hotel cancellation model, and the pages around it.
+The browser demo of SearchFlow: suitcases that open up the hotel cancellation model, and the pages around it.
 
 ## Quick Start
 
@@ -36,10 +36,10 @@ src/
 
 ## Features
 
-The dashboard runs without a backend. The scanner scores real held-out bookings with the trained model in a [web worker](../docs/BROWSER_MODEL.md). The model is only fetched when the dashboard opens. The other pages are simulated. `src/services/sampleData.ts` plans activity for 400 travelers, seeded by UTC date. Only travelers with activity in the last 60 days appear. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events and two synthetic hotel bookings. Run `python -m scripts.check_warehouse` from the repository root to reproduce the checks.
+The dashboard runs without a backend. The first page scores real held-out bookings with the trained model in a [web worker](../docs/BROWSER_MODEL.md). The model is only fetched when that page opens. The other pages are simulated. `src/services/sampleData.ts` plans activity for 400 travelers, seeded by UTC date. Only travelers with activity in the last 60 days appear. `samplePipelines.ts` does the same for the runs of the Airflow DAGs. `dbtTests.json` is the one real result: the 117 dbt tests from a run of `dbt_transform` on 10,000 generated events and two synthetic hotel bookings. Run `python -m scripts.check_warehouse` from the repository root to reproduce the checks.
 
-- **Dark and light mode**: system preference or manual choice
-- **Phone and desktop**: the navigation becomes a menu panel on small screens
+- **Dark and light mode**: chosen in Settings, or follows the system
+- **One menu** leads to every page and the assistant, on phone and desktop
 - **Refresh**: pipelines, record counts, the search funnel and the latest events refresh every 5 to 30 seconds. Settings can change that or turn it off, except for the latest events
 - **Assistant**: `Cmd+K` or `Ctrl+K`. On your own computer it asks the search assistant on port 8001 if that is running. Otherwise it answers from the sample data and says so
 
@@ -47,7 +47,8 @@ The dashboard runs without a backend. The scanner scores real held-out bookings 
 
 | Page | Description |
 |------|-------------|
-| **Dashboard** | The scanner with 40 real past bookings, then the simulated week: funnel, latest events, top routes, users with a high demo score |
+| **Suitcases** (`/`) | 40 real past bookings on a belt, pulled through an X-ray by hand, and how good the model is |
+| **Dashboard** | The simulated week: funnel, latest events, top routes, users with a high demo score |
 | **Search Analytics** | Funnel for the week or by day, top queries, user segments |
 | **Users** | Demo scores in points based on idle days and unclicked searches, with search, segment and high-score filters |
 | **User profile** | Score breakdown, recent search history, destination suggestions and activity |

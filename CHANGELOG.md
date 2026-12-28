@@ -5,7 +5,8 @@ All notable changes to SearchFlow are documented in this file.
 ## [Unreleased]
 
 ### Added
-- The dashboard opens on a baggage scanner. Pull a real past hotel booking through it, see which of its 14 facts push the cancellation model up or down, guess what happened, and change any fact to see what the model would say. The model runs in the browser and is downloaded only when the dashboard opens
+- The first page is a baggage belt that moves by hand. Pull a real past hotel booking through the X-ray and watch the cancellation model's number climb and fall as each of its 14 facts passes. Stop half way, go back, or throw it on and the next one rolls in. Guess what happened, and stretch any fact to see what the model would say. The model runs in the browser and is downloaded only on that page
+- The simulated week moved from the first page to `/dashboard`. All other addresses are unchanged. One menu leads to every page and to the assistant, and the theme is chosen in Settings
 - Users: a "High score only" filter, and a line that explains each segment. Search Analytics: the funnel sorted by day, one suitcase per search. The address of the Users page remembers whose score is open
 
 ### Fixed
