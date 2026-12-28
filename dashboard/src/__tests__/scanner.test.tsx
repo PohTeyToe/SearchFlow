@@ -456,6 +456,18 @@ describe('Scanner', () => {
         expect(tag('Canceled')).toBeInTheDocument();
     }, 25_000);
 
+    it('goes on calmly, so that every thing can be seen to count', async () => {
+        window.matchMedia = originalMatchMedia; // with motion
+        await pull();
+        fireEvent.click(tag('Canceled'));
+        const started = performance.now();
+        fireEvent.click(next());
+        const second = () => document.querySelectorAll('.window .on-belt')[1].querySelectorAll('.item.up, .item.down').length;
+        const at: number[] = [];
+        await waitFor(() => { while (at.length < second()) at.push(performance.now() - started); expect(at).toHaveLength(5); }, { timeout: 9000, interval: 5 });
+        expect(at[4] - at[0]).toBeGreaterThan(650);
+    }, 20_000);
+
     it('ends with a way back to the start', async () => {
         await pull();
         fireEvent.keyDown(belt(), { key: 'End' });

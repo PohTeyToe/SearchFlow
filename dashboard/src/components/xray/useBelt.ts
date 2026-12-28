@@ -117,9 +117,9 @@ export function useBelt({ last, start: base, from, loadOf, onRest }: BeltOptions
             } else if (now.target !== undefined) {
                 // A heavy case on a motor: quick to start, calm on the way, soft to stop
                 const way = now.target - now.pos;
-                now.speed += (way * 52 - now.speed * 14) * dt;
-                const calm = CALM * Math.max(1, Math.abs(way));
-                if (Math.abs(now.speed) > calm) now.speed = Math.sign(now.speed) * Math.max(calm, Math.abs(now.speed) * Math.exp(-dt * 7));
+                // Never faster than calm by itself. What a hand gave it runs out quickly.
+                const limit = Math.max(CALM * Math.max(1, Math.abs(way)), Math.abs(now.speed) * Math.exp(-dt * 7));
+                now.speed = clamp(now.speed + (way * 52 - now.speed * 14) * dt, -limit, limit);
                 now.pos += now.speed * dt;
                 if (Math.abs(now.target - now.pos) < 0.0008 && Math.abs(now.speed) < 0.01) {
                     now.pos = now.target;
