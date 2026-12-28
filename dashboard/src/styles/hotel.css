@@ -1,5 +1,5 @@
 /* The first page: a grand hotel by the sea, and the roof that says how many rooms are sold */
-.stage { position: relative; height: max(100svh, 600px); overflow: hidden; background: #1f7f98; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.stage { position: relative; height: max(100svh, 584px); overflow: hidden; background: #1f7f98; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .scene, .scene > div, .house { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene { background: #1f7f98; contain: strict; }
 .scene canvas, .scene i { position: absolute; display: block; }
@@ -19,7 +19,7 @@
 .roof:active { cursor: grabbing; }
 .roof:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 .hands { display: flex; flex-wrap: wrap; gap: 10px; pointer-events: auto; }
-.stage:not([data-wide]) .hands { position: absolute; top: calc(max(100svh, 600px) - 56px - var(--road) + 12px); }
+.stage:not([data-wide]) .hands { position: absolute; top: calc(max(100svh, 584px) - 56px - var(--road) + 12px); }
 .hands button { min-height: 46px; padding: 0 18px; border-radius: 3px; background: #ffd66b; color: #231a3a; font-size: 16px; font-weight: 700; white-space: nowrap; }
 .hands button[aria-pressed='true'] { background: #fff; }
 .hands button:focus-visible { outline-color: #fff; }
