@@ -74,15 +74,15 @@ export const HowGood: React.FC<HowGoodProps> = ({ read, aboutRef }) => {
                     </p>
                     <p>
                         The computer is a model that looks at {features.length} facts: {features.map((f) => f.label.toLowerCase()).join(', ')}.
-                        The scanner shows the days booked ahead and the three others that count most for that booking, and says what each does to the chance of canceling.
-                        The number takes one step for each of them. The last step, when the suitcase is in, is what the other ten add.
-                        Only the calendar has a size that means something: it is larger the longer ahead they booked.
+                        In the scanner are the days booked ahead and the three other facts that count most for that booking, each with what it does to the chance of canceling.
+                        “Everything else” is what the other ten add together. The number takes one step for each, and with the last one it is the model’s answer.
+                        Only the calendar has a size that means something: it is larger the longer ahead they booked, up to a year.
                     </p>
                     <p>
-                        Before a suitcase is in, the number is where the model starts, {percent(START)}%, before it looks at any fact. In the test {percent(heldOut.canceled / heldOut.count)}% really canceled. Above 50% counts as saying they will.
+                        Before you move a suitcase, the number is where the model starts, {percent(START)}%, before it looks at any fact. In the test {percent(heldOut.canceled / heldOut.count)}% really canceled. Above 50% counts as saying they will.
                         To the model, the second suitcase differs from the first only in the days booked ahead, and the fourth not at all from the third.
                         In other ways they differ: the first two were at different hotels, which the model is not told.
-                        Another date changes what all four facts do, because the model weighs them together. That gives you the model’s answer to a what-if, not what the guest would have done. It can go up and down on the way, as the model does.
+                        Another date can change the model’s guess, also through what it makes of the other facts, because it weighs them together. The number has all of that in it. It is the model’s answer to a what-if, not what the guest would have done. It can go up and down on the way, as the model does.
                     </p>
                     <p>
                         The model does not know why anyone cancels, and it was not tested on bookings from a later time. Many of its surest answers are stays marked non-refundable:

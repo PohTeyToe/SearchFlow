@@ -4,11 +4,12 @@ import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { SUITCASES, calendarSize, chanceSoFar, effectOf, factsOf, namesOf } from '../components/xray/contents';
+import { placesOn } from '../components/xray/Answers';
+import { REST, SUITCASES, calendarSize, chanceSoFar, effectOf, factsOf } from '../components/xray/contents';
 import { HowGood, bandOf, trackRecord } from '../components/xray/HowGood';
-import { START, logit, showChance, shortFact, toReading } from '../components/xray/reading';
+import { START, showChance, shortFact, toReading } from '../components/xray/reading';
 import { Scanner } from '../components/xray/Scanner';
-import { inLines, throughAt } from '../components/xray/shape';
+import { LETTER, LINE, RIM, drawnAt, inLines, shapeFor, spansOf } from '../components/xray/shape';
 import { measure, placeOf } from '../components/xray/usePull';
 import { ScannerPage } from '../pages/ScannerPage';
 import { bookings, explain, facts, features, type BookingValues } from '../model';
@@ -37,60 +38,51 @@ beforeEach(() => {
 afterEach(() => { window.matchMedia = originalMatchMedia; });
 
 const byLine = (line: number) => bookings.find((b) => b.line === line)!;
-const factsIn = (values: BookingValues, booked = values) => factsOf(namesOf(read(booked).factors), read(values), values);
+const factsIn = (values: BookingValues) => factsOf(read(values), values);
 /** Windows with a scene this large */
-const SCENES = [[1440, 585], [1280, 485], [1024, 285], [768, 709], [390, 463], [390, 348], [360, 324], [320, 320], [844, 230], [1920, 760]];
+const SCENES = [[1440, 679], [1280, 579], [1024, 379], [768, 803], [390, 573], [390, 530], [360, 530], [844, 330], [1920, 859]];
 
-describe('what the scanner shows', () => {
-    it('is the days booked ahead and the three others that count most', () => {
+describe('what is in a case', () => {
+    it('is the days booked ahead, the three others that count most and everything else, and ends exactly at the answer', () => {
         for (const { values } of bookings) {
-            const { factors } = read(values);
-            const names = namesOf(factors);
+            const reading = read(values);
+            const { factors } = reading;
+            const facts = factsIn(values);
             expect(factors).toHaveLength(14);
-            expect(names).toHaveLength(4);
-            expect(names[0]).toBe('lead_time');
+            expect(facts).toHaveLength(5);
+            expect(facts[0].id).toBe('lead_time');
+            expect(facts[4]).toMatchObject({ id: REST, label: 'Everything else' });
             const push = (id: string) => Math.abs(factors.find((f) => f.feature === id)!.value);
-            const least = Math.min(...names.slice(1).map(push));
-            for (const f of factors) if (!names.includes(f.feature)) expect(push(f.feature)).toBeLessThanOrEqual(least);
+            const least = Math.min(...facts.slice(1, 4).map((f) => push(f.id)));
+            for (const f of factors) if (!facts.some(({ id }) => id === f.feature)) expect(push(f.feature)).toBeLessThanOrEqual(least);
+            // Not only by definition: the five add up to it
+            const nearly = chanceSoFar({ ...reading, chance: NaN }, [...facts, { id: 'none', label: '', value: 0 }], 5);
+            expect(nearly).toBeCloseTo(reading.chance, 5);
+            expect(chanceSoFar(reading, facts, 5)).toBe(reading.chance);
         }
     });
 
     it('says in words what each does, and the number steps that way, once for each', () => {
         for (const { values } of bookings) {
-            const { base, factors } = read(values);
+            const reading = read(values);
             const facts = factsIn(values);
-            expect(chanceSoFar(base, facts, 0)).toBeCloseTo(base, 6);
+            expect(chanceSoFar(reading, facts, 0)).toBeCloseTo(reading.base, 6);
             facts.forEach(({ value }, i) => {
-                const [before, now] = [chanceSoFar(base, facts, i), chanceSoFar(base, facts, i + 1)];
+                const [before, now] = [chanceSoFar(reading, facts, i), chanceSoFar(reading, facts, i + 1)];
                 if (effectOf(value).startsWith('raises')) expect(now).toBeGreaterThan(before);
                 else if (effectOf(value).startsWith('lowers')) expect(now).toBeLessThan(before);
                 else expect(Math.abs(now - before)).toBeLessThan(0.006);
             });
-            // The last step is what the other ten add
-            const rest = factors.filter((f) => !facts.some(({ id }) => id === f.feature)).reduce((sum, f) => sum + f.value, 0);
-            expect(1 / (1 + Math.exp(-(logit(chanceSoFar(base, facts, 4)) + rest)))).toBeCloseTo(read(values).chance, 5);
         }
         expect([1.3, 0.5, 0.1, 0.01, -0.01, -0.1, -0.5, -1.3].map(effectOf)).toEqual([
             'raises it a lot', 'raises it', 'raises it a little', 'hardly changes it', 'hardly changes it', 'lowers it a little', 'lowers it', 'lowers it a lot',
         ]);
     });
 
-    it('is weighed anew for another date, all four of them, and stays the same four', () => {
-        for (const { values } of bookings) {
-            for (const lead_time of [0, 20, 365]) {
-                const other = { ...values, lead_time };
-                const facts = factsIn(other, values);
-                expect(facts.map((f) => f.id)).toEqual(namesOf(read(values).factors));
-                for (const f of facts) expect(f.value).toBe(read(other).factors.find((x) => x.feature === f.id)!.value);
-            }
-        }
-        expect([1, 15, 100, 315, 365].map(calendarSize)).toEqual([1, 15, 100, 315, 365].map(calendarSize).sort((a, b) => a - b));
-    });
-
     it('is the same in the two that are compared, but for the days, and quite the same in the other two', () => {
         const [first, second, third, fourth] = SUITCASES.map((b) => factsIn(b.values));
         const words = (facts: typeof first) => facts.map((f) => `${f.label} ${effectOf(f.value)}`);
-        expect(words(first)).toEqual(['315 days ahead raises it a lot', '1 special request lowers it', 'No deposit lowers it', 'Travel website raises it']);
+        expect(words(first)).toEqual(['315 days ahead raises it a lot', '1 special request lowers it', 'No deposit lowers it', 'Travel website raises it', 'Everything else raises it']);
         expect(second.slice(1).map((f) => f.label)).toEqual(first.slice(1).map((f) => f.label));
         expect(words(second)[0]).toBe('15 days ahead lowers it a little');
         expect(fourth).toEqual(third);
@@ -100,32 +92,40 @@ describe('what the scanner shows', () => {
         expect(SUITCASES[3].values).toEqual(SUITCASES[2].values);
     });
 
-    it.each(SCENES)('has room for every word and lets one fact through at a time at %i by %i', (width, height) => {
-        const { shape, unit } = measure(width, height);
-        const { slots, box, body, narrow, label, effect } = shape;
-        const wide = (text: string, size: number) => Math.max(...inLines(text, narrow).map((l) => l.length)) * size * 0.55;
-        expect(label * unit).toBeGreaterThanOrEqual(12.4);
-        expect(box.h).toBeGreaterThan(20);
-        const cases = bookings.flatMap(({ values }) => [factsIn(values), factsIn({ ...values, lead_time: 20 }, values)]);
-        for (const facts of cases) {
-            const boxes = facts.map((f, i) => ({
-                ...slots[i], name: f.label, half: Math.max(wide(f.label, label), wide(effectOf(f.value), effect)) / 2,
-                top: slots[i].y - box.h / 2, bottom: slots[i].y + box.h / 2 + 4 + (label * inLines(f.label, narrow).length + effect * inLines(effectOf(f.value), narrow).length) * 1.12,
-            }));
-            for (const [i, a] of boxes.entries()) {
-                expect(a.top).toBeGreaterThan(body.y + 14);
-                expect(a.bottom).toBeLessThanOrEqual(body.y + body.height + 1);
-                expect(a.x - a.half, a.name).toBeGreaterThan(body.x - 1);
-                expect(a.x + a.half, a.name).toBeLessThan(body.x + body.width + 1);
-                for (const b of boxes.slice(i + 1)) {
-                    expect(Math.abs(a.x - b.x)).toBeGreaterThan(15);
-                    if (a.y === b.y) expect(Math.abs(a.x - b.x), `${a.name} and ${b.name}`).toBeGreaterThan(a.half + b.half);
-                    else expect(Math.min(a.bottom, b.bottom)).toBeLessThanOrEqual(Math.max(a.top, b.top));
+    it.each(SCENES)('has room for every word, a calendar that shows the time, and one thing after the other at %i by %i', (width, height) => {
+        const { shape, unit, phone } = measure(width, height);
+        const { slots, body, text } = shape;
+        expect(text * unit).toBeGreaterThanOrEqual(12.99);
+        for (const { values } of bookings) {
+            const facts = factsIn(values);
+            const spans = spansOf(facts, shape, values.lead_time);
+            spans.forEach(([left, right], i) => {
+                expect(left, facts[i].label).toBeGreaterThan(shape.w * 0.065); // nothing is in the beam while the case waits
+                if (i) expect(right).toBeGreaterThan(spans[i - 1][1] + 2);
+            });
+            for (const days of [values.lead_time, 20]) {
+                const boxes = facts.map((f, i) => {
+                    const lines = [...inLines(f.label, slots[i].letters), ...inLines(effectOf(f.value), slots[i].letters)];
+                    return { ...slots[i], name: f.label, half: (Math.max(...lines.map((l) => l.length)) * text * LETTER) / 2, top: slots[i].foot - drawnAt(f, slots[i], days).h, bottom: slots[i].foot + 5 + lines.length * text * LINE };
+                });
+                for (const [i, a] of boxes.entries()) {
+                    expect(a.top, a.name).toBeGreaterThan(body.y + RIM);
+                    expect(a.bottom, a.name).toBeLessThanOrEqual(body.y + body.height + 1);
+                    expect(a.x - a.half, a.name).toBeGreaterThan(body.x - 3);
+                    expect(a.x + a.half, a.name).toBeLessThan(body.x + body.width + 3);
+                    for (const b of boxes.slice(i + 1)) {
+                        const apart = Math.abs(a.x - b.x) >= a.half + b.half - 2 || Math.min(a.bottom, b.bottom) <= Math.max(a.top, b.top) + 1;
+                        expect(apart, `${a.name} and ${b.name}`).toBe(true);
+                    }
                 }
             }
         }
-        const steps = new Set(Array.from({ length: Math.ceil(shape.w) }, (_, i) => throughAt(shape, i)));
-        expect([...steps]).toEqual([0, 1, 2, 3, 4]);
+        const heights = (days: number) => factsIn(byLine(69723).values).map((f, i) => drawnAt(f, slots[i], days).h);
+        const [large, ...others] = heights(315);
+        expect(large).toBeGreaterThan(Math.max(...others) * (phone ? 1.3 : 1.5));
+        expect(heights(12)[0]).toBeLessThan(large * 0.45);
+        expect([1, 15, 100, 315, 365].map(calendarSize)).toEqual([1, 15, 100, 315, 365].map(calendarSize).sort((a, b) => a - b));
+        expect(shapeFor({ w: 250, h: 340 }, true).shape.w).toBe(340);
     });
 
     it('is named in short, plain words', () => {
@@ -140,27 +140,38 @@ describe('what the scanner shows', () => {
 });
 
 describe('the belt', () => {
-    it.each(SCENES)('holds a whole case in the scanner and shows its tag and handle before at %i by %i', (width, height) => {
+    it.each(SCENES)('holds a whole case in the scanner, shows its tag and handle before, and then only an edge of the next at %i by %i', (width, height) => {
         const size = measure(width, height);
         const { line, bag, unit, shape, phone } = size;
-        const at = (which: Parameters<typeof placeOf>[0], pos: number, out = 1) => placeOf(which, { pos, out }, size);
-        expect(at('current', 0)).toBeGreaterThanOrEqual(line);
-        const seen = (width - at('current', 0)) / unit;
-        if (phone) expect(seen).toBeGreaterThan(shape.w / 2 + 50); // the far foot of the handle, past the tag
-        else expect(seen).toBeGreaterThanOrEqual(shape.w);
+        const at = (which: Parameters<typeof placeOf>[0], pos: number) => placeOf(which, pos, size);
+        expect(line / width).toBeCloseTo(0.65, 1);
+        expect((width - at('current', 0)) / unit).toBeGreaterThan(shape.w / 2 + (phone ? 40 : 50)); // the far side of the tag and most of the handle
         expect(at('current', 1)).toBeGreaterThanOrEqual(0);
         expect(at('current', 1) + bag).toBeLessThanOrEqual(line);
         expect(shape.h * unit + size.belt).toBeLessThan(height);
-        // The next one is out of sight at first and stands where the first one stood in the end
+        // The next one is out of sight at first. Then its edge peeks in, too little for its tag, and from there it comes to wait.
         expect(at('following', 0)).toBeGreaterThanOrEqual(width);
-        expect(at('following', 1)).toBeCloseTo(at('current', 0), 6);
-        // One belt: no two ever overlap, and what leaves is gone, pushed or let out
-        for (let pos = 0; pos <= 1; pos += 0.1) {
-            expect(at('following', pos) - at('current', pos)).toBeGreaterThanOrEqual(bag);
-            expect(at('current', pos) - at('leaving', pos, 0)).toBeGreaterThanOrEqual(bag);
-        }
-        expect(at('leaving', 1, 0) + bag).toBeLessThanOrEqual(1);
-        expect(at('leaving', 0, 1) + bag).toBeLessThan(0);
+        expect(width - at('following', 1)).toBeGreaterThan(20);
+        expect(width - at('following', 1)).toBeLessThan(shape.w * unit * 0.2);
+        expect(at('current', -1)).toBeCloseTo(at('following', 1), 6);
+        for (let pos = -1; pos <= 1; pos += 0.1) expect(at('following', pos) - at('current', pos)).toBeGreaterThanOrEqual(bag);
+        expect(at('leaving', -1)).toBeCloseTo(at('current', 1), 6);
+        expect(at('leaving', 0) + bag).toBeLessThan(0);
+        for (let pos = -1; pos <= 0; pos += 0.1) expect(at('current', pos) - at('leaving', pos)).toBeGreaterThanOrEqual(bag);
+    });
+
+    it.each(SCENES)('keeps the tags clear of what is in the case and of the number at %i by %i', (width, height) => {
+        const size = measure(width, height);
+        const { shape, unit } = size;
+        const places = placesOn(shape, size);
+        expect(places.height).toBeGreaterThanOrEqual(44);
+        expect(places.top + places.height).toBeLessThanOrEqual((shape.body.y + RIM) * unit + 0.01);
+        expect(places.left.canceled + places.width).toBeLessThan(places.left.stayed);
+        const bagTop = height - size.belt - shape.h * unit;
+        expect(height - size.number).toBeLessThan(bagTop + places.top);
+        expect(size.digits).toBeGreaterThan(70);
+        const above = height - size.number - size.digits * 0.82;
+        expect(above).toBeGreaterThan(size.stacked ? 100 : 5); // below the question, or beside it
     });
 });
 
@@ -168,205 +179,334 @@ describe('Scanner', () => {
     // Queries look at one part of the page each. Within its part, a query skips whatever is hidden.
     const part = (selector: string) => within(document.querySelector<HTMLElement>(selector)!);
     const handle = () => document.querySelector<HTMLElement>('.handle')!;
+    const said = () => handle().getAttribute('aria-valuetext')!;
+    const place = () => Number(/\d+/.exec(said())![0]);
     const number = () => document.querySelector('.number')!.textContent;
     const about = () => document.querySelector('.about')!;
     const line = () => document.querySelector('.say')!;
     const heard = () => document.querySelector('[data-heard]')!;
-    const outcome = () => document.querySelector('.outcome');
-    const button = (name: string) => part('.counter').getByRole('button', { name });
-    const noButton = (name: string) => expect(part('.counter').queryByRole('button', { name })).toBeNull();
-    const days = () => part('.counter').getByRole('slider', { name: 'Days booked ahead' });
+    const score = () => document.querySelector('.score');
+    const truth = () => document.querySelector('.scanner .truth');
+    const glow = () => document.querySelector('.glow')!.className.replace('glow', '').trim();
+    const button = (name: string) => part('.desk').getByRole('button', { name });
+    const noButton = (name: string) => expect(part('.desk').queryByRole('button', { name })).toBeNull();
+    const tag = (name: 'Canceled' | 'Stayed') => part('.answers').getByRole('button', { name });
+    const noTags = () => expect(document.querySelector('.answers')).toBeNull();
+    const days = () => part('.desk').getByRole('slider', { name: 'Days booked ahead' });
     const chanceOf = (values: BookingValues) => `${showChance(engine.explain(values).chance)}%`;
-    const shown = () => [...document.querySelectorAll('.scanner .case:last-child .item')].filter((el) => !el.classList.contains('unseen')).length;
-    const place = () => Number(/\d+/.exec(handle().getAttribute('aria-valuetext')!)![0]);
+    const items = () => [...document.querySelectorAll('.scanner .case:last-of-type .item')];
+    const shown = () => items().filter((el) => !el.classList.contains('coming')).length;
     /** Left edge of a case, the current one unless another is asked for */
     const x = (i = place() - 1) => parseFloat(document.querySelector<HTMLElement>(`[data-case="${i}"]`)!.style.transform.split('(')[1]);
     const frames = (ms = 300) => new Promise((done) => setTimeout(done, ms));
-    const loaded = () => waitFor(() => expect(document.querySelectorAll('.scanner .case:last-child .item')).toHaveLength(4));
-    const told = () => waitFor(() => expect(document.querySelector('.date')).not.toBeNull(), { timeout: 3000 });
-    const inside = () => waitFor(() => expect(part('.counter').getByRole('group', { name: 'Your guess' })).toBeInTheDocument(), { timeout: 8000 });
-    async function pull(page: React.ReactElement = <Scanner />) {
-        render(page);
+    const loaded = () => waitFor(() => expect(items()).toHaveLength(5));
+    const inside = () => waitFor(() => expect(document.querySelector('.answers')).not.toBeNull(), { timeout: 9000 });
+    /** At rest, with the date and the way on */
+    const told = () => waitFor(() => expect(document.querySelector('.date')).not.toBeNull(), { timeout: 4000 });
+    const size = measure(1440, 700);
+    const whole = size.waiting - size.inside;
+    /** With motion, on a page that a visitor has already taken over */
+    const byHand = async (n = 0, more = {}) => {
+        window.matchMedia = originalMatchMedia;
+        sessionStorage.setItem('searchflow-cases', JSON.stringify({ n, done: false, guesses: {}, mine: true, ...more }));
+        const page = render(<Scanner />);
         await loaded();
+        return page;
+    };
+    async function pull() {
         fireEvent.keyDown(handle(), { key: 'Enter' });
         await inside();
     }
-    /** From the case in the scanner to the one at this place, also in the scanner */
-    async function goTo(to: number) {
-        for (let n = place(); n < to; n++) {
-            fireEvent.click(button('Stayed'));
-            await told();
-            fireEvent.click(button('Next suitcase'));
-            await loaded();
-            fireEvent.keyDown(handle(), { key: 'Enter' });
-            await inside();
-        }
+    async function guessed(name: 'Canceled' | 'Stayed' = 'Canceled') {
+        await byHand();
+        await pull();
+        fireEvent.click(tag(name));
+        await told();
     }
-    /** A mouse with a time for every move, since a throw is about speed */
-    const mouse = (type: string, at: number, time: number, y = 200, pointerType = 'mouse') => {
+    /** A pointer with a time for every move, since a throw is about speed */
+    const touch = (type: string, at: number, time: number, y = 200, pointerType = 'mouse', el = document.querySelector('.scene')!) => {
         const event = new MouseEvent(type, { bubbles: true, clientX: at, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
         Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: pointerType }, timeStamp: { value: time } });
-        fireEvent(document.querySelector('.scene')!, event);
+        fireEvent(el, event);
     };
     const drag = (way: number, ms: number) => {
-        mouse('pointerdown', 1000, 1000);
-        for (let i = 1; i <= 6; i++) mouse('pointermove', 1000 - (i * way) / 6, 1000 + i * ms);
-        mouse('pointerup', 1000 - way, 1000 + 6 * ms + (ms > 50 ? 500 : 2)); // a slow hand rests before it lets go
+        touch('pointerdown', 1000, 1000);
+        for (let i = 1; i <= 6; i++) touch('pointermove', 1000 - (i * way) / 6, 1000 + i * ms);
+        touch('pointerup', 1000 - way, 1000 + 6 * ms + (ms > 50 ? 500 : 2)); // a slow hand rests before it lets go
     };
-    const size = measure(1440, 600);
-    const whole = size.waiting - size.inside;
+    const finger = (type: string, at: number, y: number, time: number) => touch(type, at, time, y, 'touch');
 
     beforeEach(() => { Element.prototype.setPointerCapture = vi.fn(); });
     afterEach(() => { vi.restoreAllMocks(); });
 
-    it('stands still when it opens: one whole case, the starting chance and what to do', async () => {
-        window.matchMedia = originalMatchMedia; // with motion
-        render(<StrictMode><Scanner /></StrictMode>);
-        await loaded();
-        expect(x()).toBe(size.waiting);
-        await frames(500);
-        expect(x()).toBe(size.waiting);
-        expect(x(1)).toBeGreaterThanOrEqual(1440); // the next one is out of sight
-        expect(number()).toBe('37%');
-        expect(about()).toHaveTextContent('starting chance of canceling');
-        expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
-        expect(shown()).toBe(0);
-        for (const name of ['Canceled', 'Stayed', 'Next suitcase']) noButton(name);
-        expect(document.querySelector('.small-print button')).toBeNull();
+    describe('by itself', () => {
+        beforeEach(() => { window.matchMedia = originalMatchMedia; }); // with motion
+
+        it('shows the first two from start to end without a hand, and then rests', async () => {
+            render(<StrictMode><Scanner /></StrictMode>);
+            const seen: string[] = [];
+            const began = performance.now();
+            while (!document.querySelector('.next') && performance.now() - began < 32_000) {
+                const now = `${place()}: ${number()} ${line().textContent}${document.querySelector('.answers') ? ' [tags]' : ''}${truth() ? ` [${truth()!.textContent}]` : ''}`;
+                if (seen.at(-1) !== now) seen.push(now);
+                // Whatever is in the beam is seen before the number moves, and the bar never shows up in between
+                expect(document.querySelector('.date') === null || !!document.querySelector('.next')).toBe(true);
+                await frames(10);
+            }
+            const alike = 'To the computer, the same trip, but booked 15 days ahead, not 315.';
+            const steps = (n: number) => { const { values } = SUITCASES[n]; return [0, 1, 2, 3, 4, 5].map((i) => `${n + 1}: ${showChance(chanceSoFar(read(values), factsIn(values), i))}%`); };
+            const first = steps(0);
+            const second = steps(1);
+            expect(seen).toEqual([
+                ...first.map((s) => `${s} `), `${first[5]} What do you think? Pull a tag. [tags]`, `${first[5]}  [They canceled]`, `${first[5]} The computer was right. [They canceled]`,
+                `${second[0]}  [They canceled]`, ...second.map((s) => `${s} ${alike}`), `${second[5]} ${alike} What do you think? Pull a tag. [tags]`, `${second[5]}  [They stayed]`,
+            ]);
+            expect(line()).toHaveTextContent('The computer was right.');
+            expect(button('Next suitcase')).toBeInTheDocument();
+            noButton('Pause');
+            expect(score()).toBeNull(); // nobody guessed, so nobody is judged
+            const rest = x();
+            await frames(400);
+            expect(x()).toBe(rest);
+        }, 45_000);
+
+        it('stops at once under a finger and stays there for whoever taps, but goes on for whoever scrolls the page', async () => {
+            render(<Scanner />);
+            await loaded();
+            await waitFor(() => expect(shown()).toBeGreaterThan(0), { timeout: 5000 });
+            finger('pointerdown', 700, 300, 1000);
+            const there = x();
+            await frames(150);
+            expect(x()).toBe(there);
+            for (let i = 1; i < 6; i++) finger('pointermove', 700 - i, 300 - i * 12, 1000 + i * 10);
+            await waitFor(() => expect(x()).toBeLessThan(there - 5));
+            finger('pointercancel', 695, 230, 1100);
+            expect(button('Pause')).toBeInTheDocument();
+
+            finger('pointerdown', 700, 300, 3000);
+            finger('pointerup', 700, 300, 3050);
+            const stopped = x();
+            await frames(400);
+            expect(x()).toBe(stopped);
+            expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
+            fireEvent.click(button('Play')); // and nobody has to
+            await waitFor(() => expect(x()).toBeLessThan(stopped - 5));
+        }, 15_000);
+
+        it('is taken over by a pull, right where it is, and then waits for the hand with every case', async () => {
+            render(<Scanner />);
+            await loaded();
+            await waitFor(() => expect(shown()).toBeGreaterThan(0), { timeout: 5000 });
+            touch('pointerdown', 1000, 1000);
+            const there = x();
+            touch('pointermove', 900, 1500);
+            expect(x()).toBeCloseTo(there - 100, 3);
+            touch('pointermove', 1100, 2500);
+            expect(x()).toBeCloseTo(Math.min(there + 100, size.waiting), 3);
+            touch('pointerup', 1100, 3500);
+            noButton('Pause');
+            noButton('Play');
+            await pull();
+            fireEvent.click(tag('Stayed'));
+            await told();
+            fireEvent.click(button('Next suitcase'));
+            await waitFor(() => expect(x()).toBe(size.waiting), { timeout: 3000 });
+            await frames(1200);
+            expect(x()).toBe(size.waiting);
+            expect(document.querySelector('.hint')).toHaveTextContent('Drag the suitcase into the scanner.');
+        }, 25_000);
+
+        it('takes a tag that is pulled while it waits as a guess, and does not stamp over a tag in a hand', async () => {
+            sessionStorage.setItem('searchflow-cases', JSON.stringify({ n: 0, done: true, guesses: {} }));
+            render(<Scanner />);
+            await inside();
+            const el = tag('Stayed');
+            touch('pointerdown', 300, 1000, 200, 'mouse', el);
+            await frames(2700); // longer than it would have waited
+            expect(truth()).toBeNull();
+            touch('pointermove', 300, 1100, 300, 'mouse', el);
+            touch('pointerup', 300, 1200, 300, 'mouse', el);
+            expect(truth()).toHaveTextContent('They canceled');
+            await told();
+            expect(score()).toHaveTextContent('You 0, computer 1');
+            expect(line()).toHaveTextContent('You were wrong. The computer was right.');
+        }, 15_000);
+
+        it('stops for a key, but not for finding the way around', async () => {
+            render(<Scanner />);
+            await loaded();
+            fireEvent.keyDown(document.body, { key: 'Tab' });
+            expect(button('Pause')).toBeInTheDocument();
+            fireEvent.keyDown(document.body, { key: 'Escape' });
+            await frames(900);
+            expect(x()).toBe(size.waiting);
+            fireEvent.click(button('Play'));
+            await waitFor(() => expect(x()).toBeLessThan(size.waiting - 20), { timeout: 3000 });
+            fireEvent.click(button('Pause'));
+            const there = x();
+            await frames(200);
+            expect(x()).toBe(there);
+        }, 15_000);
+
+        it('goes on with the next one when asked, also for whoever has only watched', async () => {
+            sessionStorage.setItem('searchflow-cases', JSON.stringify({ n: 1, done: true, guesses: { [SUITCASES[1].id]: { computer: true } } }));
+            render(<Scanner />);
+            await told();
+            fireEvent.click(button('Next suitcase'));
+            await inside();
+            expect(place()).toBe(3);
+            expect(button('Pause')).toBeInTheDocument();
+        }, 20_000);
+
+        it('shows the finished first case at once to people who ask for less motion', async () => {
+            window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: query.includes('reduced-motion') })) as typeof window.matchMedia;
+            render(<Scanner />);
+            await told();
+            expect(said()).toContain('Suitcase 1 of 40');
+            expect(number()).toBe('67%');
+            expect(truth()).toHaveTextContent('They canceled');
+            expect(line()).toHaveTextContent('The computer was right.');
+            expect(button('Next suitcase')).toBeInTheDocument();
+            noButton('Pause');
+        });
     });
 
-    it('can be reached as a slider among everything on the page', async () => {
-        render(<Scanner />);
-        await loaded();
+    it('says in plain words what this is, and can be reached as a slider among everything on the page', async () => {
+        await byHand();
+        expect(document.querySelector('.what')).toHaveTextContent('Will they cancel?Real hotel bookings. A computer guesses who will cancel.');
         expect(screen.getByRole('slider')).toBe(handle());
         expect(handle()).toHaveAccessibleName('Suitcase into the scanner');
-        expect(handle()).toHaveAttribute('aria-valuetext', 'Suitcase 1 of 40, booked 315 days ahead, waiting');
+        expect(said()).toBe('Suitcase 1 of 40, booked 315 days ahead, waiting');
+        expect(number()).toBe('37%');
+        expect(about()).toHaveTextContent('starting chance of canceling');
     });
 
-    it('follows the hand one to one, both ways, and the number steps once with each fact', async () => {
-        window.matchMedia = originalMatchMedia;
-        render(<Scanner />);
-        await loaded();
+    it('follows the hand one to one, both ways. The beam glows with what is in it, and the number steps once for each', async () => {
+        await byHand();
         const { values } = byLine(69723);
-        const { base } = read(values);
         const steps: string[] = [];
-        mouse('pointerdown', 1000, 1000);
-        for (let way = 0; way < whole - 8; way += 8) {
-            mouse('pointermove', 1000 - way, 1100 + way * 10);
+        const lights: string[] = [];
+        touch('pointerdown', 1000, 1000);
+        for (let way = 4; way < whole; way += 4) {
+            const before = number();
+            touch('pointermove', 1000 - way, 1100 + way * 10);
             expect(x()).toBeCloseTo(size.waiting - way, 3);
-            expect(x(1) - x(0)).toBeCloseTo(whole, 3); // on the same belt
-            const now = `${shown()} ${number()} ${about().textContent}`;
+            // Never a step without something that has just come through
+            if (number() !== before) expect(shown()).toBeGreaterThan(Number(steps.at(-1)![0]));
+            const now = `${shown()} ${number()}`;
             if (steps.at(-1) !== now) steps.push(now);
+            if (glow() && lights.at(-1) !== `${shown()} ${glow()}`) lights.push(`${shown()} ${glow()}`);
         }
-        const so = (n: number) => `${n} ${showChance(chanceSoFar(base, factsIn(values), n))}% chance so far`;
-        expect(steps).toEqual(['0 37% starting chance of canceling', so(1), so(2), so(3), so(4)]);
-        expect(handle()).toHaveAttribute('aria-valuetext', expect.stringMatching(/4 of 4 facts seen, \d+% so far/));
-        mouse('pointermove', 1000 - 100, 9000);
+        expect(steps).toEqual([0, 1, 2, 3, 4, 5].map((n) => `${n} ${showChance(chanceSoFar(read(values), factsIn(values), n))}%`));
+        expect(lights).toEqual(['0 up', '1 down', '2 down', '3 up', '4 up']);
+        expect(glow()).toBe('');
+        expect(number()).toBe('67%');
+        touch('pointermove', 1000 - 100, 9000);
         expect(x()).toBeCloseTo(size.waiting - 100, 3);
-        expect(number()).toBe('37%');
-        mouse('pointermove', 1000 - whole, 12_000);
-        mouse('pointerup', 1000 - whole, 13_000);
+        expect(shown()).toBeLessThan(2);
+        touch('pointermove', 1000 - whole, 12_000);
+        touch('pointerup', 1000 - whole, 13_000);
         await inside();
         expect(number()).toBe('67%');
         expect(about()).toHaveTextContent('the computer’s guess');
-        expect(x(1)).toBeCloseTo(size.waiting, 3); // the next one stands ready
+        expect(x(1)).toBeCloseTo(size.edge, 3);
+        expect(document.querySelectorAll('.hall .tag')).toHaveLength(1); // the edge of the next one says nothing yet
     });
 
     describe('a finger', () => {
-        const finger = (type: string, at: number, y: number, time: number) => mouse(type, at, time, y, 'touch');
-
         it.each(['pointerup', 'pointercancel'])('that scrolls the page moves no case, however it ends: %s', async (end) => {
-            window.matchMedia = originalMatchMedia;
-            render(<Scanner />);
-            await loaded();
+            await byHand();
             finger('pointerdown', 300, 400, 1000);
             for (let i = 1; i <= 8; i++) finger('pointermove', 300 - i / 2, 400 - i * 20, 1000 + i * 8);
             finger(end, 296, 240, 1070);
             await frames(400);
             expect(x()).toBe(size.waiting);
-            expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
         });
 
         it('that is taken away in the middle of a pull lets the case go back', async () => {
-            render(<Scanner />);
-            await loaded();
+            await byHand();
             finger('pointerdown', 300, 400, 1000);
             for (let i = 1; i <= 8; i++) finger('pointermove', 300 - i * 20, 400, 1000 + i * 8);
             expect(x()).toBeCloseTo(size.waiting - 160, 3);
             finger('pointercancel', 140, 400, 1070);
-            expect(x()).toBe(size.waiting);
+            await waitFor(() => expect(x()).toBe(size.waiting));
         });
 
-        it('pulls one to one once it moves sideways', async () => {
-            window.matchMedia = originalMatchMedia;
-            render(<Scanner />);
-            await loaded();
-            finger('pointerdown', 300, 400, 1000);
-            finger('pointermove', 296, 401, 1050);
-            expect(x()).toBe(size.waiting);
-            finger('pointermove', 200, 420, 1500);
-            expect(x()).toBeCloseTo(size.waiting - 100, 3);
-            finger('pointerup', 200, 420, 2000);
+        it.each(['a tap', 'the start of scrolling'])('never strands a case that is about to arrive: %s', async (what) => {
+            await byHand();
+            // Everything is through, and the case goes the last bit by itself
+            touch('pointerdown', 1000, 1000);
+            touch('pointermove', 1000 - whole * 0.98, 5000);
+            touch('pointerup', 1000 - whole * 0.98, 6000);
+            await frames(40);
+            finger('pointerdown', 700, 300, 7000);
+            if (what === 'a tap') finger('pointerup', 700, 300, 7040);
+            else {
+                finger('pointermove', 698, 270, 7030);
+                finger('pointercancel', 698, 260, 7040);
+            }
+            await inside();
+            expect(number()).toBe('67%');
+        });
+
+        it('that pulls the next one a little and then scrolls gives the last one back, with its date', async () => {
+            await guessed();
+            fireEvent.change(days(), { target: { value: '15' } });
+            await waitFor(() => expect(number()).toBe('26%'));
+            finger('pointerdown', 1400, 300, 1000);
+            finger('pointermove', 1391, 300, 1020);
+            expect(place()).toBe(2);
+            finger('pointermove', 1388, 280, 1040);
+            finger('pointercancel', 1386, 240, 1060);
+            await waitFor(() => expect(place()).toBe(1));
+            await told();
+            expect(x()).toBe(size.inside);
+            expect(number()).toBe('26%');
+            expect(days()).toHaveValue('15');
+            expect(truth()).toHaveTextContent('They canceled');
         });
     });
 
-    it('stays where a slow hand leaves it, goes on once all facts are through, and then stays in', async () => {
-        window.matchMedia = originalMatchMedia;
-        render(<Scanner />);
-        await loaded();
+    it('stays where a slow hand leaves it, goes on once everything is through, and then stays in', async () => {
+        await byHand();
         drag(whole * 0.5, 400);
         await frames();
         expect(x()).toBeCloseTo(size.waiting - whole * 0.5, 3);
         drag(-60, 9); // a short pull out is no pull in
         await frames(500);
         expect(x()).toBe(size.waiting);
-        expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
-        drag(whole * 0.92, 400);
+        drag(whole * 0.98, 400);
         await inside();
-        expect(x()).toBe(size.inside);
+        expect(x()).toBeCloseTo(size.inside, 3);
         drag(-400, 400); // nothing pulls it out again
         await frames();
-        expect(x()).toBe(size.inside);
+        expect(x()).toBeCloseTo(size.inside, 3);
     });
 
-    it('lets go of a mouse that was released outside the window', async () => {
+    it('lets go of a mouse that was released outside the window, and finishes a throw', async () => {
         const released = vi.fn();
         Object.assign(Element.prototype, { hasPointerCapture: () => true, releasePointerCapture: released });
-        render(<Scanner />);
-        await loaded();
-        mouse('pointerdown', 1000, 1000);
-        mouse('pointermove', 900, 1200);
+        await byHand();
+        touch('pointerdown', 1000, 1000);
+        touch('pointermove', 900, 1200);
         const moved = new MouseEvent('pointermove', { bubbles: true, clientX: 500, buttons: 0 });
         Object.defineProperties(moved, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, timeStamp: { value: 3000 } });
         fireEvent(document.querySelector('.scene')!, moved);
         expect(released).toHaveBeenCalledWith(1);
         expect(x()).toBeCloseTo(size.waiting - 100, 3);
         Object.assign(Element.prototype, { hasPointerCapture: undefined, releasePointerCapture: undefined });
-    });
-
-    it('finishes a throw, and is there at once for people who ask for less motion', async () => {
-        window.matchMedia = originalMatchMedia;
-        render(<Scanner />);
-        await loaded();
         drag(200, 9);
         await inside();
-        cleanup();
-        sessionStorage.clear();
-        window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: query.includes('reduced-motion') })) as typeof window.matchMedia;
-        render(<Scanner />);
-        await loaded();
-        drag(200, 9);
-        expect(x()).toBe(size.inside);
     });
 
     it('moves with the keyboard, a little or all the way', async () => {
-        render(<Scanner />);
-        await loaded();
+        await byHand();
+        window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: query.includes('reduced-motion') })) as typeof window.matchMedia;
         fireEvent.keyDown(handle(), { key: 'ArrowRight' });
         expect(x()).toBeCloseTo(size.waiting - whole * 0.1, 3);
         fireEvent.keyDown(handle(), { key: 'PageUp' });
         fireEvent.keyDown(handle(), { key: 'PageUp' });
-        expect(handle()).toHaveAttribute('aria-valuetext', expect.stringMatching(/part way in, [12] of 4 facts seen/));
+        expect(said()).toMatch(/part way in, [1-4] of 5 things seen, \d+% so far/);
         fireEvent.keyDown(handle(), { key: 'Home' });
         expect(x()).toBe(size.waiting);
         for (let i = 0; i < 10; i++) fireEvent.keyDown(handle(), { key: 'ArrowRight' });
@@ -375,221 +515,225 @@ describe('Scanner', () => {
     });
 
     it('is pull, guess, see, and then the same for the next one', async () => {
+        await byHand();
         await pull();
-        expect(line()).toHaveTextContent('What do you think?');
-        expect(heard()).toHaveTextContent('Suitcase 1 of 40: 315 days ahead raises it a lot. 1 special request lowers it. No deposit lowers it. Travel website raises it. 67%, the computer’s guess. What do you think?');
-        expect(outcome()).toBeNull();
+        expect(line()).toHaveTextContent('What do you think? Pull a tag.');
+        expect(heard()).toHaveTextContent('Suitcase 1 of 40: 315 days ahead raises it a lot. 1 special request lowers it. No deposit lowers it. Travel website raises it. Everything else raises it. 67%, the computer’s guess. What do you think? Pull a tag.');
+        expect(truth()).toBeNull();
+        expect(document.querySelector('.date')).toBeNull();
         noButton('Next suitcase');
         const facts = part('.stage').getByRole('list', { name: 'What the scanner shows of suitcase 1 of 40' });
         expect(within(facts).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-            '315 days ahead: raises it a lot', '1 special request: lowers it', 'No deposit: lowers it', 'Travel website: raises it',
+            '315 days ahead: raises it a lot', '1 special request: lowers it', 'No deposit: lowers it', 'Travel website: raises it', 'Everything else: raises it',
         ]);
 
-        button('Stayed').focus();
-        fireEvent.click(button('Stayed'));
+        tag('Stayed').focus();
+        fireEvent.click(tag('Stayed'));
         // The stamp first. The sentence, the score and the bar follow after a rest.
-        expect(outcome()).toHaveTextContent('They canceled');
-        expect(line()).toHaveTextContent('What do you think?');
-        expect(button('Stayed')).toHaveAttribute('aria-pressed', 'true');
-        fireEvent.click(button('Canceled')); // too late
+        expect(truth()).toHaveTextContent('They canceled');
+        noTags();
+        expect(line()).toBeEmptyDOMElement();
+        expect(line()).toHaveFocus();
         expect(document.querySelector('.date')).toBeNull();
-        expect(document.querySelector('.score')).toBeNull();
+        expect(score()).toBeNull();
         await told();
         expect(line()).toHaveTextContent('You were wrong. The computer was right.');
-        expect(line()).toHaveFocus();
-        expect(document.querySelector('.score')).toHaveTextContent('You 0, computer 1');
+        expect(score()).toHaveTextContent('You 0, computer 1');
         expect(heard()).toHaveTextContent('Suitcase 1 of 40: they canceled. You were wrong. The computer was right. You 0, computer 1.');
-        noButton('Canceled');
-        expect(part('.counter').getByText('What if they had booked later?')).toBeInTheDocument();
+        expect(part('.desk').getByText('What if they had booked later?')).toBeInTheDocument();
 
-        expect(x(1)).toBe(size.waiting);
         fireEvent.click(button('Next suitcase'));
         expect(handle()).toHaveFocus();
-        // It stood there already, and waits for the hand again
-        expect(handle()).toHaveAttribute('aria-valuetext', 'Suitcase 2 of 40, booked 15 days ahead, waiting');
-        expect(x()).toBe(size.waiting);
+        expect(said()).toBe('Suitcase 2 of 40, booked 15 days ahead, waiting');
+        // One belt: the old one goes with its stamp on while the next one comes
+        expect(truth()).toHaveTextContent('They canceled');
+        expect(document.querySelector('.hall .tag')).toHaveTextContent('booked15days ahead');
         expect(number()).toBe('37%');
-        expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
         expect(shown()).toBe(0);
-        expect(outcome()).toBeNull();
-        expect(heard()).toBeEmptyDOMElement();
-        fireEvent.keyDown(handle(), { key: 'Enter' });
-        await inside();
-        expect(number()).toBe('26%');
-        expect(line()).toHaveTextContent('To the computer, the same trip, but booked 15 days ahead, not 315. What do you think?');
-        fireEvent.click(button('Stayed'));
-        await told();
-        expect(outcome()).toHaveTextContent('They stayed');
-        expect(line()).toHaveTextContent('You were right, and so was the computer.');
-        expect(document.querySelector('.score')).toHaveTextContent('You 1, computer 2');
-    });
-
-    it('lets the old case out with its stamp on, while the next one stands still', async () => {
-        window.matchMedia = originalMatchMedia; // with motion
+        await waitFor(() => expect(x()).toBe(size.waiting), { timeout: 3000 });
+        expect(truth()).toBeNull();
         await pull();
-        fireEvent.click(button('Canceled'));
+        expect(number()).toBe('26%');
+        expect(line()).toHaveTextContent('To the computer, the same trip, but booked 15 days ahead, not 315. What do you think? Pull a tag.');
+        fireEvent.click(tag('Stayed'));
         await told();
-        fireEvent.click(button('Next suitcase'));
-        let old = x(0);
-        expect(old).toBe(size.inside);
-        while (document.querySelector('.scanner [data-case="0"]')) {
-            expect(outcome()).toHaveTextContent('They canceled');
-            expect(x(0)).toBeLessThanOrEqual(old);
-            old = x(0);
-            expect(x(1)).toBe(size.waiting);
-            expect(number()).toBe('37%');
-            expect(part('.small-print').getByRole('button', { name: 'Start over' })).toBeInTheDocument();
-            await frames(16);
-        }
-        expect(old + size.bag).toBeLessThan(200);
-        expect(outcome()).toBeNull();
-    }, 15_000);
+        expect(truth()).toHaveTextContent('They stayed');
+        expect(line()).toHaveTextContent('You and the computer were right.');
+        expect(score()).toHaveTextContent('You 1, computer 2');
+    }, 25_000);
 
-    it('can also be gone on with by pulling the next one, which pushes the old one out, but not before a guess', async () => {
-        window.matchMedia = originalMatchMedia;
+    it('can also be gone on with by pulling the edge of the next one, but not before a guess', async () => {
+        await byHand();
         await pull();
         drag(300, 400);
-        await frames(100);
         expect(place()).toBe(1);
         expect(x()).toBe(size.inside);
-        fireEvent.click(button('Canceled'));
+        fireEvent.click(tag('Canceled'));
         await told();
-        mouse('pointerdown', 1000, 1000);
-        mouse('pointermove', 998, 1200);
+        touch('pointerdown', 1400, 1000);
+        touch('pointermove', 1398, 1200);
         expect(place()).toBe(1);
-        mouse('pointermove', 800, 2000);
+        touch('pointermove', 1200, 2000);
         expect(place()).toBe(2);
-        expect(x(1)).toBeCloseTo(size.waiting - 200, 3);
-        expect(x(0)).toBeCloseTo(size.inside - 200, 3);
-        mouse('pointermove', 1000 - whole, 6000);
-        mouse('pointerup', 1000 - whole, 7000);
+        expect(x(1)).toBeCloseTo(size.edge - 200, 3);
+        expect(x(0)).toBeLessThan(size.inside - 200);
+        touch('pointermove', 1400 - (size.edge - size.inside), 9000);
+        touch('pointerup', 1400 - (size.edge - size.inside), 10_000);
         await inside();
+        expect(place()).toBe(2);
         expect(number()).toBe('26%');
     }, 15_000);
 
-    describe('fast keys', () => {
-        const again = () => fireEvent.keyDown(handle(), { key: 'Enter' });
-        beforeEach(() => { window.matchMedia = originalMatchMedia; }); // with motion
+    describe('a tag', () => {
+        const move = (el: HTMLElement, type: string, dx: number, dy: number) => touch(type, 300 + dx, 1000, 200 + dy, 'mouse', el);
+        const click = (el: HTMLElement, detail: number) => { if (el.isConnected) fireEvent(el, new MouseEvent('click', { bubbles: true, detail })); };
 
-        it('never bring the old case back after "Next suitcase"', async () => {
+        it('counts when it is let go on the case, and leaves the belt alone', async () => {
+            await byHand();
             await pull();
-            fireEvent.click(button('Canceled'));
-            await told();
+            const el = tag('Canceled');
+            const before = x();
+            move(el, 'pointerdown', 0, 0);
+            move(el, 'pointermove', 30, 120);
+            expect(el.style.transform).toBe('translate(30px, 120px)'); // one to one
+            move(el, 'pointerup', 30, 120);
+            expect(truth()).toHaveTextContent('They canceled');
+            expect(document.querySelector('.stamped .mine')).toHaveTextContent('Canceled');
+            expect(document.querySelector('.stamped .other')).toHaveTextContent('Stayed');
+            expect(x()).toBe(before);
+        });
+
+        it.each([['hardly moved', [[14, 9]]], ['brought back to where it was', [[10, 140], [1, 1]]]])('is no guess when it is %s', async (_, ways) => {
+            await byHand();
+            await pull();
+            const el = tag('Canceled');
+            move(el, 'pointerdown', 0, 0);
+            for (const [dx, dy] of ways) move(el, 'pointermove', dx, dy);
+            const [dx, dy] = ways.at(-1)!;
+            move(el, 'pointerup', dx, dy);
+            click(el, 1);
+            expect(truth()).toBeNull();
+            expect(el.style.transform).toBe('');
+            move(el, 'pointerdown', 0, 0); // but the next press is
+            move(el, 'pointerup', 0, 0);
+            click(el, 1);
+            expect(truth()).not.toBeNull();
+        });
+
+        it('keeps the other one from answering while it is in a hand', async () => {
+            await byHand();
+            await pull();
+            const el = tag('Canceled');
+            move(el, 'pointerdown', 0, 0);
+            move(el, 'pointermove', 5, 60);
+            click(tag('Stayed'), 0); // Enter
+            expect(truth()).toBeNull();
+            move(el, 'pointerup', 5, 60);
+            expect(truth()).not.toBeNull();
+        });
+    });
+
+    describe('fast keys', () => {
+        const again = (more = {}) => fireEvent.keyDown(handle(), { key: 'Enter', ...more });
+
+        it('never bring the old case back after "Next suitcase", and a reload in the middle keeps what was asked for', async () => {
+            await guessed();
             fireEvent.click(button('Next suitcase'));
-            fireEvent.keyDown(handle(), { key: 'Enter', repeat: true }); // still down from the button
+            again({ repeat: true }); // still down from the button
             await frames(60);
-            expect(handle()).toHaveAttribute('aria-valuetext', expect.stringContaining('waiting'));
+            expect(said()).toContain('waiting');
             again();
             again();
             await inside();
             expect(place()).toBe(2);
-            expect(outcome()).toBeNull();
-        }, 15_000);
-
-        it('open the first one after "Start over"', async () => {
-            await pull();
-            fireEvent.click(button('Canceled'));
-            await told();
-            fireEvent.click(button('Next suitcase'));
-            fireEvent.click(part('.small-print').getByRole('button', { name: 'Start over' }));
-            again();
-            await inside();
-            expect(place()).toBe(1);
-            expect(number()).toBe('67%');
-            fireEvent.click(part('.small-print').getByRole('button', { name: 'Start over' }));
-            expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
-            again();
-            await inside();
-            expect(place()).toBe(1);
-        }, 15_000);
-
-        it('and a reload in the middle keep what was asked for', async () => {
-            await pull();
-            fireEvent.click(button('Canceled'));
+            expect(document.querySelectorAll('.scanner .truth')).toHaveLength(0);
+            fireEvent.click(tag('Stayed'));
             await told();
             fireEvent.click(button('Next suitcase'));
             cleanup(); // the old one is still on its way out
             render(<Scanner />);
             await loaded();
-            expect(handle()).toHaveAttribute('aria-valuetext', 'Suitcase 2 of 40, booked 15 days ahead, waiting');
-            expect(outcome()).toBeNull();
-        }, 15_000);
+            expect(said()).toBe('Suitcase 3 of 40, booked 65 days ahead, waiting');
+        }, 20_000);
+
+        it('open the first one after "Start over"', async () => {
+            await guessed();
+            fireEvent.click(button('Next suitcase'));
+            fireEvent.click(part('.small-print').getByRole('button', { name: 'Start over' }));
+            again();
+            await inside();
+            expect(place()).toBe(1);
+            expect(number()).toBe('67%');
+            fireEvent.click(part('.small-print').getByRole('button', { name: 'Start over' }));
+            again();
+            await inside();
+            expect(place()).toBe(1);
+        }, 20_000);
     });
 
-    it.each([[27468, 'You were right. The computer was wrong.'], [4784, 'You were wrong, and so was the computer.']])('says who was right about line %i', async (which, verdict) => {
+    it.each([[27468, 'You were right. The computer was wrong.'], [4784, 'You and the computer were wrong.']])('says who was right about line %i', async (which, verdict) => {
+        await byHand(SUITCASES.indexOf(byLine(which)));
         await pull();
-        await goTo(SUITCASES.indexOf(byLine(which)) + 1);
-        fireEvent.click(button('Stayed'));
+        fireEvent.click(tag('Stayed'));
         await told();
         expect(line()).toHaveTextContent(verdict);
-    }, 25_000);
+    }, 15_000);
 
     describe('another date', () => {
-        const guessed = async (page?: React.ReactElement) => {
-            await pull(page);
-            fireEvent.click(button('Canceled'));
-            await told();
-        };
+        const words = () => items().map((el) => [...el.querySelectorAll('.name')].map((t) => t.textContent).join(' ') + (el.classList.contains('quiet') ? '' : `: ${[...el.querySelectorAll('.effect')].map((t) => t.textContent).join(' ')}`));
 
-        it('asks the model exactly that and changes the case itself, only the stamp fades', async () => {
+        it('speaks through the calendar and the number alone, and everything is as it was on the real date', async () => {
             await guessed();
-            const places = () => [...document.querySelectorAll('.scanner .item')].map((el) => el.querySelector('text')!.getAttribute('x'));
-            const before = places();
+            const before = document.querySelector('.scanner .case')!.innerHTML;
             const drawing = () => Number(/scale\((.+)\)/.exec(document.querySelector<HTMLElement>('[data-fact=lead_time] .drawing')!.style.transform)![1]);
             const large = drawing();
             fireEvent.change(days(), { target: { value: '15' } });
             await waitFor(() => expect(number()).toBe(chanceOf(byLine(25334).values)));
             expect(vi.mocked(explain)).toHaveBeenCalledWith({ ...byLine(69723).values, lead_time: 15 });
-            expect(about()).toHaveTextContent('the computer’s guess for that date');
+            expect(about()).toHaveTextContent('its guess for that date');
             expect(document.querySelector('label')).toHaveTextContent('What if they had booked 15 days ahead?');
-            const calendar = document.querySelector('[data-fact=lead_time]')!;
-            expect(calendar).toHaveTextContent('15 days aheadlowers it a little');
-            expect(calendar).toHaveClass('down');
-            expect(drawing()).toBeLessThan(large * 0.75);
-            expect(places()).toEqual(before);
-            expect(outcome()).toHaveClass('faded');
-            expect(heard()).toHaveTextContent('26%, the computer’s guess for that date. 15 days ahead lowers it a little.');
+            expect(words()).toEqual(['15 days ahead: lowers it a little', '1 special request', 'No deposit', 'Travel website', 'Everything else']);
+            expect(document.querySelector('[data-fact=lead_time]')).toHaveClass('down');
+            expect(drawing()).toBeLessThan(large * 0.5);
+            expect(document.querySelector('.stamped')).toHaveClass('faded');
+            expect(heard()).toHaveTextContent('26%, its guess for that date. 15 days ahead lowers it a little.');
+            expect(heard()).not.toHaveTextContent('deposit');
 
             fireEvent.change(days(), { target: { value: '315' } });
             expect(number()).toBe('67%');
-            expect(document.querySelector('[data-fact=lead_time]')).toHaveTextContent('raises it a lot');
-            expect(outcome()).not.toHaveClass('faded');
+            expect(document.querySelector('.scanner .case')!.innerHTML).toBe(before);
         });
 
-        it('turns the words of the other facts too, where the model does', async () => {
-            // On the 22nd, two facts that lower the real booking raise the one for the same day
-            const { values } = SUITCASES[21];
-            const words = (list: ReturnType<typeof factsIn>) => list.map((f) => effectOf(f.value).split(' ')[0]);
-            const [real, other] = [words(factsIn(values)), words(factsIn({ ...values, lead_time: 0 }, values))];
-            expect(real).not.toEqual(other);
-            sessionStorage.setItem('searchflow-cases', JSON.stringify({ n: 21, done: true, guesses: { [SUITCASES[21].id]: { said: 'stayed', computer: true } } }));
+        it.each([21, 4, 31])('says exactly what the model makes of it, on real dates of suitcase %i', async (n) => {
+            const { id, values } = SUITCASES[n];
+            window.matchMedia = originalMatchMedia;
+            sessionStorage.setItem('searchflow-cases', JSON.stringify({ n, done: true, guesses: { [id]: { said: 'stayed', computer: true } }, mine: true }));
             render(<Scanner />);
             await told();
-            const said = () => [...document.querySelectorAll('.scanner .item')].map((el) => el.querySelector('.effect')!.textContent!.split(' ')[0]);
-            expect(said()).toEqual(real);
-            const bar = days();
-            fireEvent.change(bar, { target: { value: bar.getAttribute('min')! } });
-            const lowest = words(factsIn({ ...values, lead_time: Number(bar.getAttribute('min')) }, values));
-            await waitFor(() => expect(said()).toEqual(lowest));
+            const plain = factsIn(values);
+            expect(words()).toEqual(plain.map((f) => `${f.label}: ${effectOf(f.value)}`));
+            for (const lead_time of [1, 30, 200, 365].filter((d) => d !== values.lead_time)) {
+                const other = { ...values, lead_time };
+                fireEvent.change(days(), { target: { value: String(lead_time) } });
+                await waitFor(() => expect(number()).toBe(chanceOf(other)));
+                const [calendar] = factsOf(read(other), other);
+                await waitFor(() => expect(words()).toEqual([`${calendar.label}: ${effectOf(calendar.value)}`, ...plain.slice(1).map((f) => f.label)]));
+            }
         });
 
-        it('has ends that fit the booking', async () => {
+        it('has ends that fit the booking, and is forgotten by a reload and with the next case', async () => {
             await guessed();
             expect(document.querySelector('.date p')).toHaveTextContent('1 day1 year');
             expect(days()).toHaveAttribute('max', '365');
             for (const { values: { lead_time } } of bookings) expect(lead_time).toBeLessThanOrEqual(730);
-        });
-
-        it('is forgotten with the next case and by a reload', async () => {
-            await guessed();
             fireEvent.change(days(), { target: { value: '15' } });
             await waitFor(() => expect(number()).toBe('26%'));
             cleanup();
             render(<Scanner />);
             await waitFor(() => expect(number()).toBe('67%'));
-            expect(outcome()).toHaveTextContent('They canceled');
-            expect(shown()).toBe(4);
-            expect(document.querySelector('.score')).toHaveTextContent('You 1, computer 1');
+            expect(truth()).toHaveTextContent('They canceled');
+            expect(shown()).toBe(5);
+            expect(score()).toHaveTextContent('You 1, computer 1');
             expect(days()).toHaveValue('315');
             fireEvent.change(days(), { target: { value: '15' } });
             fireEvent.click(button('Next suitcase'));
@@ -597,7 +741,10 @@ describe('Scanner', () => {
         });
 
         it('never reaches the staircase, which starting over clears', async () => {
-            await guessed(<MemoryRouter><ScannerPage /></MemoryRouter>);
+            window.matchMedia = originalMatchMedia;
+            sessionStorage.setItem('searchflow-cases', JSON.stringify({ n: 0, done: true, guesses: { [SUITCASES[0].id]: { said: 'stayed', computer: true } }, mine: true }));
+            render(<MemoryRouter><ScannerPage /></MemoryRouter>);
+            await told();
             const below = () => document.querySelector('.good figcaption')!;
             await waitFor(() => expect(below()).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled. Your last suitcase is one of these.'));
             fireEvent.change(days(), { target: { value: '1' } });
@@ -605,14 +752,10 @@ describe('Scanner', () => {
             expect(below()).toHaveTextContent('Of 1,496 that scored 60 to 70%');
             fireEvent.click(document.querySelectorAll('.stairs button')[2]); // looking at another column
             expect(below()).toHaveTextContent('scored 20 to 30%');
-
             fireEvent.click(part('.small-print').getByRole('button', { name: 'Start over' }));
             await waitFor(() => expect(below()).not.toHaveTextContent('Your last'));
-            expect(line()).toHaveTextContent('Drag the suitcase into the scanner.');
             expect(handle()).toHaveFocus();
-            fireEvent.keyDown(handle(), { key: 'Enter' });
-            await inside(); // the old guess is gone
-            await waitFor(() => expect(below()).toHaveTextContent('60 to 70%, 1,029 canceled. Your last suitcase is one of these.'));
+            expect(truth()).toBeNull();
         });
 
         it('goes back when the finger turns out to be scrolling the page', async () => {
@@ -624,20 +767,20 @@ describe('Scanner', () => {
             expect(bar).toHaveValue('315');
 
             // Some browsers end the same swipe with a normal pointerup
-            const finger = (type: string, y: number) => {
+            const swipe = (type: string, y: number) => {
                 const event = new MouseEvent(type, { bubbles: true, clientX: 100, clientY: y });
                 Object.defineProperty(event, 'pointerType', { value: 'touch' });
                 fireEvent(bar, event);
             };
-            finger('pointerdown', 300);
+            swipe('pointerdown', 300);
             fireEvent.change(bar, { target: { value: '200' } });
-            finger('pointermove', 240);
-            finger('pointerup', 200);
+            swipe('pointermove', 240);
+            swipe('pointerup', 200);
             expect(bar).toHaveValue('315');
 
-            finger('pointerdown', 300); // a tap is meant for the bar
+            swipe('pointerdown', 300); // a tap is meant for the bar
             fireEvent.change(bar, { target: { value: '200' } });
-            finger('pointerup', 301);
+            swipe('pointerup', 301);
             expect(bar).toHaveValue('200');
         });
     });
@@ -645,14 +788,15 @@ describe('Scanner', () => {
     it('ends with a way back to the start', async () => {
         sessionStorage.setItem('searchflow-cases', JSON.stringify({ n: 39, done: true, guesses: { [SUITCASES[39].id]: { said: 'stayed', computer: true } } }));
         render(<Scanner />);
-        await waitFor(() => expect(outcome()).not.toBeNull());
+        await told();
         noButton('Next suitcase');
         fireEvent.click(button('Start over'));
         await loaded();
-        expect(handle()).toHaveAttribute('aria-valuetext', expect.stringContaining('Suitcase 1 of 40'));
+        expect(place()).toBe(1);
     });
 
     it('says so when the model cannot be loaded, and works after trying again', async () => {
+        window.matchMedia = originalMatchMedia;
         file.broken = true;
         render(<Scanner />);
         await waitFor(() => expect(part('.stage').getByRole('alert')).toHaveTextContent('The scanner could not start'));
@@ -710,7 +854,7 @@ describe('track record', () => {
         expect(screen.getByText(/24,141 bookings it had never seen/)).toHaveTextContent('right about 82% of them. Always answering “stayed” gets 62%.');
         expect(screen.getByText(/Your last suitcase/)).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled.');
         const about = document.querySelector('#about')!;
-        for (const truth of ['never saw them in training', 'first six are picked examples', 'The other 34 are a random draw', 'CC BY 4.0', 'Nuno Antonio, Ana de Almeida and Luis Nunes', 'not what the guest would have done', 'simulated traffic', 'worked out afterwards from the payments', 'only be known later', 'where the model starts, 37%', '38% really canceled', 'three others that count most', 'what the other ten add', 'different hotels, which the model is not told']) {
+        for (const truth of ['never saw them in training', 'first six are picked examples', 'The other 34 are a random draw', 'CC BY 4.0', 'Nuno Antonio, Ana de Almeida and Luis Nunes', 'not what the guest would have done', 'simulated traffic', 'worked out afterwards from the payments', 'only be known later', 'where the model starts, 37%', '38% really canceled', 'three other facts that count most', 'what the other ten add together', 'Before you move a suitcase', 'different hotels, which the model is not told']) {
             expect(about).toHaveTextContent(truth);
         }
     });

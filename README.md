@@ -8,11 +8,11 @@ SearchFlow turns travel searches, clicks and bookings into a funnel. It shows wh
 
 The [browser demo](dashboard) needs no login. Its first screen runs the trained [cancellation model](#cancellation-benchmark) on real past hotel bookings, right in the browser. Everything else in the demo uses simulated activity. The local pipeline processes events in DuckDB.
 
-![A suitcase half way into a scanner. Inside, facts about a hotel booking, each with what it does to the chance of canceling.](docs/screenshots/dashboard-hero.png)
+![A suitcase half way into a scanner. Inside, facts about a hotel booking, each with what it does to the chance of canceling, and the chance so far above.](docs/screenshots/dashboard-hero.png)
 
 ## Read the demo
 
-- **The first page** has 40 held-out bookings from two hotels in Portugal, each a suitcase. Drag one into the scanner and see the days booked ahead and the three other facts that count most, what each does, and how the chance of canceling steps with it, up to the guess of the [cancellation model](docs/BROWSER_MODEL.md). Guess, see what really happened, try another booking date and go on to the next. The first six bookings are picked examples, the rest a [seeded sample](docs/BROWSER_MODEL.md#which-bookings-are-shown).
+- **The first page** has 40 held-out bookings from two hotels in Portugal, each a suitcase on a belt. It runs by itself through the first two, which are the same to the [cancellation model](docs/BROWSER_MODEL.md) except that one was booked 315 days ahead and the other 15. In the scanner are the days booked ahead, the three other facts that count most and everything else, and the chance of canceling steps with each. Then comes what really happened. Drag a suitcase, pull a tag to guess, or try another booking date to take over at any point. The first six bookings are picked examples, the rest a [seeded sample](docs/BROWSER_MODEL.md#which-bookings-are-shown).
 - Everything behind **Menu** is simulated. **Dashboard and Search Analytics** count the last seven UTC dates, including today so far. The funnel shows how many more bookings would reach an assumed 8% booking rate, valued at $450 each. This is a hypothetical gap.
 - **Users** shows a demo score in points. Open [a profile](docs/screenshots/user-score.png) to check the arithmetic against 60 days of activity. Days away and the share of searches without a click determine the score. The history lists the latest eight searches. Suggestions come from the traveler’s searches and popular destinations.
 - **Pipelines** simulates the schedules of the [five Airflow DAGs](airflow/dags). [Metrics](docs/screenshots/metrics.png) separates simulated table counts from a [saved dbt run](dashboard/src/services/dbtTests.json).

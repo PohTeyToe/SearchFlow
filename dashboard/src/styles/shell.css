@@ -14,8 +14,6 @@
 .bar p { margin: 0; font-size: 14.5px; }
 .bar > button { margin-left: auto; min-height: 44px; margin-right: -10px; padding: 0 10px; font-size: 16px; font-weight: 700; }
 .bar.over > button { color: #1d1016; }
-/* On a phone the two halves move, so the bar gets a ground of its own */
-@media (max-width: 759px) { .bar.over { background: #05090b; } .bar.over > button { color: #fff; } }
 @media (hover: hover) { .bar > button:hover, .logo:hover span { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; } }
 
 .menu-backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / .55); }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { objectFor } from './objects';
-import { calendarSize, DAYS, effectOf, HARDLY, type Fact } from './contents';
-import { inLines, linesOf, type Shape } from './shape';
+import { DAYS, effectOf, HARDLY, type Fact } from './contents';
+import { drawnAt, inLines, LINE, type Shape } from './shape';
 import { Sticker } from './stickers';
 
 /** Main, shade, trim. No orange or blue: those mean something here. */
@@ -84,9 +84,7 @@ export const BagOutside = React.memo(({ place, shape }: CaseProps) => {
             )}
             {/* Light from above */}
             <path d={`M${x + 28} ${y + 7}h${width - 56}`} stroke="#fff" strokeOpacity=".28" strokeWidth="4" strokeLinecap="round" />
-            {/* Beside the tag, and the first one where a phone still shows it */}
-            <g transform={h > w ? `translate(150 ${bottom - height * 0.2}) rotate(-8) scale(1.1)` : `translate(${x + width * 0.36} ${bottom - 62}) rotate(-8) scale(1.12)`}><Sticker which={place} /></g>
-            <g transform={h > w ? `translate(292 ${y + height * 0.36}) rotate(9) scale(.8)` : `translate(${right - 34} ${bottom - 66}) rotate(9) scale(.8)`}><Sticker which={place + 2} /></g>
+            <g transform={h > w ? `translate(96 ${bottom - height * 0.2}) rotate(-8) scale(1.1)` : `translate(${x + width * 0.56} ${bottom - 60}) rotate(-8) scale(1.12)`}><Sticker which={place} /></g>
         </svg>
     );
 });
@@ -96,21 +94,31 @@ const ribs = ({ body: { x, width } }: Shape) => {
     return Array.from({ length: count }, (_, i) => x + (width / (count + 1)) * (i + 1));
 };
 
-/** One fact: its drawing, its name, and in words what it does to the chance of canceling */
-const FactInside: React.FC<{ fact: Fact; days: number; shape: Shape; index: number; shown: boolean }> = ({ fact: { id, label, value }, days, shape, index, shown }) => {
-    const { slots, box, narrow } = shape;
-    const { w, h, draw } = objectFor(id);
-    const scale = Math.min(box.w / w, box.h / h) * (id === DAYS ? calendarSize(days) : 1);
-    const { x, y } = slots[index];
-    const name = inLines(label, narrow);
-    const effect = inLines(effectOf(value), narrow);
-    const below = y + box.h / 2 + 4;
+interface FactProps {
+    fact: Fact;
+    shape: Shape;
+    index: number;
+    days: number;
+    /** It has come through. Before that it is only a shape. */
+    shown: boolean;
+    /** Another date is tried, and this is not the calendar */
+    quiet: boolean;
+}
+
+/** One thing: its drawing, its name, and in words what it does to the chance of canceling */
+const FactInside: React.FC<FactProps> = ({ fact, shape: { slots, text: size }, index, days, shown, quiet }) => {
+    const { id, label, value } = fact;
+    const { x, foot, letters } = slots[index];
+    const { scale, w, h } = drawnAt(fact, slots[index], days);
+    const lines = [...inLines(label, letters), ...inLines(effectOf(value), letters)];
+    const named = inLines(label, letters).length;
     return (
-        <g data-fact={id} className={`xo item ${Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'unseen'}`}>
+        <g data-fact={id} className={`xo item ${!shown || Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'coming'} ${quiet ? 'quiet' : ''}`}>
             {/* It stands on its name, whatever its size */}
-            <g className="drawing" style={{ transform: `translate(${x - (w * scale) / 2}px, ${y + box.h / 2 - h * scale}px) scale(${scale})` }}>{draw}</g>
-            {name.map((text, i) => <text key={i} x={x} y={below + shape.label * (0.9 + i * 1.12)} textAnchor="middle" fontSize={shape.label}>{text}</text>)}
-            {effect.map((text, i) => <text key={i} className="effect" x={x} y={below + shape.label * 1.12 * Math.min(name.length, linesOf(narrow)) + shape.effect * (0.9 + i * 1.12)} textAnchor="middle" fontSize={shape.effect}>{text}</text>)}
+            <g className="drawing" style={{ transform: `translate(${x - w / 2}px, ${foot - h}px) scale(${scale})` }}>{objectFor(id).draw}</g>
+            {lines.map((text, i) => (
+                <text key={i} className={i < named ? 'name' : 'effect'} x={x} y={foot + 5 + size * (0.85 + i * LINE)} textAnchor="middle" fontSize={size}>{text}</text>
+            ))}
         </g>
     );
 };
@@ -119,13 +127,15 @@ interface BagInsideProps extends CaseProps {
     facts?: Fact[];
     /** Booked ahead, for the size of the calendar */
     days?: number;
+    /** Another date than the one that was booked */
+    invented?: boolean;
     /** How many have come through the scanner */
     through?: number;
     children?: React.ReactNode;
 }
 
 /** What the scanner sees: the outline of the same case, and in it what counts */
-export const BagInside = React.memo(({ place, shape, facts = [], days = 0, through = Infinity, children }: BagInsideProps) => {
+export const BagInside = React.memo(({ place, shape, facts = [], days = 0, invented = false, through = Infinity, children }: BagInsideProps) => {
     const style = STYLES[place % STYLES.length];
     const { w, h, body } = shape;
     const { x, y, width, height } = body;
@@ -136,7 +146,7 @@ export const BagInside = React.memo(({ place, shape, facts = [], days = 0, throu
                 <rect className="d0" {...body} rx={style === 'trunk' ? 18 : 34} />
                 <rect className="ln" x={x + 9} y={y + 9} width={width - 18} height={height - 18} rx={style === 'trunk' ? 11 : 26} />
             </g>
-            {facts.map((fact, i) => <FactInside key={fact.id} fact={fact} days={days} shape={shape} index={i} shown={i < through} />)}
+            {facts.map((fact, i) => <FactInside key={fact.id} fact={fact} days={days} shape={shape} index={i} shown={i < through} quiet={invented && fact.id !== DAYS} />)}
             {children}
         </svg>
     );

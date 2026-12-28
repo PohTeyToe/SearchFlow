@@ -1,5 +1,4 @@
 import { bookings, type Booking, type BookingValues } from '../../model';
-import type { ScoreFactor } from '../../types';
 import { logit, shortFact, type Reading } from './reading';
 
 const placeOf = (b: Booking) => Number(b.id.replace(/\D/g, ''));
@@ -22,19 +21,21 @@ export interface Fact {
 
 /** Besides the days booked ahead */
 const OTHERS = 3;
+export const REST = 'rest';
 
 /**
- * The days booked ahead and the three other facts that count most, out of all the model looks at.
+ * What lies in a case: the days booked ahead, the three other facts that count most out of all the model looks at,
+ * and everything else in one bag. Together they are exactly what the model adds up.
  * They keep the model's own order, so bookings that are alike are packed alike.
  */
-export function namesOf(factors: ScoreFactor[]): string[] {
-    const [days, ...rest] = factors;
-    const most = new Set([days, ...[...rest].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, OTHERS)]);
-    return factors.filter((f) => most.has(f)).map((f) => f.feature);
+export function factsOf({ factors }: Reading, values: BookingValues): Fact[] {
+    const [days, ...others] = factors;
+    const named = new Set([days, ...[...others].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, OTHERS)]);
+    return [
+        ...factors.filter((f) => named.has(f)).map((f) => ({ id: f.feature, label: shortFact(f.feature, values), value: f.value })),
+        { id: REST, label: 'Everything else', value: factors.filter((f) => !named.has(f)).reduce((sum, f) => sum + f.value, 0) },
+    ];
 }
-/** These facts, as the model weighs them now. With another date all of them may weigh something else. */
-export const factsOf = (names: string[], { factors }: Reading, values: BookingValues): Fact[] =>
-    names.map((id) => ({ id, label: shortFact(id, values), value: factors.find((f) => f.feature === id)!.value }));
 
 /** In words, what it does to the chance of canceling. One unit of log-odds is a lot: it takes an even chance to 73%. */
 export const HARDLY = 0.02;
@@ -44,9 +45,9 @@ export function effectOf(value: number): string {
     return `${value > 0 ? 'raises' : 'lowers'} it${size >= 0.8 ? ' a lot' : size < 0.3 ? ' a little' : ''}`;
 }
 
-/** The model's sum over the facts that have come through so far */
-export const chanceSoFar = (base: number, facts: Fact[], through: number) =>
-    1 / (1 + Math.exp(-facts.slice(0, through).reduce((sum, f) => sum + f.value, logit(base))));
+/** The model's sum over what has come through so far. With all of it, that is the model's answer. */
+export const chanceSoFar = ({ base, chance }: Reading, facts: Fact[], through: number) =>
+    (through >= facts.length ? chance : 1 / (1 + Math.exp(-facts.slice(0, through).reduce((sum, f) => sum + f.value, logit(base)))));
 
-/** The calendar is as large as the time is long */
-export const calendarSize = (days: number) => 0.55 + 0.45 * Math.min(1.1, Math.sqrt(days / 365));
+/** The calendar is as large as the time is long, up to a year */
+export const calendarSize = (days: number) => 0.3 + 0.7 * Math.min(1, (days / 365) ** 0.7);
