@@ -1,6 +1,6 @@
 import { bookings, type Booking, type BookingValues } from '../../model';
 import type { ScoreFactor } from '../../types';
-import { shortFact } from './reading';
+import { logit, shortFact, type Reading } from './reading';
 
 const placeOf = (b: Booking) => Number(b.id.replace(/\D/g, ''));
 /** In the order of the names. The first six are picked examples, the rest a random draw. */
@@ -12,57 +12,41 @@ export const LIKE_THE_LAST: Record<number, string> = {
     1260: 'To the computer, exactly the same as the last one.',
 };
 
-/** A suitcase in its own units: lying on a wide screen, standing on a phone */
-export interface Shape {
-    w: number;
-    h: number;
-    body: { x: number; y: number; width: number; height: number };
-    /** Middle of each of the four facts, in the order they come through. No two come together. */
-    slots: { x: number; y: number }[];
-    /** Every drawing gets the same room, because its size means nothing */
-    box: { w: number; h: number };
-    /** Names in two lines, for want of width */
-    narrow: boolean;
-    /** Size of the names */
-    label: number;
-}
-const bodyOf = (w: number, h: number, x: number) => ({ x, y: 46, width: w - 2 * x, height: h - 62 });
-export const LYING: Shape = {
-    w: 460, h: 312, body: bodyOf(460, 312, 20), box: { w: 78, h: 66 }, narrow: false, label: 15.5,
-    slots: [{ x: 98, y: 222 }, { x: 178, y: 110 }, { x: 274, y: 222 }, { x: 354, y: 110 }],
-};
-export const STANDING: Shape = {
-    w: 340, h: 440, body: bodyOf(340, 440, 12), box: { w: 88, h: 78 }, narrow: true, label: 20,
-    slots: [{ x: 84, y: 300 }, { x: 112, y: 116 }, { x: 226, y: 300 }, { x: 254, y: 116 }],
-};
-
-/** In a small picture the names keep a size that can be read */
-const READABLE = 12.5;
-export const drawnAt = (shape: Shape, unit: number): Shape => {
-    if (shape.label * unit >= READABLE - 0.5) return shape;
-    if (shape.narrow) return { ...shape, label: READABLE / unit };
-    return { ...shape, narrow: true, label: READABLE / unit, box: { w: 72, h: 54 }, slots: shape.slots.map(({ x, y }) => ({ x, y: y - 11 })) };
-};
-
+export const DAYS = 'lead_time';
 export interface Fact {
     id: string;
     label: string;
-    /** Makes canceling more likely */
-    up: boolean;
+    /** What it does to the chance, in log-odds */
+    value: number;
 }
 
 /** Besides the days booked ahead */
 const OTHERS = 3;
 
 /**
- * What the X-ray shows: the days booked ahead and the three other facts that count most, out of all the model looks at.
+ * The days booked ahead and the three other facts that count most, out of all the model looks at.
  * They keep the model's own order, so bookings that are alike are packed alike.
  */
-export function factsOf(factors: ScoreFactor[], values: BookingValues): Fact[] {
+export function namesOf(factors: ScoreFactor[]): string[] {
     const [days, ...rest] = factors;
     const most = new Set([days, ...[...rest].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, OTHERS)]);
-    return factors.filter((f) => most.has(f)).map(({ feature, value }) => ({ id: feature, label: shortFact(feature, values), up: value >= 0 }));
+    return factors.filter((f) => most.has(f)).map((f) => f.feature);
+}
+/** These facts, as the model weighs them now. With another date all of them may weigh something else. */
+export const factsOf = (names: string[], { factors }: Reading, values: BookingValues): Fact[] =>
+    names.map((id) => ({ id, label: shortFact(id, values), value: factors.find((f) => f.feature === id)!.value }));
+
+/** In words, what it does to the chance of canceling. One unit of log-odds is a lot: it takes an even chance to 73%. */
+export const HARDLY = 0.02;
+export function effectOf(value: number): string {
+    const size = Math.abs(value);
+    if (size < HARDLY) return 'hardly changes it';
+    return `${value > 0 ? 'raises' : 'lowers'} it${size >= 0.8 ? ' a lot' : size < 0.3 ? ' a little' : ''}`;
 }
 
-/** How many facts have come through, each once its drawing has */
-export const throughAt = ({ slots, box }: Shape, passed: number) => slots.filter(({ x }) => x + box.w / 2 <= passed).length;
+/** The model's sum over the facts that have come through so far */
+export const chanceSoFar = (base: number, facts: Fact[], through: number) =>
+    1 / (1 + Math.exp(-facts.slice(0, through).reduce((sum, f) => sum + f.value, logit(base))));
+
+/** The calendar is as large as the time is long */
+export const calendarSize = (days: number) => 0.55 + 0.45 * Math.min(1.1, Math.sqrt(days / 365));

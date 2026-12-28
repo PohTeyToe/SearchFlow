@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { MainLayout } from '../components/layout';
 import { BagOutside } from '../components/xray/Bag';
-import { LYING } from '../components/xray/contents';
+import { LYING } from '../components/xray/shape';
 
 export const NotFoundPage: React.FC = () => (
     <MainLayout title="Page not found">

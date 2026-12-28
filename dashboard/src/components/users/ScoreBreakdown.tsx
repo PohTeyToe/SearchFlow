@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { BagInside } from '../xray/Bag';
 import { ObjectIcon, objectFor } from '../xray/objects';
-import { LYING } from '../xray/contents';
+import { LYING } from '../xray/shape';
 import { pushes } from '../xray/reading';
 import { Sum } from './Sum';
 import type { ScoreFactor } from '../../types';

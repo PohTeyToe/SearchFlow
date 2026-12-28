@@ -1,123 +1,133 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { clamp } from '../../utils';
-import { drawnAt, LYING, STANDING, throughAt } from './contents';
+import { shapeFor, throughAt } from './shape';
 
-/** Everything in pixels, for the picture above the panel */
+/** Everything in pixels, for the picture above the panel. The scanner stands still, the cases come to it. */
 export function measure(width: number, height: number) {
     const phone = width < 760;
     const belt = phone ? 18 : 28;
-    const room = { w: phone ? width * 0.72 : width / 2 - 48, h: Math.max(130, height - belt - (phone ? 78 : height < 300 ? 62 : 88)) };
-    const form = room.h / room.w > 0.94 ? STANDING : LYING;
-    const unit = Math.min(room.w / form.w, room.h / form.h, 1.7);
-    const shape = drawnAt(form, unit);
+    /** Where the scanner begins. It holds a whole case. On a phone the one that waits may stand out on the right. */
+    const line = Math.round(width * (phone ? 0.6 : 0.5));
+    const room = { w: line - (phone ? 7 : 48), h: Math.max(150, height - belt - (phone ? 78 : height < 300 ? 62 : 88)) };
+    const { unit, shape } = shapeFor(room, phone);
     const bag = shape.w * unit;
-    // Where the scanner begins, while a case waits and once it is in. A phone has no room for two halves
-    // that hold a whole case each, so there the view moves along, and the scanner opens over the case.
-    const line = phone ? { from: Math.round(width * 0.24), to: Math.round(width * 0.76) } : { from: Math.round(width / 2), to: Math.round(width / 2) };
     return {
         width, height, phone, belt, shape, unit, bag, line,
         /** Left edge of the case */
-        waiting: line.from + (width - line.from - bag) / 2,
-        inside: (line.to - bag) / 2,
+        waiting: line + (phone ? 4 : (width - line - bag) / 2),
+        inside: (line - bag) / 2,
     };
 }
 export type Size = ReturnType<typeof measure>;
 
-/** Way of one case: -1 out of sight on the right, 0 waiting, 1 in the scanner, 2 out of sight on the left */
-const WAITING = 0;
-const IN = 1;
-const between = (a: number, b: number, t: number) => a + (b - a) * t;
-export function placeAt(pos: number, { width, bag, line, waiting, inside }: Size) {
-    if (pos <= WAITING) return { x: between(waiting, width + 20, -pos), line: line.from };
-    if (pos <= IN) return { x: between(waiting, inside, pos), line: between(line.from, line.to, pos) };
-    const x = between(inside, -bag - 20, pos - IN);
-    // The scanner lets the view go back only as far as the case has left it
-    return { x, line: clamp(x + bag + 12, line.from, line.to) };
+/** Left edge of a case. `pos` is the way of the current one, from 0 where it waits to 1 in the scanner. */
+export function placeOf(which: 'current' | 'following' | 'leaving', { pos, out }: { pos: number; out: number }, { waiting, inside, bag }: Size) {
+    // They stand on one belt, so a hand that pulls one pulls them all
+    const way = waiting - inside;
+    if (which === 'current') return waiting - way * pos;
+    if (which === 'following') return waiting + way * (1 - pos);
+    return inside - Math.max(way * pos, (inside + bag + 20) * out);
 }
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Bags per second. Anything slower is a hand that puts the case somewhere. */
+/** Ways per second. Anything slower is a hand that puts the case somewhere. */
 const FAST = 1.2;
 
 interface PullOptions {
     last: number;
     from?: { n: number; done: boolean };
+    /** Nothing is left to do with the case in the scanner */
+    ready: boolean;
 }
 
 /**
- * One case at a time, pulled into the scanner by hand. It follows the hand one to one, stays where it is let go,
- * and once it is in it stays in. By itself it only finishes what a hand began, and leaves when it is told to.
+ * The cases on their belt, pulled into the scanner by hand. It follows the hand one to one, stays where it is let go,
+ * and a case that is in stays in. By itself it only finishes what a hand began, and lets a case out when it is told to.
  */
-export function usePull({ last, from }: PullOptions) {
+export function usePull({ last, from, ready }: PullOptions) {
     const sceneRef = useRef<HTMLDivElement>(null);
     const [size, setSize] = useState(() => measure(1440, 600));
     const sizeRef = useRef(size);
+    /** The case to pull or in the scanner, and the one on its way out */
     const [n, setN] = useState(from?.n ?? 0);
+    const [leaving, setLeaving] = useState<number>();
     const [done, setDone] = useState(from?.done ?? false);
-    /** On its way out, as it was */
-    const [leaving, setLeaving] = useState(false);
     const [through, setThrough] = useState(0);
-    const at = useRef({ pos: from?.done ? IN : WAITING, frame: 0, speed: 0 });
-    const drag = useRef<{ id: number; x: number; time: number }>();
+    const at = useRef({ n, leaving: undefined as number | undefined, done, pos: done ? 1 : 0, out: 1, frames: { pos: 0, out: 0 }, speed: 0 });
+    const drag = useRef<{ id: number; x: number; from: { x: number; y: number; pos: number }; time: number; decided: boolean }>();
 
     const paint = useCallback(() => {
         const scene = sceneRef.current;
         if (!scene) return;
-        const { pos } = at.current;
-        const { x, line } = placeAt(pos, sizeRef.current);
-        const move = (name: string, by: number) => scene.querySelectorAll<HTMLElement>(`[data-${name}]`).forEach((el) => { el.style.transform = `translate3d(${by}px,0,0)`; });
-        move('case', x);
-        move('line', line);
-        move('back', -line);
-        move('roll', (x % 90) - 90);
-        scene.querySelectorAll<HTMLElement>('[data-sign]').forEach((el) => { el.style.opacity = String(pos <= WAITING ? 1 : Math.max(0, 1 - pos * 5)); });
-        const { shape, unit } = sizeRef.current;
-        setThrough(pos >= IN ? shape.slots.length : throughAt(shape, (line - x) / unit));
+        const now = at.current;
+        const s = sizeRef.current;
+        scene.querySelectorAll<HTMLElement>('[data-case]').forEach((el) => {
+            const i = Number(el.dataset.case);
+            // The one on its way out may be any, after "Start over"
+            const which = i === now.n ? 'current' : i === now.leaving ? 'leaving' : 'following';
+            el.style.transform = `translate3d(${placeOf(which, now, s)}px,0,0)`;
+        });
+        const x = placeOf('current', now, s);
+        const roll = scene.querySelector<HTMLElement>('[data-roll]');
+        if (roll) roll.style.transform = `translate3d(${(x % 90) - 90}px,0,0)`;
+        const sign = scene.querySelector<HTMLElement>('[data-sign]');
+        if (sign) sign.style.opacity = String(now.leaving !== undefined ? 0 : Math.max(0, 1 - now.pos * 5));
+        setThrough(now.pos >= 1 ? s.shape.slots.length : throughAt(s.shape, (s.line - x) / s.unit));
     }, []);
 
     /** Moves by itself from here to there, and tells when it has arrived */
-    const go = useCallback((to: number, ms: number, then?: () => void) => {
+    const go = useCallback((what: 'pos' | 'out', to: number, ms: number, then?: () => void) => {
         const now = at.current;
-        cancelAnimationFrame(now.frame);
+        cancelAnimationFrame(now.frames[what]);
         const arrive = () => {
-            now.pos = to;
-            now.frame = 0;
-            paint();
+            now[what] = to;
             then?.();
+            paint();
         };
         if (reducedMotion() || ms <= 0) return arrive();
-        const start = now.pos;
+        const start = now[what];
         let began = 0;
         const tick = (time: number) => {
             began ||= time;
             const t = (time - began) / ms;
             if (t >= 1) return arrive();
-            now.pos = between(start, to, 1 - (1 - t) ** 3);
+            now[what] = start + (to - start) * (1 - (1 - t) ** 3);
             paint();
-            now.frame = requestAnimationFrame(tick);
+            now.frames[what] = requestAnimationFrame(tick);
         };
-        now.frame = requestAnimationFrame(tick);
+        now.frames[what] = requestAnimationFrame(tick);
     }, [paint]);
 
-    const finish = useCallback(() => go(IN, 700 * Math.max(0.35, IN - at.current.pos), () => setDone(true)), [go]);
-    /** The old case leaves. Then the next one comes and waits. */
-    const next = useCallback((to = n + 1) => {
+    const finish = useCallback(() => go('pos', 1, 700 * Math.max(0.35, 1 - at.current.pos), () => {
+        at.current.done = true;
+        setDone(true);
+    }), [go]);
+    /** The case in the scanner goes out, and the one that stands behind it is the current one */
+    const next = useCallback((to = at.current.n + 1) => {
+        const now = at.current;
+        cancelAnimationFrame(now.frames.pos);
+        cancelAnimationFrame(now.frames.out);
+        now.leaving = now.done && to !== now.n ? now.n : undefined;
+        now.n = clamp(to, 0, last);
+        now.done = false;
+        now.pos = 0;
+        now.out = 0;
+        setLeaving(now.leaving);
+        setN(now.n);
         setDone(false);
-        setLeaving(true);
-        go(2, 650, () => {
-            setLeaving(false);
-            setN(clamp(to, 0, last));
-            at.current.pos = -1;
-            go(WAITING, 650);
-        });
-    }, [go, last, n]);
+        paint();
+    }, [last, paint]);
+    const letOut = useCallback(() => go('out', 1, 650, () => {
+        at.current.leaving = undefined;
+        setLeaving(undefined);
+    }), [go]);
     /** By keys: a little in or out */
     const nudge = useCallback((by: number) => {
         const now = at.current;
-        if (now.pos < WAITING || now.pos >= IN) return;
-        const to = clamp(now.pos + by, WAITING, IN);
-        if (to > IN - 0.01) finish();
-        else go(to, 120);
+        if (now.done) return;
+        const to = clamp(now.pos + by, 0, 1);
+        if (to > 0.99) finish();
+        else go('pos', to, 120);
     }, [finish, go]);
 
     useLayoutEffect(() => {
@@ -135,10 +145,11 @@ export function usePull({ last, from }: PullOptions) {
         fit();
         const observer = new ResizeObserver(fit);
         observer.observe(scene);
-        const now = at.current;
+        const { frames } = at.current;
         return () => {
             observer.disconnect();
-            cancelAnimationFrame(now.frame);
+            cancelAnimationFrame(frames.pos);
+            cancelAnimationFrame(frames.out);
         };
     }, [paint]);
     useLayoutEffect(paint);
@@ -150,20 +161,25 @@ export function usePull({ last, from }: PullOptions) {
         // Still captured when the button was let go outside the window. The next press is for something else.
         if (e.currentTarget.hasPointerCapture?.(d.id)) e.currentTarget.releasePointerCapture(d.id);
         const now = at.current;
+        if (now.done || !d.decided) return;
+        if (now.leaving !== undefined) letOut();
+        // The touch was taken away, to scroll the page for one. That is no pull, so the case goes back to where it was.
+        if (e.type === 'pointercancel') return go('pos', d.from.pos, 200);
         // A hand that stopped before letting go is not throwing
         const speed = e.timeStamp - d.time > 90 ? 0 : now.speed;
-        if (now.pos >= IN || (now.pos > WAITING && (speed > FAST || throughAt(sizeRef.current.shape, passed(sizeRef.current, now.pos)) === sizeRef.current.shape.slots.length))) finish();
-        else if (speed < -FAST) go(WAITING, 300);
+        const s = sizeRef.current;
+        const all = throughAt(s.shape, (s.line - placeOf('current', now, s)) / s.unit) === s.shape.slots.length;
+        if (all || (now.pos > 0 && speed > FAST)) finish();
+        else if (speed < -FAST) go('pos', 0, 300);
     };
     const hand = {
         onPointerDown: (e: React.PointerEvent) => {
             const now = at.current;
-            if (e.button !== 0 || drag.current || now.pos >= IN) return;
-            // One that is still on its way is there at once
-            if (now.pos < WAITING) go(WAITING, 0);
-            else cancelAnimationFrame(now.frame);
+            if (e.button !== 0 || drag.current || (now.done && !(ready && now.n < last))) return;
+            if (!now.done) cancelAnimationFrame(now.frames.pos);
             now.speed = 0;
-            drag.current = { id: e.pointerId, x: e.clientX, time: e.timeStamp };
+            // A finger may be about to scroll the page. A mouse is not.
+            drag.current = { id: e.pointerId, x: e.clientX, from: { x: e.clientX, y: e.clientY, pos: now.done ? 0 : now.pos }, time: e.timeStamp, decided: e.pointerType === 'mouse' };
             e.currentTarget.setPointerCapture(e.pointerId);
         },
         onPointerMove: (e: React.PointerEvent) => {
@@ -171,23 +187,44 @@ export function usePull({ last, from }: PullOptions) {
             if (!d || e.pointerId !== d.id) return;
             // The button was let go where the page could not hear it
             if (e.pointerType === 'mouse' && e.buttons === 0) return release(e);
+            if (!d.decided) {
+                const across = Math.abs(e.clientX - d.from.x);
+                const along = Math.abs(e.clientY - d.from.y);
+                if (Math.max(across, along) < 6) return;
+                if (along >= across) {
+                    drag.current = undefined;
+                    return;
+                }
+                d.decided = true;
+            }
             const now = at.current;
+            if (now.done) {
+                // The next one was pulled without asking for it. It pushes the last one out.
+                if (d.from.x - e.clientX < 5) return;
+                next();
+            }
             const { waiting, inside } = sizeRef.current;
             const by = (d.x - e.clientX) / (waiting - inside);
             now.speed = now.speed * 0.45 + (by / (Math.max(4, e.timeStamp - d.time) / 1000)) * 0.55;
             d.x = e.clientX;
             d.time = e.timeStamp;
-            now.pos = clamp(now.pos + by, WAITING, IN);
+            now.pos = clamp(now.pos + by, 0, 1);
             paint();
         },
         onPointerUp: release,
         onPointerCancel: release,
     };
+    const push = useCallback((to?: number) => {
+        const now = at.current;
+        if (to === now.n) {
+            // Start over with the first one: back to where it came from
+            now.done = false;
+            setDone(false);
+            return go('pos', 0, 650);
+        }
+        next(to);
+        letOut();
+    }, [go, next, letOut]);
 
-    return { sceneRef, size, n, done, leaving, through, hand, finish, next, nudge };
+    return { sceneRef, size, n, leaving, done, through, hand, finish, push, nudge };
 }
-/** How much of the case is in the scanner, in its own units */
-const passed = (size: Size, pos: number) => {
-    const { x, line } = placeAt(pos, size);
-    return (line - x) / size.unit;
-};

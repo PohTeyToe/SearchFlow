@@ -14,12 +14,12 @@
 .handle { position: absolute; inset: 0; }
 .handle:focus-visible { z-index: 5; outline: 3px solid #fff; outline-offset: -7px; pointer-events: none; }
 
-.scanner { position: absolute; inset: 0; background: radial-gradient(40% 62% at 26% 62%, #12363a, #081518 70%, #05090b); }
+.scanner { position: absolute; inset: 0 auto 0 0; overflow: hidden; background: radial-gradient(70% 62% at 52% 62%, #12363a, #081518 72%, #05090b); }
 /* Says which half is which, until the case comes */
-.sign { position: absolute; left: 0; text-align: center; font-size: clamp(19px, 3.4vw, 50px); font-weight: 700; letter-spacing: -.02em; color: #86c8ba; transform: translateY(50%); }
-.hall { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(105deg, transparent 22%, var(--sun) 22% 36%, transparent 36%), var(--rose); will-change: transform; }
+.sign { position: absolute; left: 0; right: 0; text-align: center; font-size: clamp(26px, 3.4vw, 50px); font-weight: 700; letter-spacing: -.02em; color: #86c8ba; transform: translateY(50%); }
+.hall { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(105deg, transparent 42%, var(--sun) 42% 68%, transparent 68%), var(--rose); }
 .hall::before { content: ''; position: absolute; inset: auto 0 0; height: 24%; background: var(--rose-deep); }
-.hall-view { position: absolute; inset: 0; will-change: transform; }
+.hall-view { position: absolute; top: 0; bottom: 0; }
 .case { position: absolute; left: 0; will-change: transform; }
 .tag-place { position: absolute; }
 .tag { display: block; width: 100%; height: auto; font-family: 'B612', system-ui, sans-serif; overflow: visible; }
@@ -27,30 +27,32 @@
 .tag-string { fill: none; stroke: #1d1016; stroke-width: 3; }
 .rubber { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; background: #17181c; box-shadow: inset 0 3px 0 #3c3e45, inset 0 -5px 0 #0a0b0d; }
 .rubber i { position: absolute; inset: 0 -180px 0 0; background: repeating-linear-gradient(90deg, transparent 0 86px, #33353c 86px 90px); will-change: transform; }
-.beam { position: absolute; top: 0; bottom: 0; left: 0; width: 0; pointer-events: none; will-change: transform; }
+.beam { position: absolute; top: 0; bottom: 0; width: 0; pointer-events: none; }
 .beam::before { content: ''; position: absolute; top: 0; bottom: 0; right: -2px; width: 90px; background: linear-gradient(270deg, #eafffb 0 4px, rgb(150 235 220 / .26) 4px, transparent 70%); }
 
 /* What really happened, on the case and going with it */
-.outcome { position: absolute; left: 0; right: 0; display: grid; place-items: center; }
-/* Case and stamp belong to the booking as it was made. With another date only the number speaks. */
-.scanner .case, .outcome { transition: opacity .2s; }
-.invented .scanner .case, .invented .outcome { opacity: .3; }
+.outcome { position: absolute; left: 0; right: 0; display: grid; place-items: center; transition: opacity .2s; }
+/* It belongs to the booking as it was made, not to another date */
+.outcome.faded { opacity: .35; }
 .outcome b { padding: .16em .42em .22em; border: .1em solid #fff; border-radius: .16em; background: #05090b; color: #fff; line-height: 1; letter-spacing: -.02em; white-space: nowrap; transform: rotate(-4deg); }
 .outcome.now b { animation: slam .25s cubic-bezier(.6, 0, .9, .4); }
 @keyframes slam { from { transform: rotate(-7deg) scale(1.25); opacity: 0; } 35% { opacity: 1; } }
 
 .counter { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; min-height: var(--panel-height); padding: 24px var(--gutter); background: var(--panel); color: var(--on-panel); --accent: currentColor; }
 .question { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: end; gap: 10px 20px; }
-.question h1 { grid-column: 1 / -1; font-size: clamp(30px, 3.2vw, 46px); line-height: 1; font-weight: 700; letter-spacing: -.04em; }
+.top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; }
+.score { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.question h1 { font-size: clamp(30px, 3.2vw, 46px); line-height: 1; font-weight: 700; letter-spacing: -.04em; }
 .number { font-size: clamp(104px, 10.5vw, 150px); line-height: .92; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.number.new { animation: there .22s; }
 .number small { margin-left: .04em; font-size: .5em; letter-spacing: 0; }
 .question .about { max-width: 9em; padding-bottom: 14px; font-size: 18px; line-height: 1.25; color: var(--soft); }
-@keyframes there { from { opacity: 0; transform: translateY(12px); } }
 .act { display: grid; align-content: start; gap: 16px; }
 .say { font-size: clamp(20px, 1.9vw, 27px); line-height: 1.25; font-weight: 700; letter-spacing: -.02em; outline: 0; text-wrap: balance; }
 .guess { display: flex; gap: 12px; }
 .guess button, .next, .stuck button { min-height: 54px; padding: 0 28px; border: 2px solid var(--on-panel); border-radius: 8px; font-size: 18px; font-weight: 700; }
+/* The one that was pressed, until there is something to say about it */
+.guess button[aria-pressed=true] { background: var(--on-panel); color: var(--panel); }
+.guess button[aria-disabled=true] { cursor: default; }
 .next { justify-self: start; background: var(--on-panel); color: var(--panel); }
 @media (hover: hover) { .guess button:hover { background: var(--on-panel); color: var(--panel); } .next:hover { opacity: .85; } }
 .date { display: grid; gap: 4px; max-width: 560px; }
@@ -68,23 +70,24 @@
 .small-print a, .small-print button { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .small-print button { margin-left: 14px; }
 
-@media (max-height: 600px) { .stage .scene { min-height: 230px; } }
+@media (min-width: 760px) and (max-height: 600px) { .scene { min-height: 230px; } }
 /* Too short for everything: the small print waits below */
 @media (max-width: 759px) and (max-height: 760px) { .stage.stage { --small-print: 0px; } }
 @media (max-width: 759px) {
   .stage { --panel-height: 316px; --small-print: 65px; }
   .counter { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 11px; padding: 12px var(--gutter) 10px; }
   .question { gap: 4px 14px; }
-  .question h1 { font-size: 25px; }
+  .question h1 { font-size: clamp(21px, 6.4vw, 25px); }
+  .score { font-size: clamp(13px, 4vw, 16px); }
   .number { font-size: 78px; }
   .question .about { padding-bottom: 8px; font-size: 16px; }
   .act { gap: 10px; }
-  .say { font-size: clamp(16px, 4.5vw, 18px); text-wrap: wrap; }
+  .say { font-size: clamp(15px, 4.5vw, 18px); text-wrap: wrap; }
   .guess button { flex: 1; }
   .next { justify-self: stretch; min-height: 50px; }
   .date { gap: 0; }
-  .date label { font-size: 16px; }
-  .scanner { background: radial-gradient(70% 62% at 36% 60%, #12363a, #081518 72%, #05090b); }
+  .date label { font-size: clamp(14px, 4.1vw, 16px); }
+  .scene { min-height: 310px; }
 }
 
 /* How good it is: a staircase of suitcases */

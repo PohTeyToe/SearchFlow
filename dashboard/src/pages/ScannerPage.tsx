@@ -8,8 +8,8 @@ const Belt = React.memo(Scanner);
 const Stairs = React.memo(HowGood);
 
 export const ScannerPage: React.FC = () => {
-    const [chance, setChance] = useState<number>();
-    const onRead = useCallback((read: number | undefined) => startTransition(() => setChance(read)), []);
+    const [read, setRead] = useState<{ chance: number }>();
+    const onRead = useCallback((next: { chance: number } | undefined) => startTransition(() => setRead(next)), []);
     const about = useRef<HTMLDetailsElement>(null);
     const onAbout = useCallback(() => { if (about.current) about.current.open = true; }, []);
 
@@ -22,7 +22,7 @@ export const ScannerPage: React.FC = () => {
     return (
         <MainLayout over origin={null}>
             <Belt onRead={onRead} onAbout={onAbout} />
-            <Stairs chance={chance} aboutRef={about} />
+            <Stairs read={read} aboutRef={about} />
         </MainLayout>
     );
 };

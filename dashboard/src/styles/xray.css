@@ -23,7 +23,8 @@
 .xo.icon .thin { stroke-opacity: 0; }
 
 /* A fact is there once it has come through */
-.item { transition: opacity .18s; }
+.item { transition: opacity .15s, color .15s; }
 .item.unseen { opacity: 0; }
 .item text { fill: currentColor; font-weight: 700; }
-.arrow { fill: none; stroke: currentColor; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.item .effect { fill: #fff; font-weight: 400; }
+.drawing { transition: transform .15s; }
