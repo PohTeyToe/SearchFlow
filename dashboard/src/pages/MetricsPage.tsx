@@ -41,8 +41,8 @@ export const MetricsPage: React.FC = () => {
     return (
         <MainLayout
             title="Data Quality & Metrics"
+            origin="Simulated data, real test run"
             subtitle="dbt test results and record counts"
-            picture="stamp"
             figures={
                 <div className="figures">
                     <p>

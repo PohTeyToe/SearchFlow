@@ -48,7 +48,7 @@ const priceTag: PackedObject = {
             <path className="d1" d="M4 33 27 7a8 8 0 0 1 6-3h73a7 7 0 0 1 7 7v44a7 7 0 0 1-7 7H33a8 8 0 0 1-6-3z" />
             <circle className="d3 ring" cx="25" cy="33" r="7" />
             <path className="ln" d="M25 33C10 26 6 12 14 3" />
-            <path className="hv" d="M66 22c-3-5-16-5-16 3 0 9 17 6 17 15 0 8-14 8-18 2M58 14v38" />
+            <path className="hv" d="M70 20a14 14 0 1 0 0 26M44 29h19M44 37h17" />
             <path className="ln" d="M82 16v34M87 16v34M91 16v34M97 16v34M101 16v34" />
         </>
     ),
@@ -220,6 +220,19 @@ const magnifier: PackedObject = {
     ),
 };
 
+/** A wash bag, for all that is too small to name */
+const washBag: PackedObject = {
+    w: 108, h: 84, draw: (
+        <>
+            <path className="d1" d="M10 26h88l6 46a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8z" />
+            <path className="d2" d="M14 12h80a6 6 0 0 1 6 6v8H8v-8a6 6 0 0 1 6-6z" />
+            <path className="hv" d="M16 19h66" />
+            <rect className="d3" x="80" y="14" width="13" height="10" rx="3" />
+            <path className="ln" d="M28 72V48h10v24M52 72V42l5-6 5 6v30M76 72V52h12v20" />
+        </>
+    ),
+};
+
 const parcel: PackedObject = {
     w: 90, h: 80, draw: (
         <>
@@ -244,6 +257,8 @@ const OBJECTS: Record<string, PackedObject> = {
     market_segment_encoded: phone,
     customer_type_encoded: passport,
     weekend_stay_ratio: sunglasses,
+
+    rest: washBag,
 
     // The three rules behind a traveler's demo score
     segment: passport,

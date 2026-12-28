@@ -64,7 +64,6 @@ export const SearchAnalyticsPage: React.FC = () => {
         <MainLayout
             title="Search Analytics"
             subtitle="Searches, clicks and bookings"
-            picture="search"
             figures={
                 <div className="figures">
                     <p><span className="label">Total Searches</span><strong><MetricNumber value={funnel?.searches} /></strong></p>

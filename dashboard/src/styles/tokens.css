@@ -62,26 +62,12 @@
   /* Glass overlay for dark */
   --glass-bg: rgba(31, 34, 39, 0.98);
   --glass-border: rgba(255, 255, 255, 0.08);
-  --header-bg: #25282d;
-  --particle-alpha: 1;
-  /* The moving band in the headline figure. It must stay readable on the canvas. */
-  --shimmer: #f4f3ef;
 
-  /* The scanner. Orange raises a score, blue lowers it, and neither colour means anything else.
-     Dark mode is the negative picture real scanners can switch to. */
-  --wall: #25282d;
-  --wall-shade: #1a1c20;
+  /* The hall. Orange raises a score, blue lowers it, and neither colour means anything else. */
+  --wall: #4a2233;
   --on-wall: #f4f3ef;
-  --on-wall-soft: #c3c6ca;
-  --sign: #f4f3ef;
-  --on-sign: #15171b;
-  --steel: #3a3f46;
-  --steel-light: #474d55;
-  --steel-edge: #15171a;
   --belt: #0b0c0e;
-  --belt-line: #2e3238;
   --screen: #07090c;
-  --screen-line: rgba(160, 200, 190, 0.08);
   --xr-up: #ff8a3c;
   --xr-down: #5c9dff;
   --xr-shell: #9fc0b8;
@@ -104,9 +90,9 @@
    LIGHT THEME
    ═══════════════════════════════════════ */
 :root:not(.dark) {
-  --bg-canvas: #f4f2ed;
+  --bg-canvas: #fdfafa;
   --bg-card: #ffffff;
-  --bg-card-hover: #ebe8e1;
+  --bg-card-hover: #f3eaec;
   --bg-elevated: #ffffff;
   --bg-sidebar: #ffffff;
 
@@ -139,23 +125,11 @@
 
   --glass-bg: rgba(255, 255, 255, 0.96);
   --glass-border: rgba(0, 0, 0, 0.08);
-  --header-bg: #e6e2da;
-  --particle-alpha: 0.6;
-  --shimmer: #1b1e23;
 
-  --wall: #e6e2da;
-  --wall-shade: #cbc5b9;
-  --on-wall: #1b1e23;
-  --on-wall-soft: #4b4f56;
-  --sign: #1b1e23;
-  --on-sign: #ffffff;
-  --steel: #d3d7da;
-  --steel-light: #eceeef;
-  --steel-edge: #848b92;
+  --wall: #f39ab0;
+  --on-wall: #1d1016;
   --belt: #1b1e23;
-  --belt-line: #3a3f47;
   --screen: #fcfdfd;
-  --screen-line: rgba(60, 90, 90, 0.07);
   --xr-up: #e8540a;
   --xr-down: #155fe0;
   --xr-shell: #64807a;

@@ -1,530 +1,375 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
-import { useMediaQuery } from '../../hooks/useCustomHooks';
-import { bookings, type Booking, type BookingValues } from '../../model';
-import { clamp } from '../../utils';
-import { BagInside, BagOutside } from './Bag';
-import { applyEdit, changedFacts, type Edit } from './edits';
-import { ObjectIcon } from './objects';
-import { Record as TrackRecord, Verdict, type Guess } from './Outcome';
-import { BAG, packBag, type Placed } from './pack';
-import { effect, featureOf, logit, pushes, showChance, showFact, type Reading } from './reading';
-import { SideLabels } from './SideLabels';
-import { Sum } from './Sum';
-import { ThingEditor } from './ThingEditor';
-import { ThingStrip } from './ThingStrip';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Booking } from '../../model';
+import { after } from './after';
+import { Answers, placesOn, Stamped, type Outcome, type Way } from './Answers';
+import { BagInside, BagOutside, BagTag } from './Bag';
+import { Bar } from './Bar';
+import { chanceSoFar, comparedWith, effectOf, factsOf, LIKE_THE_LAST, saysOf, SUITCASES, type Fact } from './contents';
+import { showChance, START } from './reading';
+import { reachOf } from './shape';
+import { usePull } from './usePull';
 import { useReadings } from './useReadings';
 
-/**
- * Six bookings were picked by hand: two pairs to compare and the model's worst miss in each direction.
- * A hint about a miss would give the outcome away, so that one is only said after the guess.
- */
-const PICKED: Record<number, { hint: string; after?: string }> = {
-    69723: { hint: 'Picked example. Of the model’s 14 facts, the next bag differs in one: booked 15 days ahead, not 315.' },
-    25334: { hint: 'Picked example. Of the model’s 14 facts, only one differs from the bag before: booked 15 days ahead, not 315.' },
-    1149: { hint: 'Picked example. The next bag holds exactly the same things.' },
-    1260: { hint: 'Picked example. Exactly the same things as in the bag before.' },
-    27468: { hint: 'Picked example.', after: 'Picked as the worst miss where the guest stayed.' },
-    4784: { hint: 'Picked example.', after: 'Picked as the worst miss where the guest canceled.' },
-};
-const SAMPLED = 'From a random sample that mirrors all test bookings.';
-/** Bags that a hint compares with each other */
-const PAIRS = [[69723, 25334], [1149, 1260]];
-const placeOf = (b: Booking) => Number(b.id.replace(/\D/g, ''));
-const BELT: readonly Booking[] = [...bookings].sort((a, b) => placeOf(a) - placeOf(b));
-const last = BELT.length - 1;
-const NOTHING: Placed[] = [];
-const NAMED = 4;
-/** Height of the bar at the thumb */
-const THUMB = 104;
+/** What the visitor said, if anything, and whether the computer was right about that one */
+interface Guess { said?: Outcome; computer: boolean }
+interface Kept { n: number; done: boolean; guesses: Record<string, Guess>; mine: boolean }
 
-/** Sizes in pixels for a scanner window this wide, with this much room from its middle to the right edge of the page */
-function measure(width: number, room = width) {
-    const narrow = width < 560;
-    const unit = narrow ? (width - 8) / BAG.w : clamp((width - 312) / (BAG.w - 40), 0.72, 1);
-    return {
-        narrow,
-        width,
-        room,
-        unit,
-        height: Math.round(BAG.h * unit + (narrow ? 10 : 18)),
-        /** Free space left and right of the bag */
-        side: narrow ? 0 : (width - (BAG.w - 40) * unit) / 2,
-        // While one bag is read, the next one waits just out of sight
-        pitch: Math.max(width, room + (BAG.w / 2) * unit + 12),
-    };
+const last = SUITCASES.length - 1;
+const KEPT = 'searchflow-cases';
+/** From the tag to the sentence. The stamp lands half way, one thing after the other. */
+const REST = 1100;
+/** By itself the page shows the first two, which are there to be compared */
+const SHOWN = 1;
+const PAUSE = { before: 700, again: 300, compare: 1700, compared: 900, question: 4600, sentence: 2400, asked: 7000 };
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Where the visitor was before a reload or a visit to another page */
+function kept(): Partial<Kept> {
+    try {
+        const found = JSON.parse(sessionStorage.getItem(KEPT) ?? '{}') as Partial<Kept>;
+        if (Number.isInteger(found.n) && SUITCASES[found.n!]) return found;
+    } catch { /* Nothing was kept */ }
+    // For less motion the first one is finished at once
+    return reducedMotion() ? { n: 0, done: true, guesses: { [SUITCASES[0].id]: { computer: true } } } : {};
 }
 
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const show = (values: BookingValues) => (feature: string) => showFact(feature, values);
-const orderOf = (reading: Reading) => [...reading.factors].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map((f) => f.feature);
+const outcomeOf = (b: Booking): Outcome => (b.canceled ? 'canceled' : 'stayed');
+const verdictOf = (you: boolean | undefined, computer: boolean) => {
+    if (you === undefined) return `The computer was ${computer ? 'right' : 'wrong'}.`;
+    if (you) return computer ? 'You and the computer were right.' : 'You were right. The computer was wrong.';
+    return computer ? 'You were wrong. The computer was right.' : 'You and the computer were wrong.';
+};
+
+interface ScannerProps {
+    /** The real booking that was seen last, or nothing after starting over */
+    onRead?: (read: { chance: number } | undefined) => void;
+    onAbout?: () => void;
+}
 
 /**
- * The belt. One row of suitcases is drawn twice, as cases outside the machine and as X-rays inside its window,
- * and both rows move together, so a case turns see-through exactly where the scanner covers it.
- * On a phone the window has no outside. There the X-ray is drawn across the first case instead.
+ * A suitcase goes through the scanner, a guess, and what really happened. The page shows the first two by itself.
+ * A hand, a tag or a key takes over at any point, and nobody has to.
  */
-export const Scanner: React.FC = () => {
-    const rootRef = useRef<HTMLElement>(null);
-    const screenRef = useRef<HTMLDivElement>(null);
-    const outsideRef = useRef<HTMLDivElement>(null);
-    const insideRef = useRef<HTMLDivElement>(null);
-    const plateRef = useRef<HTMLDivElement>(null);
-    const beltRef = useRef<HTMLDivElement>(null);
-    const verdictRef = useRef<HTMLDivElement>(null);
-    /** On phones and small tablets the answer and the next bag stay at the thumb */
-    const stacked = useMediaQuery('(max-width: 1023px)');
+export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
+    const [before] = useState(kept);
+    const [guesses, setGuesses] = useState(before.guesses ?? {});
+    /** The stamp is coming down. What to say about it follows. */
+    const [stamping, setStamping] = useState(false);
+    /** The answer given just now, and where its tag was let go. Later the stamp is simply there. */
+    const [answered, setAnswered] = useState<Way & { id: string; guess?: Outcome }>();
+    /** The page goes on by itself, up to this case */
+    const [playing, setPlaying] = useState(() => !before.mine && !(before.done && before.guesses?.[SUITCASES[before.n!].id]));
+    const [until, setUntil] = useState(Math.max(SHOWN, before.n ?? 0));
+    /** The visitor has pulled a case. From then on they wait for the hand. */
+    const [mine, setMine] = useState(!!before.mine);
+    /** Another date, for one of the cases */
+    const [date, setDate] = useState<{ id: string; days: number }>();
+    const handleRef = useRef<HTMLDivElement>(null);
+    const askRef = useRef<HTMLParagraphElement>(null);
 
-    const [size, setSize] = useState(() => measure(700));
-    const [lane, setLane] = useState({ x: 0, y: 0 });
-    const waiting = size.narrow ? -0.5 : -(size.width / 2) / size.pitch;
-
-    // Position on the belt, counted in bags. The first case waits half way in.
-    const belt = useRef({ pos: waiting, target: waiting, speed: 0, frame: 0, time: 0, held: false });
-    /** The bag in the window, and the one the belt is on its way to */
-    const [index, setIndex] = useState(0);
-    const [aim, setAim] = useState(-1);
-    const [started, setStarted] = useState(false);
-    const [settled, setSettled] = useState(false);
-    /** A slider is being dragged: things take their new size at once instead of easing towards it */
-    const [sliding, setSliding] = useState(false);
-    const [hovered, setHovered] = useState<string>();
-    const [picked, setPicked] = useState<string>();
-    const [changes, setChanges] = useState<Record<string, Edit>>({});
-    const [guesses, setGuesses] = useState<Record<string, Guess>>({});
-
-    const paint = useCallback(() => {
-        const { pos } = belt.current;
-        const x = -(size.narrow ? Math.max(0, pos) : pos) * size.pitch;
-        const nudge = size.narrow && pos < 0 ? (pos / waiting) * 26 : 0;
-        const shift = `translate3d(${x + nudge}px,0,0)`;
-        if (outsideRef.current) outsideRef.current.style.transform = shift;
-        if (insideRef.current) insideRef.current.style.transform = shift;
-        if (plateRef.current) plateRef.current.style.clipPath = size.narrow && pos < 0 ? `inset(0 ${(clamp(pos / waiting, 0, 1) * 47).toFixed(2)}% 0 0)` : '';
-        if (beltRef.current) beltRef.current.style.transform = `translate3d(${(x % 80) - 80}px,0,0)`;
-    }, [size, waiting]);
-
-    const run = useCallback(() => {
-        const b = belt.current;
-        cancelAnimationFrame(b.frame);
-        b.time = performance.now();
-        const tick = (now: number) => {
-            const dt = clamp((now - b.time) / 1000, 0.001, 0.032);
-            b.time = now;
-            if (b.held) {
-                b.speed *= 0.86;
-            } else {
-                b.speed += ((b.target - b.pos) * 95 - b.speed * 17.5) * dt;
-                b.pos += b.speed * dt;
-            }
-            const still = !b.held && Math.abs(b.target - b.pos) < 0.0006 && Math.abs(b.speed) < 0.004;
-            if (still) b.pos = b.target;
-            const near = clamp(Math.round(b.pos), 0, last);
-            setIndex(near);
-            setSettled(!b.held && near === b.target && Math.abs(near - b.pos) < 0.03); // not while passing one
-            paint();
-            if (!still) b.frame = requestAnimationFrame(tick);
-        };
-        b.frame = requestAnimationFrame(tick);
-    }, [paint]);
-
-    const travel = useCallback((target: number) => {
-        const b = belt.current;
-        if (target !== b.target) setPicked(undefined);
-        b.target = target;
-        setAim(target < 0 ? -1 : target);
-        setHovered(undefined);
-        if (reducedMotion()) {
-            b.pos = target;
-            b.speed = 0;
-            setIndex(Math.max(0, target));
-            setSettled(target >= 0);
-            paint();
-            return;
-        }
-        // A long way: skip the cases in between
-        if (Math.abs(b.target - b.pos) > 3) b.pos = b.target - 3 * Math.sign(b.target - b.pos);
-        run();
-    }, [paint, run]);
-
-    const goTo = useCallback((next: number) => {
-        setStarted(true);
-        travel(clamp(next, 0, last));
-    }, [travel]);
-
-    // Counted from where the belt is going, not from the bag that happens to be passing, so quick presses all count
-    const move = useCallback((by: number) => {
-        const { target } = belt.current;
-        goTo(target < 0 ? 0 : target + by);
-    }, [goTo]);
-    /** The button that was pressed is about to disappear, so hand the keyboard on */
-    const focusScreen = () => screenRef.current?.focus({ preventScroll: true });
-    const focusVerdict = () => requestAnimationFrame(() => verdictRef.current?.focus({ preventScroll: true }));
-    /** On a small screen, bring the bag back into view when it is about to change */
-    const showBag = () => {
-        const box = screenRef.current?.getBoundingClientRect();
-        const covered = stacked ? THUMB : 0;
-        if (box && box.height > 0 && (box.top < 60 || box.bottom > window.innerHeight - covered)) {
-            rootRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-        }
+    // Known before the hook that needs it: nothing is left to do with the case in the scanner
+    const [ready, setReady] = useState(false);
+    const factsRef = useRef<Fact[]>([]);
+    const { sceneRef, size, n, leaving, done, through, beam, held, resting, hand, glide, halt, finish, push, nudge } = usePull({
+        last, ready, playing,
+        onHand: (tapped) => {
+            setPlaying(false);
+            if (!tapped) setMine(true);
+        },
+        from: before.n === undefined ? undefined : { n: before.n, done: !!before.done },
+        // What is the same as in the last case goes through without a word
+        reachIn: (shape) => reachOf(factsRef.current, shape, booked).filter((_, i) => !factsRef.current[i].equal),
+    });
+    const booking = SUITCASES[n];
+    const booked = booking.values.lead_time;
+    const daysOf = (b: Booking) => (date?.id === b.id ? date.days : b.values.lead_time);
+    const days = daysOf(booking);
+    const invented = days !== booked;
+    const { readings, failed, stuck, retry } = useReadings([
+        // The next one too, so that it is ready when it comes
+        ...SUITCASES.slice(comparedWith(n) ? n - 1 : n, n + 2).map(({ id, values }) => ({ id, values })),
+        ...(invented ? [{ id: `what if ${booking.id}`, values: { ...booking.values, lead_time: days } }] : []),
+    ]);
+    const readingOf = (b: Booking) => (daysOf(b) !== b.values.lead_time && readings.get(`what if ${b.id}`)) || readings.get(b.id);
+    /** What was booked. Another date speaks through the calendar alone. */
+    const factsIn = (b: Booking) => {
+        const real = readings.get(b.id);
+        if (!real) return [];
+        const facts = factsOf(real, b.values);
+        const other = readingOf(b)!;
+        if (other !== real) facts[0] = factsOf(other, { ...b.values, lead_time: daysOf(b) })[0];
+        const last = comparedWith(SUITCASES.indexOf(b));
+        if (!last) return facts;
+        // How much each counts, the model says from its start, not from the last case. So here they say only what differs.
+        const [calendar, ...others] = facts;
+        return [other === real ? { ...calendar, instead: `not ${last.values.lead_time}` } : calendar, ...others.map((f) => ({ ...f, equal: true }))];
     };
-    const pull = () => {
-        goTo(0);
-        focusScreen();
-        if (stacked) showBag();
-    };
+    const real = readings.get(booking.id);
+    const reading = readingOf(booking);
+    const facts = factsIn(booking);
+    factsRef.current = facts;
 
-    const startOver = useCallback(() => {
-        setStarted(false);
-        setChanges({});
-        setGuesses({});
-        travel(waiting);
-        screenRef.current?.focus({ preventScroll: true });
-    }, [travel, waiting]);
+    const compared = comparedWith(n);
+    const lastOne = compared && readings.get(compared.id);
 
-    useLayoutEffect(() => {
-        const root = rootRef.current;
-        const screen = screenRef.current;
-        if (!root || !screen) return;
-        const fit = () => {
-            const width = screen.clientWidth;
-            if (width === 0) return;
-            const outer = root.getBoundingClientRect();
-            const inner = screen.getBoundingClientRect();
-            const room = Math.round(outer.right - inner.left - width / 2);
-            setSize((old) => (old.width === width && old.room === room ? old : measure(width, room)));
-            setLane((old) => {
-                const next = { x: inner.left - outer.left + width / 2, y: inner.bottom - outer.top };
-                return Math.abs(old.x - next.x) + Math.abs(old.y - next.y) < 0.5 ? old : next;
-            });
-        };
-        fit();
-        const observer = new ResizeObserver(fit);
-        observer.observe(root);
-        observer.observe(screen);
-        return () => observer.disconnect();
-    }, []);
+    /** In the scanner, and the computer has answered */
+    const seen = done && !!real;
+    const guess = seen ? guesses[booking.id] : undefined;
+    const told = !!guess && !stamping;
+    const truth = outcomeOf(booking);
+    useEffect(() => setReady(told), [told]);
 
-    // A new size moves the waiting place
-    useLayoutEffect(() => {
-        const b = belt.current;
-        if (b.target < 0) b.pos = b.target = waiting;
-        paint();
-    }, [paint, waiting]);
+    const score = useMemo(() => {
+        const all = SUITCASES.filter((b) => guesses[b.id]?.said);
+        return { all: all.length, you: all.filter((b) => guesses[b.id].said === outcomeOf(b)).length, computer: all.filter((b) => guesses[b.id].computer).length };
+    }, [guesses]);
 
     useEffect(() => {
-        const b = belt.current;
-        return () => cancelAnimationFrame(b.frame);
-    }, []);
+        try {
+            sessionStorage.setItem(KEPT, JSON.stringify({ n, done, guesses, mine }));
+        } catch { /* Private windows may refuse. The page then starts over. */ }
+    }, [n, done, guesses, mine]);
+    useEffect(() => { if (seen) onRead?.({ chance: real.chance }); }, [seen, real, onRead]);
 
-    // Dragging. The pointer is only captured once it moves, so a plain click still reaches the thing under it.
-    const drag = useRef<{ x: number; pos: number; at: number; time: number; moved: boolean }>();
-    const onPointerDown = (e: React.PointerEvent) => {
-        if (e.button !== 0 || !(e.target as Element).closest('[data-belt]')) return;
-        drag.current = { x: e.clientX, pos: belt.current.pos, at: e.clientX, time: e.timeStamp, moved: false };
-    };
-    const onPointerMove = (e: React.PointerEvent) => {
-        const d = drag.current;
-        if (!d) return;
-        // While the X-ray is still being drawn across the first case on a phone, half the window is the whole way
-        const reach = size.narrow && d.pos < 0 ? size.width : size.pitch;
-        if (!d.moved) {
-            if (Math.abs(e.clientX - d.x) < 6) return;
-            d.moved = true;
-            d.x = e.clientX;
-            e.currentTarget.setPointerCapture(e.pointerId);
-            belt.current.held = true;
-            setStarted(true);
-            setHovered(undefined);
-            run();
-        }
-        const b = belt.current;
-        const dt = Math.max(4, e.timeStamp - d.time) / 1000;
-        b.speed = b.speed * 0.5 + ((d.at - e.clientX) / reach / dt) * 0.5;
-        d.at = e.clientX;
-        d.time = e.timeStamp;
-        const wanted = d.pos + (d.x - e.clientX) / reach;
-        // Past either end the belt gives a little and pulls back
-        b.pos = wanted < waiting ? waiting + (wanted - waiting) * 0.25 : wanted > last ? last + (wanted - last) * 0.25 : wanted;
-    };
-    const onPointerUp = () => {
-        const d = drag.current;
-        drag.current = undefined;
-        if (!d?.moved) return;
-        const b = belt.current;
-        b.held = false;
-        b.speed = clamp(b.speed, -14, 14);
-        const from = Math.max(0, Math.round(d.pos));
-        const travelled = b.pos - Math.max(0, d.pos);
-        let next = Math.round(b.pos + b.speed * 0.16);
-        // A short, clear pull still brings the next case
-        if (next === from && d.pos >= 0 && Math.abs(travelled) > 0.1) next = from + Math.sign(travelled);
-        goTo(d.pos < 0 ? Math.min(next, 0) : next);
-    };
-    // The click that ends a drag is not a click on anything
-    const onClickCapture = (e: React.MouseEvent) => {
-        if ((e.target as Element).closest('[data-belt]') && Math.abs(belt.current.speed) > 0.6) e.stopPropagation();
+    const answer = useCallback((guess?: Outcome, from: Way = { x: 0, y: 0 }) => {
+        if (!real) return;
+        setGuesses((old) => ({ ...old, [booking.id]: { said: guess, computer: (real.chance > 0.5) === booking.canceled } }));
+        setAnswered({ id: booking.id, guess, ...from });
+        setStamping(true);
+        // The tag that was pressed is gone, so hand the keyboard on
+        if (guess) askRef.current?.focus({ preventScroll: true });
+    }, [booking, real]);
+    useEffect(() => {
+        if (!stamping) return;
+        return after(REST, () => setStamping(false));
+    }, [stamping]);
+
+    /** Whoever only watches is not asked the same thing twice */
+    const skips = playing && !!compared && !score.all;
+    // One step after the other, each from what is on the page. So it can stop anywhere and go on from there.
+    useEffect(() => {
+        if (!playing || !real || stamping || !resting) return;
+        if (!done) return after(through ? PAUSE.again : LIKE_THE_LAST[booking.line] ? PAUSE.compare : PAUSE.before, glide);
+        // Whoever asked for less motion gets all the time they want
+        if (!guess && reducedMotion()) return setPlaying(false);
+        if (!guess) return after(skips ? PAUSE.compared : until > SHOWN ? PAUSE.asked : PAUSE.question, () => answer());
+        if (n >= until) return setPlaying(false);
+        return after(PAUSE.sentence, () => push());
+    }, [playing, real, booking, stamping, resting, through, done, guess, n, until, skips, glide, answer, push]);
+    useEffect(() => {
+        if (!playing) return;
+        const onKey = (e: KeyboardEvent) => {
+            // Moving around the page is not taking over, and the button has a mind of its own
+            if (['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || (e.target as Element).closest?.('[data-run]')) return;
+            setPlaying(false);
+            halt();
+        };
+        // The menu and the assistant take the focus when they open
+        const onFocus = (e: FocusEvent) => {
+            if (!(e.target as Element).closest?.('.menu, .assistant')) return;
+            setPlaying(false);
+            halt();
+        };
+        // Before the key does what it is there for
+        window.addEventListener('keydown', onKey, true);
+        window.addEventListener('focusin', onFocus);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('focusin', onFocus);
+        };
+    }, [playing, halt]);
+    const goOn = useCallback((to?: number) => {
+        push(to);
+        setPlaying(to !== undefined || !mine);
+        setUntil(to === undefined ? n + 1 : SHOWN);
+        handleRef.current?.focus({ preventScroll: true });
+        // Whatever comes next is seen from the start
+        const stage = sceneRef.current?.parentElement;
+        if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' });
+    }, [push, mine, n, sceneRef]);
+    const startOver = () => {
+        setGuesses({});
+        setMine(false);
+        setStamping(false);
+        setDate(undefined);
+        setAnswered(undefined);
+        onRead?.(undefined);
+        goOn(0);
     };
 
     const onKeyDown = (e: React.KeyboardEvent) => {
-        if (e.target !== e.currentTarget) return;
-        const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
-        if (by === undefined && e.key !== 'Home' && e.key !== 'End') return;
+        const by = { ArrowRight: 0.1, ArrowUp: 0.1, PageUp: 0.25, End: 1, Enter: 1, ' ': 1, ArrowLeft: -0.1, ArrowDown: -0.1, PageDown: -0.25, Home: -1 }[e.key];
+        if (!by) return;
         e.preventDefault();
-        if (by) move(by);
-        else goTo(e.key === 'Home' ? 0 : last);
+        setMine(true);
+        // A key that is still down from "Next suitcase" does not pull the next one in
+        if (by === 1 && e.repeat) return;
+        if (by === 1) { if (!done) finish(); } else nudge(by);
     };
 
-    const firstNear = Math.max(0, index - 1);
-    const near = BELT.slice(firstNear, index + 3);
-    const booking = BELT[index];
-    const valuesOf = useCallback((b: Booking): BookingValues => (changes[b.id] ? applyEdit(b.values, changes[b.id]) : b.values), [changes]);
-    const isChanged = (b?: Booking) => !!b && changedFacts(b.values, valuesOf(b)).length > 0;
-    const values = valuesOf(booking);
-    const changed = changedFacts(booking.values, values);
-    const untouched = changed.length === 0;
-
-    const { readings, originals, failed, stuck, retry } = useReadings(near.map((b) => ({ id: b.id, values: valuesOf(b), original: b.values })));
-    // The order of the first reading, so that a change moves the other things as little as possible
-    const orders = useRef(new Map<string, string[]>());
-    // Packed once per reading, so moving a slider only touches the one bag it changes
-    const packs = useRef(new WeakMap<Reading, Placed[]>());
-    const pack = (id: string, reading?: Reading) => {
-        if (!reading) return NOTHING;
-        if (!orders.current.has(id)) orders.current.set(id, orderOf(originals.get(id) ?? reading));
-        const packed = packs.current.get(reading) ?? packBag(reading.factors, { order: orders.current.get(id) });
-        packs.current.set(reading, packed);
-        return packed;
-    };
-    // A booking put back shows its own reading at once, not the last one of the changed booking
-    const readingOf = (b: Booking) => (isChanged(b) ? readings.get(b.id) : originals.get(b.id));
-
-    const reading = readingOf(booking);
-    const packed = pack(booking.id, reading);
-    const open = started && settled && !!reading;
-    const chosen = picked ?? orders.current.get(booking.id)?.[0] ?? '';
-    const chosenFactor = reading?.factors.find((f) => f.feature === chosen);
-    const hoveredFactor = reading?.factors.find((f) => f.feature === hovered);
-    const push = pushes(reading?.factors ?? []);
-    const raising = reading?.factors.filter((f) => f.value >= 0).length ?? 0;
-    const score = reading ? showChance(reading.chance) : '';
-
-    // Judged by what the model says about the booking as it was made, whatever is on the screen by now
-    const saidCanceled = (b: Booking) => (originals.get(b.id)?.chance ?? 0) > 0.5;
-    const guessed = BELT.filter((b) => guesses[b.id]);
-    const tally = {
-        guesses: guessed.length,
-        you: guessed.filter((b) => (guesses[b.id] === 'canceled') === b.canceled).length,
-        model: guessed.filter((b) => saidCanceled(b) === b.canceled).length,
+    // Whoever moves the mouse toward a tag is about to answer, and gets all the time they want
+    const near = useRef<number>();
+    const asking = playing && seen && !guess && !skips;
+    useEffect(() => { near.current = undefined; }, [asking]);
+    const onMouse = (e: React.PointerEvent) => {
+        if (!asking || e.pointerType !== 'mouse') return;
+        const away = Math.min(...[...e.currentTarget.querySelectorAll('.paper')].map((el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return Math.hypot(Math.max(left - e.clientX, 0, e.clientX - right), Math.max(top - e.clientY, 0, e.clientY - bottom));
+        }));
+        near.current = Math.max(near.current ?? away, away);
+        if (away < 12 || (away < 140 && near.current - away > 40)) setPlaying(false);
     };
 
-    const { hint = SAMPLED, after } = PICKED[booking.line] ?? {};
-    const partner = PAIRS.find((pair) => pair.includes(booking.line))?.find((line) => line !== booking.line);
-    const note = !untouched
-        ? 'You changed this booking. What it says now is only what the model would say.'
-        : isChanged(BELT.find((b) => b.line === partner)) ? 'Picked example.' : (guesses[booking.id] && after) || hint;
+    const { shape, unit, bag, belt } = size;
+    const places = useMemo(() => placesOn(shape, size), [shape, size]);
+    const name = `Suitcase ${n + 1} of ${last + 1}`;
+    // One step for each thing that has come through. With the last one it is the computer's guess.
+    // For a comparison it starts at the last one, and the date alone takes it to this one.
+    const compares = !!lastOne && !seen;
+    let share = START;
+    if (seen) share = reading!.chance;
+    else if (compares) share = (through && real ? real : lastOne).chance;
+    else if (real) share = chanceSoFar(real, facts, through);
+    const chance = showChance(share);
+    const says = (share: number) => `The computer says: they’ll ${share > 0.5 ? 'cancel' : 'stay'}.`;
+    let about = 'starting chance of canceling';
+    if (seen) about = invented ? `Its guess for ${days} day${days === 1 ? '' : 's'} ahead` : says(real.chance);
+    else if (compares) about = through ? says(share) : 'the last suitcase';
+    else if (through && real) about = 'chance so far';
+    const alike = LIKE_THE_LAST[booking.line] ?? '';
+    // One guess is no score yet
+    const points = score.all > 1 && `You ${score.you} of ${score.all}, computer ${score.computer} of ${score.all}`;
+    const verdict = guess ? verdictOf(guess.said && guess.said === truth, guess.computer) : '';
+    /** Below the belt */
+    let line = alike;
+    if (told && invented) line = `It was ${showChance(real!.chance)}%.`;
+    else if (told && !playing) line = points || '';
+    else if (done && !seen) line = 'One moment.';
+    // It was stopped on the way. A hand that has pulled one knows.
+    else if (!alike && !done && !playing && !mine && !held && through) line = 'Drag the suitcase into the scanner.';
+    /** Right above the tags, and then above the stamp */
+    const ASK = 'What do you think? Pull a tag.';
+    let beside = '';
+    if (told && !invented) beside = verdict;
+    else if (seen && !guess && !skips) beside = ASK;
 
-    const setValue = (feature: string, value: number | string) => {
-        setPicked(feature);
-        const key = feature === 'weekend_stay_ratio' ? 'weekendNights' : feature;
-        setChanges((old) => ({ ...old, [booking.id]: { ...old[booking.id], [key]: value } }));
-    };
-    const place = (i: number) => ({ left: i * size.pitch - (BAG.w * size.unit) / 2, width: BAG.w * size.unit });
-    const bagRow = (draw: (b: Booking, i: number) => React.ReactNode) => near.map((b, n) => (
-        <div key={b.id} className="on-belt" style={place(firstNear + n)}>{draw(b, firstNear + n)}</div>
-    ));
+    /** For screen readers, always with the name of the case it is about */
+    const weighed = facts.map((f) => `${f.label} ${effectOf(f.value)}`);
+    let heard = '';
+    if (told && invented) heard = `${name}: ${chance}%. ${about}. ${weighed[0]}. ${line}`;
+    else if (told) heard = `${name}: they ${truth}. ${verdict}${points ? ` ${points}.` : ''}`;
+    else if (seen && !guess) heard = `${name}: ${compared ? alike : `${weighed.join('. ')}.`} ${chance}%. ${about} ${beside}`.trim();
 
-    const verdict = (open || (stacked && started && !failed)) && (
-        <Verdict
-            waiting={!open}
-            ref={verdictRef}
-            canceled={booking.canceled}
-            modelSaid={saidCanceled(booking)}
-            changed={!untouched}
-            guess={guesses[booking.id]}
-            onGuess={(guess) => {
-                setGuesses((old) => ({ ...old, [booking.id]: guess }));
-                focusVerdict();
-            }}
-            onUndo={() => {
-                setChanges((old) => ({ ...old, [booking.id]: {} }));
-                focusVerdict();
-            }}
-            onNext={stacked ? () => { move(1); showBag(); } : undefined}
-            hasNext={aim < last}
-        />
-    );
+    const style = { width: bag, bottom: belt };
+    const glow = beam === undefined || !facts[beam] ? '' : facts[beam].value > 0 ? 'up' : 'down';
 
     return (
-        <section
-            ref={rootRef}
-            className={`scanner ${started ? '' : 'waiting'} ${size.narrow ? 'narrow' : ''} ${sliding ? 'sliding' : ''}`}
-            aria-label="Baggage scanner"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onClickCapture={onClickCapture}
-        >
-            {!size.narrow && (
-                <div className="lane" data-belt style={{ top: lane.y }}>
-                    <div className="belt"><div ref={beltRef} /></div>
-                    <div className="row" ref={outsideRef} style={{ left: lane.x }}>
-                        {bagRow((b, i) => (
-                            <div onClick={() => goTo(i)}>
-                                <BagOutside id={b.id} place={BELT.indexOf(b)} hotel={b.hotel} nights={b.values.total_stay_nights} guests={b.values.guests_total} />
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            )}
-
-            <div className="monitor-head">
-                <h2>{booking.id}</h2>
-                <p className="hotel">{booking.hotel}</p>
-                <p className="hint">{note}</p>
-                <p className="score" aria-live="polite">
-                    {open ? <><strong>{score}<small>%</small></strong><span>chance of canceling</span></> : <><strong>?</strong><span>{started && !failed ? 'Reading the bag' : 'chance of canceling'}</span></>}
-                </p>
-                {!untouched && <p className="tape">Changed by you</p>}
-            </div>
-
-            <div className="tunnel">
-                <div className="tunnel-top">
-                    <span className="tunnel-name">Real past bookings</span>
-                    <span className="keys">
-                        <button type="button" onClick={() => move(-1)} aria-disabled={aim <= 0} aria-label="Previous bag"><ArrowLeft /></button>
-                        <span>{index + 1} of {last + 1}</span>
-                        <button type="button" onClick={() => (started ? move(1) : pull())} aria-disabled={aim === last} aria-label="Next bag"><ArrowRight /></button>
-                        <button type="button" onClick={startOver} aria-disabled={!started} aria-label="Start over"><RotateCcw /></button>
-                    </span>
-                </div>
+        <>
+            <section className={`stage ${size.phone ? 'phone' : ''} ${size.stacked ? 'stacked' : ''} ${size.short ? 'short' : ''}`} aria-label="Suitcase scanner">
                 <div
-                    ref={screenRef}
-                    className="screen"
-                    data-belt
-                    role="slider"
-                    tabIndex={0}
-                    aria-label="Booking in the scanner"
-                    aria-valuemin={1}
-                    aria-valuemax={last + 1}
-                    aria-valuenow={index + 1}
-                    aria-valuetext={`${booking.id}, ${open ? `${score}% chance of canceling` : 'not scanned yet'}, ${index + 1} of ${last + 1}`}
-                    onKeyDown={onKeyDown}
-                    style={{ height: size.height }}
+                    className={`scene ${done && !(told && n < last) ? '' : 'ready'}`}
+                    ref={sceneRef}
+                    {...hand}
+                    onPointerMove={(e) => { onMouse(e); hand.onPointerMove(e); }}
                 >
-                    {size.narrow && !started && (
-                        <div className="row under">
-                            {near.slice(0, 1).map((b) => (
-                                <div key={b.id} className="on-belt" style={{ ...place(0), transform: 'translateX(26px)' }}>
-                                    <BagOutside id={b.id} place={BELT.indexOf(b)} hotel={b.hotel} nights={b.values.total_stay_nights} guests={b.values.guests_total} />
+                    <div
+                        ref={handleRef}
+                        className="handle"
+                        role="slider"
+                        tabIndex={0}
+                        aria-label="Suitcase into the scanner"
+                        aria-valuemin={0}
+                        aria-valuemax={compared ? 1 : shape.slots.length}
+                        aria-valuenow={through}
+                        aria-valuetext={`${name}, booked ${booked} days ahead, ${seen ? 'in the scanner' : through ? `part way in, ${through} of ${compared ? 1 : shape.slots.length} things seen, ${chance}% so far` : 'waiting'}`}
+                        onKeyDown={onKeyDown}
+                    />
+                    <div className="scanner" style={{ width: size.line }}>
+                        <div className={`glow ${glow}`}><i /><i /></div>
+                        <p className={playing ? 'sign' : 'hint'} data-hint style={{ right: playing ? 0 : bag * 0.065, bottom: belt + (shape.h * unit) / 2 }}>{playing ? 'Scanner' : 'Drag the suitcase into the scanner.'}</p>
+                        {(leaving === undefined ? [n] : [leaving, n]).map((i) => {
+                            const b = SUITCASES[i];
+                            const current = i === n;
+                            const other = daysOf(b) !== b.values.lead_time;
+                            return (
+                                <div className="case" data-case={i} key={i} style={style}>
+                                    <BagInside place={i} shape={shape} facts={factsIn(b)} days={daysOf(b)} invented={other} through={current ? through : undefined} />
+                                    {current && seen && !guess && !skips && <Answers places={places} onTouch={() => setPlaying(false)} onAnswer={answer} />}
+                                    {/* It happened to the real booking, not to another date */}
+                                    {guesses[b.id] && !other && (!current || seen) && (
+                                        <Stamped places={places} truth={outcomeOf(b)} now={answered?.id === b.id ? answered : undefined} />
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <div className="hall" style={{ left: size.line }} aria-hidden="true">
+                        <div className="hall-view" style={{ left: -size.line }}>
+                            {[n, n + 1].filter((i) => i <= last).map((i) => (
+                                <div className="case" data-case={i} key={i} style={style}>
+                                    <BagOutside place={i} shape={shape} />
+                                    {i === n && <div className="tag-place" style={{ left: shape.w * unit * (size.phone ? 0.115 : 0.2), top: (shape.body.y + 14) * unit, width: 150 * unit }}><BagTag days={booked} /></div>}
                                 </div>
                             ))}
                         </div>
-                    )}
-                    <div className="plate" ref={plateRef}>
-                        <div className="row" ref={insideRef} onClick={started ? undefined : pull}>
-                            {bagRow((b) => (
-                                <BagInside
-                                    id={b.id}
-                                    place={BELT.indexOf(b)}
-                                    packed={pack(b.id, readingOf(b))}
-                                    named={NAMED}
-                                    ranked={open && b === booking}
-                                    active={open && b === booking ? hovered ?? chosen : undefined}
-                                    onActive={open ? setHovered : undefined}
-                                    onPick={open ? setPicked : undefined}
-                                />
-                            ))}
-                        </div>
-                        {open && !size.narrow && (
-                            <SideLabels named={packed.slice(0, NAMED)} show={show(values)} chosen={chosen} side={size.side} onPick={setPicked} />
-                        )}
-                        {open && hoveredFactor && (
-                            <p className="hover-name"><b>{hoveredFactor.featureLabel}</b> {effect(hoveredFactor.value).toLowerCase()}</p>
-                        )}
+                        {/* Until somebody has done it once */}
+                        {told && !playing && !mine && !held && n < last && <p className="grab" style={{ right: size.width - size.edge, bottom: belt + (shape.h * unit) / 2 }}>Drag the suitcase into the scanner.</p>}
                     </div>
-                    {failed && (
-                        <div className="screen-note" role="alert">
-                            <p>{stuck ? 'Still no luck. A fresh copy of the page may help.' : 'The scanner could not start.'}</p>
-                            <button type="button" onClick={stuck ? () => window.location.reload() : () => { retry(); focusScreen(); }}>{stuck ? 'Reload the page' : 'Try again'}</button>
+                    <div className="rubber" style={{ height: belt }}><i data-roll /></div>
+                    {/* All that is said above the case, one below or beside the other. Twice as wide as the scanner, so its middle is the beam. */}
+                    <div className="head" style={{ '--line': `${size.line}px`, width: size.line * 2, height: size.height - size.asked } as React.CSSProperties}>
+                        <div className="left">
+                            <div className="what">
+                                <h1>Will they cancel?</h1>
+                                <p>Real hotel bookings. A computer guesses who will cancel.</p>
+                            </div>
+                            <p className="about">{about}</p>
                         </div>
-                    )}
+                        <p className="number" style={{ fontSize: size.digits }}>{chance}<small>%</small></p>
+                        <p className="asked" ref={askRef} tabIndex={-1}>{beside}</p>
+                    </div>
+                    <div className="beam" style={{ left: size.line }} />
                 </div>
 
-                <div className="tray-table">
-                    {open && chosenFactor ? (
+                <div className={`desk ${told && !playing ? 'rest' : ''}`} style={{ '--line': `${size.line}px` } as React.CSSProperties}>
+                    <div className="say">
+                        <p>{line}</p>
+                        {told && invented && <button type="button" onClick={() => { setDate(undefined); askRef.current?.focus({ preventScroll: true }); }}>Put it back</button>}
+                    </div>
+                    {told && !playing && (
                         <>
-                            {size.narrow && (
-                                <SideLabels named={packed.slice(0, NAMED)} show={show(values)} chosen={chosen} onPick={setPicked} />
-                            )}
-                            <ThingEditor
-                                key={`${booking.id}${chosen}`}
-                                factor={chosenFactor}
-                                values={values}
-                                original={booking.values}
-                                onChange={(value) => setValue(chosen, value)}
-                                onSlide={setSliding}
-                            />
-                            <ThingStrip factors={reading.factors} values={values} changed={changed} chosen={chosen} onPick={setPicked} />
-                            <p className="tray-note">Change anything. The chance shows what the model would say, not what the guest would have done.</p>
+                            <Bar booked={booked} days={days} onChange={(to) => {
+                                    // The stamp came down once. After another date it just stands there again.
+                                    setAnswered(undefined);
+                                    setDate({ id: booking.id, days: to });
+                                }} />
+                            <button type="button" className="next" onClick={() => (n < last ? goOn() : startOver())}>{n < last ? 'Next suitcase' : 'Start over'}</button>
                         </>
-                    ) : started ? (
-                        <p className="tray-note">{failed ? 'Nothing can be read until the scanner runs.' : 'Reading the bag…'}</p>
-                    ) : (
-                        <div className="pull">
-                            {!stacked && <button type="button" onClick={pull}><ArrowLeft /> Pull the bag through</button>}
-                            <p>
-                                <span className="up"><ObjectIcon feature="lead_time" up size={34} /> raises the risk</span>
-                                <span className="down"><ObjectIcon feature="total_of_special_requests" up={false} size={34} /> lowers it</span>
-                                <span>Bigger pushes harder.</span>
-                            </p>
-                        </div>
+                    )}
+                    {/* Up here, where also the shortest phone shows it */}
+                    {!held && (playing || (!mine && !told)) && (
+                        <button type="button" className="run" data-run onClick={() => { if (playing) halt(); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>
                     )}
                 </div>
-            </div>
-
-            <div className="monitor-body">
-                {open ? (
-                    <>
-                        <Sum
-                            start={logit(reading.base)}
-                            up={push.up}
-                            // Its own sum, not the logit of the chance: near 0 and 100% a rounded chance loses its place
-                            end={logit(reading.base) + push.up - push.down}
-                            texts={[`${showChance(reading.base)}%`, '▲', '▼', `${score}%`]}
-                            names={['Start', `${raising} raise`, `${reading.factors.length - raising} lower`, 'Result']}
-                        />
-                        <p className="sum-key">
-                            Start is what the model says before it looks at anything. <span className="up">▲ Orange</span> pushes the
-                            chance up, <span className="down">▼ blue</span> pushes it down.
-                        </p>
-                        {!stacked && verdict}
-                        <TrackRecord chance={reading.chance} tally={tally} />
-                    </>
-                ) : (
-                    <dl className="desk">
-                        {(['lead_time', 'total_stay_nights', 'guests_total', 'adr', 'market_segment_encoded', 'deposit_type_encoded', 'total_of_special_requests', 'previous_cancellations'] as const).map((f) => (
-                            <div key={f}><dt>{featureOf(f).label}</dt><dd>{show(values)(f)}</dd></div>
-                        ))}
-                    </dl>
+                {seen && (
+                    <ul className="sr-only" aria-label={`What the scanner shows of ${name.toLowerCase()}`}>
+                        {/* For another date only the calendar says what it does, as in the picture */}
+                        {facts.map((f, i) => <li key={f.id}>{f.label}{saysOf(f) && (!invented || i === 0) && `: ${saysOf(f)}`}</li>)}
+                    </ul>
                 )}
-            </div>
-
-            {started && !stacked && (
-                <div className="wall-key" aria-hidden="true">
-                    <p className="up"><ObjectIcon feature="lead_time" up size={52} /> <span>Orange pushes the chance up</span></p>
-                    <p className="down"><ObjectIcon feature="total_of_special_requests" up={false} size={52} /> <span>Blue pushes it down</span></p>
-                    <p>Bigger pushes harder.</p>
-                    <p><b>Start{reading ? `, ${showChance(reading.base)}%` : ''}</b> is what the model says before it looks at anything.</p>
-                </div>
-            )}
-
-            {stacked && (verdict || !started) && (
-                <div className="thumb">
-                    {started ? verdict : <button type="button" className="thumb-pull" onClick={pull}><ArrowLeft /> Pull the bag through</button>}
-                </div>
-            )}
-        </section>
+                <p className="sr-only" aria-live="polite" data-heard>{heard}</p>
+                {failed && (
+                    <div className="stuck" role="alert">
+                        <p>{stuck ? 'Still no luck. A fresh copy of the page may help.' : 'The scanner could not start.'}</p>
+                        <button type="button" onClick={stuck ? () => window.location.reload() : retry}>{stuck ? 'Reload the page' : 'Try again'}</button>
+                    </div>
+                )}
+            </section>
+            <p className="small-print">
+                Real past bookings from two hotels in Portugal. <a href="#about" onClick={onAbout}>About</a>
+                {(n > 0 || done) && <button type="button" onClick={startOver}>Start over</button>}
+            </p>
+        </>
     );
 };

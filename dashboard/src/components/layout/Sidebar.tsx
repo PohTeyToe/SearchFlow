@@ -1,10 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Sparkles, X } from 'lucide-react';
 import { useAssistantStore } from '../../stores/assistantStore';
-import { NAV_ITEMS } from './nav';
+import { HOME, NAV_ITEMS, SETTINGS } from './nav';
 
-/** The navigation on screens too narrow for the bar: a panel over the page */
+/** The one menu: a panel over the page */
 export const Sidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     const { toggleCommand } = useAssistantStore();
     const panelRef = useRef<HTMLElement>(null);
@@ -18,26 +17,33 @@ export const Sidebar: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         };
     }, [onClose]);
 
+    const link = ({ to, label }: { to: string; label: string }) => (
+        <NavLink key={to} to={to} end={to === '/'} onClick={onClose}>{label}</NavLink>
+    );
+
     return (
         <>
             <div data-testid="menu-backdrop" className="menu-backdrop" onClick={onClose} />
             <aside
                 ref={panelRef}
                 className="menu"
+                role="dialog"
+                aria-label="Menu"
                 // Tabbing past the last item leaves the panel, so close it instead of moving on behind it
                 onBlur={(e) => {
                     if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) onClose();
                 }}
             >
-                <button type="button" className="bar-icon" onClick={onClose} aria-label="Close menu"><X /></button>
+                <button type="button" className="menu-close" onClick={onClose}>Close</button>
                 <nav>
-                    {NAV_ITEMS.map(({ to, label }) => (
-                        <NavLink key={to} to={to} end={to === '/'} onClick={onClose}>{label}</NavLink>
-                    ))}
+                    {link(HOME)}
+                    <p>With simulated data</p>
+                    {NAV_ITEMS.map(link)}
                 </nav>
-                <button type="button" className="bar-ask" onClick={() => { onClose(); toggleCommand(); }}>
-                    <Sparkles /> AI Assistant
-                </button>
+                <div className="menu-foot">
+                    {link(SETTINGS)}
+                    <button type="button" onClick={() => { onClose(); toggleCommand(); }}>Ask the assistant <kbd>⌘K</kbd></button>
+                </div>
             </aside>
         </>
     );

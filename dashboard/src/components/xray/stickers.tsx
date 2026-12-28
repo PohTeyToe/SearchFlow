@@ -1,61 +1,46 @@
 import React from 'react';
 
-/** What the front desk knows about a booking, as stickers on its case. Drawn around 0,0, about 90 wide. */
-const INK = '#17191E';
-const PAPER = '#FBF7EA';
-const GREEN = '#1E6B55';
-const SKY = '#9CCFD0';
-const SUN = '#FFC91F';
+/** Souvenirs. They say nothing about the booking, they only belong to the case. Drawn around 0,0, about 80 wide. */
+const INK = '#1d1016';
+const PAPER = '#fffdf6';
+const SUN = '#ffc91f';
+const SEA = '#1e6b55';
+const RED = '#c2352b';
 
-const name = (text: string, y: number, fill: string, size = 14) => (
-    <text y={y} textAnchor="middle" fontSize={size} fontWeight="700" fill={fill} letterSpacing=".04em">{text}</text>
-);
-
-/** The two hotels in the data: one in Lisbon, one at the Algarve coast */
-export const HotelSticker: React.FC<{ hotel: string }> = ({ hotel }) => hotel.includes('Lisbon') ? (
+const STICKERS: React.ReactNode[] = [
+    // A boat
     <>
-        <rect x="-50" y="-33" width="100" height="66" rx="6" fill={SUN} stroke={PAPER} strokeWidth="4" />
-        <path d="M-10-20 0-29l10 9" fill="none" stroke={INK} strokeWidth="2.5" />
-        <rect x="-28" y="-20" width="56" height="28" rx="4" fill={INK} />
-        <path d="M-23-15h11v9h-11zM-5.5-15h11v9h-11zM12-15h11v9H12z" fill={SUN} />
-        <circle cx="-15" cy="8" r="4.5" fill={INK} /><circle cx="15" cy="8" r="4.5" fill={INK} />
-        <path d="M-40 13h80" stroke={INK} strokeWidth="2" />
-        {name('LISBON', 27, INK, 12)}
-    </>
-) : (
+        <circle r="40" fill={PAPER} /><circle r="35" fill="#bfe3dc" />
+        <path d="M-3-26V8h-20z" fill={RED} /><path d="M2-20V8h17z" fill={PAPER} />
+        <path d="M-25 11h50l-9 12h-32z" fill={INK} />
+        <path d="M-32 23q8-6 16 0t16 0 16 0 16 0a35 35 0 0 1-64 0z" fill={SEA} />
+    </>,
+    // Sun over the hills
     <>
-        <circle r="44" fill={PAPER} /><circle r="40" fill={SKY} />
-        <circle cx="13" cy="-15" r="12" fill={SUN} />
-        <path d="M-39 8q10-8 20 0t20 0 20 0 18-1A40 40 0 0 1-39 8z" fill={GREEN} />
-        <path d="M-14 11c0-15 2-23 6-30" stroke={INK} strokeWidth="4" fill="none" />
-        <path d="M-8-18c-8-8-18-5-21 2 7-3 14-3 21-2zM-8-18c-2-10 6-15 14-13-6 3-11 7-14 13zM-8-18c8-4 17 0 18 8-5-5-11-8-18-8z" fill={INK} />
-        {name('ALGARVE', 28, PAPER, 12)}
-    </>
-);
-
-export const NightsSticker: React.FC<{ nights: number }> = ({ nights }) => (
+        <rect x="-43" y="-31" width="86" height="62" rx="8" fill={PAPER} /><rect x="-38" y="-26" width="76" height="52" rx="4" fill="#f7a9bb" />
+        <circle cx="10" cy="-4" r="14" fill={SUN} />
+        <path d="M-38 26V8l18-15 17 18L12 0l26 17v9z" fill={SEA} />
+    </>,
+    // A lemon
     <>
-        <circle r="38" fill={PAPER} /><circle r="34" fill={INK} />
-        <path d="M20-24a11 11 0 1 0 8 14A9 9 0 0 1 20-24z" fill={SUN} />
-        <circle cx="-22" cy="-13" r="1.8" fill={PAPER} /><circle cx="-13" cy="-24" r="1.3" fill={PAPER} />
-        {name(String(nights), 9, PAPER, 30)}
-        {name(nights === 1 ? 'NIGHT' : 'NIGHTS', 23, PAPER, 10)}
-    </>
-);
+        <circle r="38" fill={PAPER} />
+        <path d="M-27 6c-3-15 10-26 25-24 7 1 10 4 17 3 2 7 7 9 8 17 2 15-11 25-26 23-7-1-10-4-17-3-2-6-6-9-7-16z" fill={SUN} />
+        <path d="M-3-20c4-11 15-13 23-10-4 9-13 14-23 10z" fill={SEA} />
+        <path d="M-14 0c2-6 6-9 12-9" stroke={PAPER} strokeWidth="4" strokeLinecap="round" fill="none" />
+    </>,
+    // A cat that came along
+    <>
+        <circle r="39" fill={PAPER} /><circle r="34" fill={RED} />
+        <path d="M-20 24V-4l-3-19 13 9q10-4 20 0l13-9-3 19v28z" fill={INK} />
+        <circle cx="-8" cy="2" r="3.6" fill={SUN} /><circle cx="9" cy="2" r="3.6" fill={SUN} />
+        <path d="M-3 11h7l-3.5 4zM-28 9l12 2M-28 17l12-2M29 9l-12 2M29 17l-12-2" stroke={PAPER} strokeWidth="2" strokeLinecap="round" fill={PAPER} />
+    </>,
+    // A palm
+    <>
+        <rect x="-33" y="-41" width="66" height="82" rx="33" fill={PAPER} /><rect x="-28" y="-36" width="56" height="72" rx="28" fill={SUN} />
+        <path d="M-3 31c-1-19 0-32 6-43" stroke={INK} strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d="M3-12c-10-10-20-6-24 3 9-3 17-3 24-3zM3-12C1-25 10-31 19-27c-7 3-12 8-16 15zM3-12c11-4 21 1 22 11-7-6-14-10-22-11z" fill={SEA} />
+    </>,
+];
 
-/** One figure per guest */
-export const GuestsSticker: React.FC<{ guests: number }> = ({ guests }) => {
-    const shown = Math.min(guests, 6);
-    const width = shown * 17 + 16;
-    return (
-        <>
-            <rect x={-width / 2} y="-23" width={width} height="46" rx="5" fill={PAPER} />
-            {Array.from({ length: shown }, (_, i) => (
-                <g key={i} transform={`translate(${(i - (shown - 1) / 2) * 17} 0)`} fill={i % 2 ? GREEN : INK}>
-                    <circle cy="-10" r="5.5" />
-                    <path d="M-7 15V4a7 7 0 0 1 14 0v11z" />
-                </g>
-            ))}
-        </>
-    );
-};
+export const Sticker: React.FC<{ which: number }> = ({ which }) => <>{STICKERS[which % STICKERS.length]}</>;

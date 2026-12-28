@@ -46,7 +46,7 @@ python -m pytest airflow/tests/ tests/ -v
 - event_generator: 98
 - kafka_consumer: 25
 - search_assistant: 37
-- dashboard: 168 (24 test files)
+- dashboard: see `npx vitest run` in dashboard/
 - airflow SLA: 5
 - documentation: 6
 - dbt: 104 data tests and 13 unit tests
