@@ -226,7 +226,7 @@ export class Film {
             });
             t += 330;
             const inside = here.filter((i) => this.plan[i].at === 'room');
-            if (inside.length) this.in(t, () => this.say(round.quick || byModel ? 'The extra bookings get the empty rooms.' : 'So the extra bookings get their rooms.'));
+            if (inside.length) this.in(t, () => this.say(round.quick || byModel ? 'Extra bookings fill the empty rooms.' : 'So the extra bookings get their rooms.'));
             const gap = Math.min(80, 2000 / here.length) * pace;
             here.forEach((i, k) => {
                 const out = this.plan[i].at === 'street';
@@ -246,7 +246,7 @@ export class Film {
         t += first ? 1150 : round.doubt ? 2100 : round.quick ? 1500 : 1700;
         const more = this.moral(round);
         if (more) { this.in(t, () => this.say(more)); t += first ? 1600 : round.doubt ? 2900 : 2300; }
-        this.leave(more ? said + 700 : t - 500, t, more ? 900 : 420);
+        this.leave(more ? said + 700 : t - 500, t, more ? 1400 : 420);
     }
 
     /** What this night showed. It follows from the picture alone, so it is the same however one gets there. */
