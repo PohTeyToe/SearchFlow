@@ -26,10 +26,15 @@ const Pane: React.FC<{ guest: Guest }> = ({ guest }) => {
 /** What the model says about these facts. Undefined until it has answered, and if it never does. */
 function useAnswer(guest: Guest, days: number) {
     const [answer, setAnswer] = useState<Explanation>();
+    const asked = useRef(false);
     useEffect(() => {
         let here = true;
-        explain({ ...guest.values, lead_time: days }).then((a) => { if (here) setAnswer(a); }).catch(() => { if (here) setAnswer(undefined); });
-        return () => { here = false; };
+        const ask = () => explain({ ...guest.values, lead_time: days }).then((a) => { if (here) setAnswer(a); }).catch(() => { if (here) setAnswer(undefined); });
+        // The model starts once the card has opened, so that it opens smoothly
+        const wait = asked.current ? 0 : setTimeout(ask, 250);
+        if (asked.current) void ask();
+        asked.current = true;
+        return () => { here = false; clearTimeout(wait); };
     }, [guest, days]);
     return answer;
 }

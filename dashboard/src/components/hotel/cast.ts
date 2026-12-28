@@ -8,7 +8,14 @@ const ACROSS = 20;
 /** Two nights are on stage at most: the one before leaves while the next one comes */
 const NIGHTS = 3;
 
-interface Sheet { strips: Pen[]; w: number; h: number; drawn: Uint8Array }
+interface Sheet {
+    strips: Pen[];
+    /** Which of them belong to this night already. The others are made or wiped when they are needed, one at a time. */
+    ready: boolean[];
+    w: number;
+    h: number;
+    drawn: Uint8Array;
+}
 
 /**
  * Every figure of a night, drawn once in each pose, twenty to a canvas. A canvas for each would be more than a thousand,
@@ -31,12 +38,13 @@ export class Cast {
             const [oldest] = this.nights.keys();
             sheets = this.nights.get(oldest)!;
             this.nights.delete(oldest);
-            for (const pose of POSES) { const s = sheets[pose]; for (const pen of s.strips) pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height); s.drawn.fill(0); }
+            for (const pose of POSES) { const s = sheets[pose]; s.ready = []; s.drawn.fill(0); }
         } else {
-            sheets = Object.fromEntries(POSES.map((pose) => {
-                const [w, h] = this.size(pose), strips = Array.from({ length: Math.ceil(this.most / ACROSS) }, () => sheet((w + 2) * ACROSS, h + 2, this.scale)[1]);
-                return [pose, { strips, w, h, drawn: new Uint8Array(this.most) }];
-            })) as Record<Pose, Sheet>;
+            const empty = (pose: Pose): Sheet => {
+                const [w, h] = this.size(pose);
+                return { strips: [], ready: [], w, h, drawn: new Uint8Array(this.most) };
+            };
+            sheets = { window: empty('window'), down: empty('down'), up: empty('up'), street: empty('street') };
         }
         this.nights.set(night, sheets);
         return sheets;
@@ -51,7 +59,14 @@ export class Cast {
         const s = this.of(guest.night)[pose], i = guest.place;
         if (s.drawn[i]) return false;
         s.drawn[i] = 1;
-        const g = s.strips[Math.floor(i / ACROSS)], seed = seedOf(guest.id), { w, h } = s, { tall, stackW, stackH } = this.sizes;
+        const n = Math.floor(i / ACROSS);
+        if (!s.ready[n]) {
+            const old = s.strips[n];
+            if (old) old.clearRect(0, 0, old.canvas.width, old.canvas.height);
+            else s.strips[n] = sheet((s.w + 2) * ACROSS, s.h + 2, this.scale)[1];
+            s.ready[n] = true;
+        }
+        const g = s.strips[n], seed = seedOf(guest.id), { w, h } = s, { tall, stackW, stackH } = this.sizes;
         g.save();
         g.translate((i % ACROSS) * (w + 2), 0);
         g.beginPath(); g.rect(0, 0, w + 0.6, h + 0.6); g.clip();
