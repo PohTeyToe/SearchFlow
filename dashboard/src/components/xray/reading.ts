@@ -30,14 +30,6 @@ export const shortFact = (id: string, values: BookingValues) => {
     }
 };
 
-/** In words, what a fact does to the chance of canceling. One unit of log-odds is a lot: it takes an even chance to 73%. */
-export const HARDLY = 0.02;
-export function effectOf(value: number): string {
-    const size = Math.abs(value);
-    if (size < HARDLY) return 'hardly changes it';
-    return `${value > 0 ? 'raises' : 'lowers'} it${size >= 0.8 ? ' a lot' : size < 0.3 ? ' a little' : ''}`;
-}
-
 /** Total push in each direction, both as positive numbers */
 export function pushes(factors: ScoreFactor[]) {
     let up = 0;

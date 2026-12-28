@@ -100,8 +100,8 @@ export const YourHotel: React.FC = () => {
             <div className="yours-said">
                 <h2 id="yours-title">Your hotel</h2>
                 <p className="answer" aria-live="polite">{rooms} rooms, {Math.round(advice.full * 100)}% full on average: sell {advice.sell}.</p>
-                <p>{howOften(advice.nights)}</p>
-                <p className="small">Always the same number, without the model. Measured on 20,000 nights of bookings like these.</p>
+                <p>{howOften(advice.nights, averages.nights)}</p>
+                <p className="small">Always the same number, without the model. Each booking needs one room. Tried on 20,000 nights of bookings like these.</p>
             </div>
             <div className="yours-house" ref={box}>
                 <canvas ref={canvas} aria-hidden="true" />

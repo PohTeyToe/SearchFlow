@@ -24,21 +24,32 @@ export interface Actor {
     seat?: number;
 }
 
-/** Three nights are picked for the first five rounds. The others follow as they are in the data. */
-const REST = Array.from({ length: 30 }, (_, i) => i).filter((i) => ![FIRST_NIGHT, 9, 4].includes(i));
+/** Four nights are picked for the first six rounds. The others follow as they are in the data. */
+const REST = Array.from({ length: 30 }, (_, i) => i).filter((i) => ![FIRST_NIGHT, 9, 4, 8].includes(i));
 
 type Kind = 'plain' | 'same' | 'model' | 'mine';
-interface Round { kind: Kind; night: number; sold: number; again?: boolean; quick?: boolean; doubt?: boolean }
+interface Round { kind: Kind; night: number; sold: number; again?: boolean; quick?: boolean; doubt?: boolean; pace?: number }
 
 /** Sets off gently and arrives gently */
 export const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
 const same = (a: Place, b: Place) => a.at === b.at && (a.at === 'room' ? a.room === (b as typeof a).room : a.at === 'street' ? a.spot === (b as typeof a).spot : a.at === 'stack' ? a.slot === (b as typeof a).slot : true);
 
-const guests = (n: number) => `${n} guest${n === 1 ? '' : 's'}`;
+/** One figure is one booking and needs one room, however many people it is for */
+const bookings = (n: number) => `${n} booking${n === 1 ? '' : 's'}`;
 const rooms = (n: number) => `${n} room${n === 1 ? '' : 's'}`;
-const short = (e: Ending) => (e.outside ? `${e.outside} outside` : e.dark ? `${e.dark} dark` : 'a full house');
-export const ending = (e: Ending) => (e.outside ? `${guests(e.outside)} ha${e.outside === 1 ? 's' : 've'} no room.`
+const short = (e: Ending) => (e.outside ? `${bookings(e.outside)} outside` : e.dark ? `${rooms(e.dark)} dark` : 'every room full');
+export const ending = (e: Ending) => (e.outside ? `${bookings(e.outside)} ha${e.outside === 1 ? 's' : 've'} no room.`
     : e.dark ? `${rooms(e.dark)} dark, nobody outside.` : 'Every room full, nobody outside.');
+
+/** The model's night beside the same one with the same number as always */
+export function compared(e: Ending, o: Ending, sold: number): string {
+    const now = e.outside ? `${bookings(e.outside)} outside` : e.dark ? `${rooms(e.dark)} dark` : 'Every room full';
+    if (e.outside === o.outside && e.dark === o.dark) return `${now}, the same as with ${sold} sold.`;
+    if (e.outside && o.outside) return `${now} instead of ${o.outside}.`;
+    if (e.dark && o.dark) return `${now} instead of ${o.dark}.`;
+    const would = o.outside ? `left ${bookings(o.outside)} outside` : o.dark ? `left ${rooms(o.dark)} dark` : 'filled every room';
+    return `${now}. Selling ${sold} would have ${would}.`;
+}
 
 /**
  * The film: what is sold, who comes, where everybody goes. It knows nothing about pixels.
@@ -91,17 +102,18 @@ export class Film {
     get resting() { return this.todo.length === 0; }
 
     // ---- the script ----
-    /** The first five rounds each show one new thing. Then every other night in the order of the data. */
+    /** The first six rounds each show one new thing, and whatever has been seen before goes faster. Then every other night in the order of the data. */
     private script(n: number): Round {
         const night = (i: number) => this.nights[i] ?? firstNight;
-        if (this.mine !== undefined && !this.model) return { kind: 'mine', night: this.next(n), sold: this.mine, quick: true };
+        if (this.mine !== undefined && !this.model) return { kind: 'mine', night: this.next(n), sold: this.mine, quick: true, pace: 0.65 };
         switch (this.alone ? n % 2 : n) {
             case 0: return { kind: 'plain', night: FIRST_NIGHT, sold: ROOMS };
             case 1: return { kind: 'same', night: FIRST_NIGHT, sold: USUAL, again: true };
-            case 2: return { kind: 'same', night: 9, sold: USUAL, quick: true };
-            case 3: return { kind: 'model', night: 9, sold: modelSells(night(9)), again: true };
-            case 4: return { kind: 'model', night: 4, sold: modelSells(night(4)), quick: true, doubt: true };
-            default: { const i = REST[(n - 5) % REST.length]; return { kind: 'model', night: i, sold: modelSells(night(i)), quick: true }; }
+            case 2: return { kind: 'same', night: 9, sold: USUAL, quick: true, pace: 0.72 };
+            case 3: return { kind: 'model', night: 9, sold: modelSells(night(9)), again: true, pace: 0.72 };
+            case 4: return { kind: 'model', night: 4, sold: modelSells(night(4)), quick: true, doubt: true, pace: 0.65 };
+            case 5: return { kind: 'model', night: 8, sold: modelSells(night(8)), quick: true, pace: 0.65 };
+            default: { const i = REST[(n - 6) % REST.length]; return { kind: 'model', night: i, sold: modelSells(night(i)), quick: true, pace: 0.6 }; }
         }
     }
     private next(n: number) { return this.nights.length ? (this.index + (n ? 1 : 0)) % this.nights.length : FIRST_NIGHT; }
@@ -145,20 +157,22 @@ export class Film {
         const e = this.end;
         const first = kind === 'plain';
         const byModel = kind === 'model';
+        const pace = round.pace ?? 1;
         if (this.round === 0) this.light(0, 1); else if (this.sky.to) this.light(0, 550);
         this.target = 0;
         this.sign(ROOMS);
 
-        // Everybody who booked is there: a hundred in their rooms
+        // Everybody who booked is there: a hundred in their rooms. Nobody stays from another night.
         this.actors.length = Math.min(this.actors.length, ROOMS);
+        if (this.actors.some((a) => a && a.guest.night !== this.index)) this.actors = [];
         for (let i = 0; i < ROOMS; i++) {
             if (first) this.appear(i);
             else this.in((i % 10) * 30 + Math.floor(i / 10) * 12, () => this.appear(i));
         }
-        let t = first ? 900 : 420;
-        this.say(first ? '100 rooms, 100 sold.' : !round.quick ? 'So the hotel sells more.' : round.again ? `Same night, always ${sold}.` : 'Another night.');
+        let t = first ? 1800 : 420;
+        this.say(first ? '100 rooms, 100 bookings.' : !round.quick ? 'So the hotel sells more.' : round.again ? `Same night, always ${sold}.` : 'Another night.');
         if (byModel) {
-            this.say(round.again ? 'Same night. The model checks every booking.' : 'Another night. The model checks every booking.');
+            this.say(`${round.again ? 'Same' : 'Another'} night. The model guesses who will cancel.`);
             const takes = round.quick ? 900 : 1500;
             this.in(t, () => { this.scan = { since: this.now, takes }; });
             for (let i = 0; i < ROOMS; i++) this.in(t + ((i % 10) + 0.5) / 10 * takes, () => { const a = this.actors[i]; if (a) a.dim = a.guest.risk; });
@@ -166,19 +180,20 @@ export class Film {
         }
         const extra = sold - ROOMS;
         if (extra) {
-            const takes = byModel ? 1200 : round.quick ? 1000 : 2100;
+            const takes = (byModel ? 1500 : round.quick ? 1000 : 1700) * pace;
             const said = (n: number) => (byModel ? `${n} sold, ${Math.round(expectedOf(this.night, n))} likely to come.`
                 : kind === 'mine' || round.quick ? `${round.again ? 'Same' : 'Another'} night, ${n} sold.` : `Sell ${n} and about ${Math.round(n * SHARE)} come.`);
             this.in(t, () => { this.scan = undefined; });
             for (let i = ROOMS; i < sold; i++) this.in(t + ((i - ROOMS) / extra) * takes, () => { this.appear(i, byModel ? this.night[i].risk : 0); this.sign(i + 1); this.target = Math.ceil((i + 1 - ROOMS) / ROW) * ROW; this.say(said(i + 1)); });
-            t += takes + (round.quick ? 450 : 800);
+            t += takes + (byModel ? 500 : round.quick ? 350 : 650);
         }
 
         // Evening. Some never come.
         const never = this.plan.flatMap((p, i) => (p.at === 'nowhere' ? [i] : [])).sort((a, b) => (a * 7919) % 211 - (b * 7919) % 211);
-        const cancel = first ? 1600 : 1000;
-        this.in(t - 150, () => this.light(1, first ? 2400 : 2000));
-        this.in(t, () => { this.say(`${never.length} never turn up.`); });
+        const cancel = first ? 1600 : 1000 * pace;
+        // The first evening falls slowly, from while there is still time to read
+        this.in(first ? t - 1000 : t - 150, () => this.light(1, first ? 3400 : 1900 * pace));
+        this.in(t, () => { this.say(`${bookings(never.length)} ${never.length === 1 ? 'is' : 'are'} canceled.`); });
         never.forEach((i, k) => this.in(t + (k / never.length) * cancel, () => this.away(i)));
         t += cancel + 150;
 
@@ -192,11 +207,11 @@ export class Film {
             });
             t += 330;
             const inside = here.filter((i) => this.plan[i].at === 'room');
-            if (inside.length) this.in(t, () => this.say(round.quick || byModel ? 'The extra guests take the empty rooms.' : 'So the extra guests get their rooms.'));
-            const gap = Math.min(80, (round.quick ? 1500 : 2100) / here.length);
+            if (inside.length) this.in(t, () => this.say(round.quick || byModel ? 'The extra bookings get the empty rooms.' : 'So the extra bookings get their rooms.'));
+            const gap = Math.min(80, 2000 / here.length) * pace;
             here.forEach((i, k) => {
                 const out = this.plan[i].at === 'street';
-                if (out && (k === 0 || this.plan[here[k - 1]].at !== 'street')) { t += 380; this.in(t + k * gap - 60, () => this.say('Now the house is full.')); }
+                if (out && (k === 0 || this.plan[here[k - 1]].at !== 'street')) { t += 300; this.in(t + k * gap - 60, () => this.say('Now the house is full.')); }
                 this.in(t + k * gap, () => this.go(i, this.plan[i], out ? 820 : 620));
                 // A whole row has gone, so everybody above comes down one, and the roof with them
                 if ((k + 1) % ROW === 0) this.in(t + k * gap + 90, () => this.lower(here, k + 1));
@@ -207,27 +222,27 @@ export class Film {
         }
 
         this.in(t, () => { if (e.dark) this.counted = this.now; this.say(first ? `${rooms(e.dark)} stay dark.` : this.lastLine(round)); });
-        t += first ? 1300 : round.quick ? 1250 : 1400;
+        const said = t;
+        t += first ? 1300 : round.doubt ? 2100 : round.quick ? 1250 : 1400;
         const more = this.moral(round);
         if (more) { this.in(t, () => this.say(more)); t += first ? 1200 : 1800; }
-        this.leave(more ? t - 2350 : t - 500, t);
+        this.leave(more ? said + 700 : t - 500, t);
     }
 
     /** What the round showed */
-    private lastLine({ kind, again }: Round): string {
+    private lastLine({ kind }: Round): string {
         const e = this.end;
-        if (this.still && kind !== 'model') return `${this.sold} sold, ${e.never} never turned up. ${ending(e)}`;
+        if (this.still && kind !== 'model') return `${this.sold} sold, ${e.never} canceled. ${ending(e)}`;
         if (kind !== 'model') return ending(e);
         const other = this.mine ?? USUAL;
         const o = endOf(this.night, other);
-        if (again && e.outside && o.outside) return `${e.outside} outside instead of ${o.outside}.`;
-        return `The model: ${short(e)}. Always ${other}: ${short(o)}.`;
+        return compared(e, o, other);
     }
     /** The sentence worth knowing */
     private moral({ kind, doubt }: Round): string | undefined {
         if (kind === 'plain') return '4 in 10 bookings are canceled.';
-        if (doubt) return `It can be wrong. On average it leaves ${modelAverage.outside.toFixed(1)} outside, not ${averageOf(USUAL).outside.toFixed(1)}.`;
-        if (kind === 'mine') return `Always ${this.sold}: ${averageOf(this.sold).outside.toFixed(1)} outside on an average night.`;
+        if (doubt) return `It can be wrong. Over 10 nights: about ${Math.round(modelAverage.outside * 10)} bookings outside, not ${Math.round(averageOf(USUAL).outside * 10)}.`;
+        if (kind === 'mine') return `Always ${this.sold}: ${averageOf(this.sold).outside.toFixed(1)} bookings outside on an average night.`;
     }
 
     /** A bus for whoever is outside. `bus` and `done` are times from now. */
@@ -262,7 +277,7 @@ export class Film {
     }
     /** One more or one less, without lifting anything */
     step(by: number) {
-        this.sell(Math.min(MOST, Math.max(ROOMS, (this.mine ?? this.sold) + by)));
+        this.sell(Math.min(MOST, Math.max(ROOMS, this.shown + by)));
         this.target = this.still ? 0 : this.sold - ROOMS;
         this.in(1200, () => { this.target = 0; });
         this.afterHand(3200);
@@ -305,8 +320,8 @@ export class Film {
         if (this.waiting) { this.waiting = false; this.index = FIRST_NIGHT; }
         const mine = this.mine ?? USUAL;
         this.begin(model ? { kind: 'model', night: this.index, sold: modelSells(this.night), again: true } : { kind: 'same', night: this.index, sold: mine, quick: true, again: true });
-        // The five opening rounds have made their point once somebody has taken over
-        this.round = Math.max(this.round, 4);
+        // The opening rounds have made their point once somebody has taken over
+        this.round = Math.max(this.round, 5);
         if (!model) this.mine = mine;
     }
 
@@ -321,11 +336,12 @@ export class Film {
         this.sign(this.sold);
     }
     /** Opens on this night, at its end */
-    show(night: number) {
-        this.round = Math.max(this.round, 4);
+    show(night: number, sold = USUAL) {
+        this.round = Math.max(this.round, 5);
         this.index = night;
         this.night = this.nights[night];
-        this.sold = this.mine ?? USUAL;
+        this.sold = sold;
+        this.model = false;
         this.plan = settle(this.night, this.sold);
         this.finish();
         this.say(ending(this.end));

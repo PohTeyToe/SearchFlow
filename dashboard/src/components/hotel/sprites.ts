@@ -6,7 +6,7 @@ export const C = {
     wall: ['#f3a79c', '#8d4a72'], bay: ['#f9c1b4', '#a05a80'], trim: ['#fff4e6', '#cda9bd'], shade: ['#d9776f', '#63305a'],
     shutter: ['#1d6b62', '#1c3f55'], glass: ['#59344f', '#251a3d'], base: ['#fbe3d0', '#a9839b'], roof: ['#1c5f5b', '#173a4c'], roofLine: ['#2f7d76', '#235268'],
     far: ['#4d9c9c', '#2a3566'], hill: ['#2d7d74', '#1f2a55'], palm: ['#17574a', '#141d3f'], trunk: ['#a56a4b', '#2c2447'],
-    pave: ['#fbeddc', '#b7a3bb'], wave: ['#8fa9a6', '#7d6f96'], curb: ['#c7b7a8', '#76688c'], road: ['#1d4650', '#121736'],
+    pave: ['#ecd9c4', '#a896b4'], slab: ['#e0c8b0', '#9b88a9'], joint: ['#c6aa92', '#84739a'], curb: ['#fbf1e4', '#cdbfd6'], road: ['#1d4650', '#121736'],
 } as const;
 export const LIT = '#ffd66b';
 export const INK = '#231a3a';
@@ -192,10 +192,19 @@ export function scenery(W: number, H: number, y: { horizon: number; ground: numb
         }
     };
     if (coast) { palm(left - 62 * unit, 236 * unit, -22 * unit); palm(left - 118 * unit, 168 * unit, -30 * unit); palm(right + 74 * unit, 208 * unit, 24 * unit); palm(right + 158 * unit, 262 * unit, 16 * unit); }
-    // Black and white stones laid in waves, as in Lisbon
+    // Large slabs, the front ones larger, so that it is a pavement at first glance
     box(g, C.pave[t], 0, ground, W, pave);
-    g.strokeStyle = C.wave[t]; g.lineWidth = pave * 0.13; const step = pave * 1.15;
-    for (let r = 0; r < 3; r++) { g.beginPath(); const yy = ground + pave * (0.2 + r * 0.31); for (let x = -step; x < W + step; x += step) { g.moveTo(x, yy); g.quadraticCurveTo(x + step / 4, yy - pave * 0.19, x + step / 2, yy); g.quadraticCurveTo(x + step * 0.75, yy + pave * 0.19, x + step, yy); } g.stroke(); }
+    const rows = [0.24, 0.32, 0.44];
+    let y0 = ground;
+    rows.forEach((share, r) => {
+        const h = pave * share, w = pave * (0.95 + r * 0.32);
+        for (let k = -1, x = -w * (0.3 + 0.37 * r); x < W; k++, x += w) if ((k * 7 + r * 3) % 5 === 0) box(g, C.slab[t], x, y0, w, h);
+        g.strokeStyle = C.joint[t]; g.lineWidth = Math.max(1, 1.5 * unit); g.beginPath();
+        for (let x = -w * (0.3 + 0.37 * r); x < W; x += w) { g.moveTo(x, y0); g.lineTo(x, y0 + h); }
+        g.moveTo(0, y0 + h); g.lineTo(W, y0 + h); g.stroke();
+        y0 += h;
+    });
+    box(g, C.joint[t], 0, ground, W, Math.max(1.5, 2 * unit));
     box(g, C.curb[t], 0, ground + pave, W, 6 * unit); box(g, C.road[t], 0, ground + pave + 6 * unit, W, H);
     return c;
 }

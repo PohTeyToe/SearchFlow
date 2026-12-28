@@ -24,21 +24,23 @@ Each example has a CSV line, hotel, frozen values and original `canceled` flag. 
 
 [`scripts/export_nights.py`](../scripts/export_nights.py) draws from the 24,141 held-out bookings, with the risk the model gives each of them. The bookings and what became of them are real. The nights are not: each is a random draw, and the two hotels are mixed.
 
-- **30 nights** of 220 bookings each, seed 20261228, in the order they are sold. The first rounds of the page use nights 3, 9 and 4, because they show the usual case, a bad one and one on which the model does worse. All others follow in their order. Nothing in a night is changed.
+Everything here counts bookings, not people. A booking can be for several people and needs one room. The 20 bookings left outside on night 9 are for 41 people.
+
+- **30 nights** of 220 bookings each, seed 20261228, in the order they are sold. The first six rounds of the page use four picked nights: 3 for the usual case, 9 and 8 because the model helps a lot, and 4 because it does worse. All others follow in their order. Nothing in a night is changed.
 - **Averages** over 20,000 other nights, seed 7, for every number from 100 to 200 sold.
 
-| For 100 rooms | Rooms dark | Guests outside | Nights with somebody outside |
+| For 100 rooms | Rooms dark | Bookings outside | Nights with somebody outside |
 | --- | --- | --- | --- |
-| 100 sold | 38.3 | 0 | 0% |
+| 100 sold | 38.3 | 0 | none |
 | Always 159 sold | 3.5 | 1.6 | 34% |
 | Sold by the model | 3.9 | 0.6 | 19% |
 
-The model sells for as long as no more than 98 guests are expected, where a booking counts as one minus its risk. Always 159 is the number that brings 98 when nobody looks at who booked, since 61.7% of these bookings came. Night 9 gives 20 guests outside with 159 sold and 4 with the model. Night 4 gives none and 5.
+The model sells for as long as no more than 98 bookings are expected to come, where a booking counts as one minus its risk. Always 159 is the number that brings 98 when nobody looks at who booked, since 61.7% of these bookings came. Night 9 gives 20 bookings outside with 159 sold and 4 with the model. Night 8 gives 10 and 1. Night 4 gives none and 5.
 
-- **Other houses**: the same nights for 40 to 130 rooms. A small house swings more than a large one, so its numbers cannot be scaled from 100 rooms. *Your hotel* only repeats what was measured, always for a fixed number without the model.
+- **Other houses**: the same nights for 40 to 130 rooms. A small house swings more than a large one, so its numbers cannot be scaled from 100 rooms. *Your hotel* only repeats what was measured, always for a fixed number without the model. The file has the number of nights with somebody outside, not a rounded share, so that 2 in 20,000 does not turn into never.
 - **Twins**: for each booking the page looks for the one with the other ending and the closest risk. For nearly all below 93% that is the same whole percent or the next one. Above that nobody in the held-out set came, and the page says so. 52 such rare cases from outside the 30 nights come along in the file.
 
-The first hundred have a room each. Those sold on top of that get the rooms that stayed empty, in the order they booked. That rule, the faces and the bus are drawn, not recorded. The words that explain a booking come from the model's own contributions, see below.
+The first hundred have a room each. Those sold on top of that get the rooms that stayed empty, in the order they booked. That rule, the faces, the bus and the other hotel are drawn, not recorded. The words that explain a booking come from the model's own contributions, see below. "No deposit" is left out of them: it seems to lower the risk only because of how the deposit label was made.
 
 Run `python -m scripts.export_nights` after changing the model. CI runs it with `--check` and compares the files byte for byte. The page loads the first night with its code (3 KB compressed), and the other 29 (79 KB) while the first round plays.
 

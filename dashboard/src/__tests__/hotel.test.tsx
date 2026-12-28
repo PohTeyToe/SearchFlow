@@ -7,9 +7,9 @@ import App from '../App';
 import { advise, howOften, LARGEST, SMALLEST } from '../components/hotel/advice';
 import averages from '../components/hotel/data/averages.json';
 import houses from '../components/hotel/data/houses.json';
-import { Film, ROW } from '../components/hotel/film';
-import { averageOf, endOf, expectedOf, firstNight, FIRST_NIGHT, guestById, loadNights, modelAverage, modelSells, MOST, ROOMS, settle, SHARE, TARGET, twinOf, USUAL, type Nights } from '../components/hotel/night';
-import { aboutGuest, inHundred, whatHappened, whyOf } from '../components/hotel/words';
+import { compared, ending, Film, ROW } from '../components/hotel/film';
+import { averageOf, endOf, expectedOf, firstNight, FIRST_NIGHT, guestById, loadNights, modelAverage, modelSells, MOST, ROOMS, settle, SHARE, TARGET, TRIES, twinOf, USUAL, type Nights } from '../components/hotel/night';
+import { aboutGuest, howMany, inHundred, whatHappened, whyOf } from '../components/hotel/words';
 import type { BookingValues } from '../model';
 import { createEngine } from '../model/engine';
 
@@ -97,10 +97,10 @@ describe('the nights', () => {
 describe('the film', () => {
     const start = () => { const f = new Film(); f.bring(all.nights); f.start(); return f; };
 
-    it('shows something new in each of the first five rounds, in at most twelve seconds each, and never stands still for a second', () => {
+    it('shows something new in each of the first six rounds, in at most twelve seconds each, and never stands still for a second', () => {
         const f = start();
         const seen: [number, number, string][] = [];
-        for (let n = 0; n < 5; n++) {
+        for (let n = 0; n < 6; n++) {
             let quiet = 0, longest = 0, before = '', last = '';
             const time = run(f, () => {
                 if (f.round === n) last = [f.index, f.sold, f.line].join('|');
@@ -116,13 +116,14 @@ describe('the film', () => {
             expect(time).toBeLessThanOrEqual(12_000);
             expect(longest).toBeLessThan(1000);
         }
-        expect(seen.map(([index, sold]) => [index, sold])).toEqual([[3, 100], [3, 159], [9, 159], [9, 141], [4, 167]]);
+        expect(seen.map(([index, sold]) => [index, sold])).toEqual([[3, 100], [3, 159], [9, 159], [9, 141], [4, 167], [8, 145]]);
         expect(seen.map(([, , line]) => line)).toEqual([
             '4 in 10 bookings are canceled.',
             '3 rooms dark, nobody outside.',
-            '20 guests have no room.',
-            '4 outside instead of 20.',
-            'It can be wrong. On average it leaves 0.6 outside, not 1.6.',
+            '20 bookings have no room.',
+            '4 bookings outside instead of 20.',
+            'It can be wrong. Over 10 nights: about 6 bookings outside, not 16.',
+            '1 booking outside instead of 10.',
         ]);
     });
 
@@ -137,7 +138,7 @@ describe('the film', () => {
     it('ends every night with as many in bed and outside as really came', () => {
         const f = start();
         for (let n = 0; n < 8; n++) {
-            run(f, () => /(no room|dark|outside|outside instead of \d+)\.$/.test(f.line));
+            run(f, () => /(no room|dark|outside|instead of \d+)\.$/.test(f.line));
             for (let i = 0; i < 30; i++) f.tick(16);
             const { came, outside: left } = f.end;
             expect(inBed(f)).toHaveLength(came - left);
@@ -168,7 +169,7 @@ describe('the film', () => {
         run(f, () => f.round === 6, 40_000);
         expect([f.index, f.sold]).toEqual([FIRST_NIGHT, MOST]);
         f.choose(true);
-        run(f, () => f.line.startsWith('The model:') || f.line.includes('instead of'));
+        run(f, () => /instead of|would have|the same/.test(f.line));
     });
 
     it('is taken over in the middle of any round, at once, and goes on with that number', () => {
@@ -201,16 +202,16 @@ describe('the film', () => {
         run(f, () => f.round === 2 && f.line.includes('no room'));
         f.choose(true);
         expect([f.index, f.sold, f.model]).toEqual([9, 141, true]);
-        run(f, () => f.line === '4 outside instead of 20.');
+        run(f, () => f.line === '4 bookings outside instead of 20.');
         f.choose(false);
         expect([f.index, f.sold, f.model]).toEqual([9, 159, false]);
         expect(f.line).toBe('Same night, always 159.');
-        run(f, () => f.line === '20 guests have no room.');
+        run(f, () => f.line === '20 bookings have no room.');
     });
 
     it('stands still while a booking is open, but nobody freezes in the air', () => {
         const f = start();
-        run(f, () => f.line === 'So the extra guests get their rooms.');
+        run(f, () => f.line === 'So the extra bookings get their rooms.');
         for (let i = 0; i < 12; i++) f.tick(16);
         f.paused = true;
         const { line, round } = f;
@@ -226,16 +227,72 @@ describe('the film', () => {
         f.bring(all.nights);
         f.still = true;
         f.start(1);
-        expect(f.line).toBe('159 sold, 62 never turned up. 3 rooms dark, nobody outside.');
+        expect(f.line).toBe('159 sold, 62 canceled. 3 rooms dark, nobody outside.');
         expect([inBed(f).length, outside(f).length, f.roof, f.dark]).toEqual([97, 0, 0, 1]);
         for (let i = 0; i < 500; i++) f.tick(16);
         expect(f.round).toBe(1);
         f.skip();
-        expect([f.line, outside(f).length]).toEqual(['159 sold, 39 never turned up. 20 guests have no room.', 20]);
+        expect([f.line, outside(f).length]).toEqual(['159 sold, 39 canceled. 20 bookings have no room.', 20]);
         f.step(-10);
         f.tick(16);
-        expect(f.line).toBe('149 sold: 11 outside.');
+        expect(f.line).toBe('149 sold: 11 bookings outside.');
         expect(outside(f)).toHaveLength(endOf(all.nights[9], 149).outside);
+    });
+
+    it('counts bookings and never people, because one booking can be for several', () => {
+        const people = (f: Film) => outside(f).reduce((sum, a) => sum + a!.guest.values.guests_total, 0);
+        const said = new Set<string>();
+        const f = new Film(() => said.add(f.line));
+        f.bring(all.nights);
+        f.start();
+        run(f, () => f.line === '20 bookings have no room.');
+        expect([outside(f).length, people(f)]).toEqual([20, 41]);
+        run(f, () => f.round > 7, 90_000);
+        for (const line of said) expect(line).not.toMatch(/guest|people|person/);
+        expect(ending({ came: 0, never: 0, dark: 0, outside: 1 })).toBe('1 booking has no room.');
+    });
+
+    it('never leaves a figure of another night, so that a figure and its card are the same booking', () => {
+        for (let round = 1; round < 7; round++) for (const wait of [0, 16, 64, 160, 320, 480]) {
+            const f = start();
+            run(f, () => f.round === round, 90_000);
+            for (let t = 0; t < wait; t += 16) f.tick(16);
+            const same = () => f.actors.every((a, i) => !a || a.guest === f.night[i]);
+            expect(same()).toBe(true);
+            f.pull(12);
+            expect(same()).toBe(true);
+            for (let t = 0; t < 700; t += 16) f.tick(16);
+            expect(same()).toBe(true);
+            expect(inBed(f).length + outside(f).length).toBe(f.end.came);
+        }
+    });
+
+    it('goes on by key from the number that is shown', () => {
+        const f = start();
+        run(f, () => f.round === 1 && f.shown === 115);
+        f.step(1);
+        expect([f.sold, f.shown]).toEqual([116, 116]);
+        const calm = new Film();
+        calm.bring(all.nights);
+        calm.still = true;
+        calm.start(1);
+        calm.step(-59);
+        calm.choose(true);
+        expect(calm.shown).toBe(165);
+        calm.step(1);
+        expect(calm.shown).toBe(166);
+    });
+
+    it('compares bookings with bookings and rooms with rooms', () => {
+        const e = (dark: number, outside: number) => ({ came: 0, never: 0, dark, outside });
+        expect(compared(e(0, 4), e(0, 20), 159)).toBe('4 bookings outside instead of 20.');
+        expect(compared(e(8, 0), e(9, 0), 159)).toBe('8 rooms dark instead of 9.');
+        expect(compared(e(0, 5), e(2, 0), 159)).toBe('5 bookings outside. Selling 159 would have left 2 rooms dark.');
+        expect(compared(e(4, 0), e(0, 5), 159)).toBe('4 rooms dark. Selling 159 would have left 5 bookings outside.');
+        expect(compared(e(0, 0), e(1, 0), 130)).toBe('Every room full. Selling 130 would have left 1 room dark.');
+        expect(compared(e(0, 1), e(0, 0), 130)).toBe('1 booking outside. Selling 130 would have filled every room.');
+        expect(compared(e(0, 2), e(0, 2), 159)).toBe('2 bookings outside, the same as with 159 sold.');
+        expect(compared(e(0, 0), e(0, 0), 159)).toBe('Every room full, the same as with 159 sold.');
     });
 
     it('fits everybody it ever sells to under the roof', () => {
@@ -255,6 +312,11 @@ describe('a booking', () => {
     it('says why a non-refundable booking counts as risky, because the label looks wrong', () => {
         const guest = all.nights.flat().find((g) => g.values.deposit_type_encoded === 'Non Refund')!;
         expect(whyOf(engine.explain(guest.values), guest)[0]).toBe('Marked non-refundable. In these records, nearly all such bookings were canceled.');
+        // "No deposit" would seem to calm the model, only because of that label
+        for (const other of all.nights[9]) for (const line of whyOf(engine.explain(other.values), other)) expect(line).toMatch(/^Marked non-refundable|^(?!No deposit).+: (much |a little )?(more|less) likely to cancel\.$/);
+        // Rounded, this would say that all of them were canceled, beside one that came
+        expect(howMany({ count: 3778, canceled: 3777 })).toBe('3,777 of 3,778 bookings like these were canceled.');
+        expect(howMany({ count: 923, canceled: 395 })).toBe('Of 100 bookings like these, about 43 were canceled.');
     });
 });
 
@@ -268,8 +330,13 @@ describe('your hotel', () => {
             expect(tables[rooms][a.sell - rooms]).toEqual([a.dark, a.outside, a.nights]);
             if (a.sell > rooms) expect(1 - tables[rooms][a.sell - rooms - 1][0] / rooms).toBeLessThan(full);
         }
-        expect(howOften(averageOf(USUAL).nights)).toBe('Somebody is left outside one night in 3.');
-        expect(howOften(0)).toBe('Nobody is ever left outside.');
+        expect(howOften(averageOf(USUAL).nights, TRIES)).toBe('Somebody is left outside one night in 3.');
+        // Two nights in 20,000 are rare, and they are not never
+        const rare = advise(tables[40], 40, 0.7);
+        expect([rare.sell, rare.nights]).toEqual([46, 2]);
+        expect(howOften(rare.nights, TRIES)).toBe('Somebody was left outside in 2 of 20,000 tries.');
+        expect(howOften(0, TRIES)).toBe('Nobody was left outside: none in 20,000 tries.');
+        for (const table of Object.values(tables)) for (const [, outside, nights] of table) expect(Number.isInteger(nights) && nights > 0 || outside === 0).toBe(true);
     });
 });
 
@@ -285,13 +352,13 @@ describe('the first page', { timeout: 20_000 }, () => {
         calm();
         await open('/');
         const roof = screen.getByRole('slider', { name: 'Rooms sold' });
-        await waitFor(() => expect(roof).toHaveAttribute('aria-valuetext', '159 sold, 62 never turned up. 3 rooms dark, nobody outside.'));
+        await waitFor(() => expect(roof).toHaveAttribute('aria-valuetext', '159 sold. 159 sold, 62 canceled. 3 rooms dark, nobody outside.'));
         fireEvent.keyDown(roof, { key: 'ArrowUp' });
         expect(roof).toHaveAttribute('aria-valuenow', '160');
         fireEvent.keyDown(roof, { key: 'Home' });
         expect(roof).toHaveAttribute('aria-valuenow', '100');
-        expect(roof).toHaveAttribute('aria-valuetext', '100 sold: 38 dark.');
-        fireEvent.click(screen.getByRole('button', { name: 'Let the model choose' }));
+        expect(roof).toHaveAttribute('aria-valuetext', '100 sold. 100 sold: 38 rooms dark.');
+        fireEvent.click(screen.getByRole('button', { name: 'Let the model guess who cancels' }));
         expect(await screen.findByRole('button', { name: 'Without the model' })).toHaveAttribute('aria-pressed', 'true');
         expect(roof).toHaveAttribute('aria-valuenow', '165');
         expect(screen.getByRole('link', { name: 'Hotel booking demand datasets' })).toBeInTheDocument();
@@ -306,12 +373,39 @@ describe('the first page', { timeout: 20_000 }, () => {
         fireEvent.change(await within(card).findByRole('slider', { name: 'Try another date' }), { target: { value: '5' } });
         const chance = Math.round(engine.explain({ ...all.nights[9][62].values, lead_time: 5 }).chance * 100);
         expect(await within(card).findByText(`Booked 5 days ahead, it would say ${chance} in 100.`)).toBeInTheDocument();
-        fireEvent.click(within(card).getByRole('button', { name: 'Same risk, but they never came' }));
+        const toTwin = within(card).getByRole('button', { name: 'Same risk, but they never came' });
+        toTwin.focus();
+        fireEvent.click(toTwin);
         expect(await screen.findByRole('dialog', { name: 'Two bookings with the same risk' })).toHaveTextContent('They came.');
         expect(window.location.search).toBe('?booking=9-62&twin');
-        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        // The key goes where the focus really is, not to the dialog
+        expect(document.activeElement).not.toBe(document.body);
+        fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(window.location.search).toBe('');
+    });
+
+    it('keeps the number that was sold in the address, for a reload and for a shared link', async () => {
+        calm();
+        await open('/?booking=3-163&sold=180');
+        const roof = screen.getByRole('slider', { name: 'Rooms sold' });
+        expect(await screen.findByText('They came, but every room was taken.')).toBeInTheDocument();
+        expect(roof).toHaveAttribute('aria-valuenow', '180');
+        cleanup();
+        // Without it, enough are sold for this booking to be one of them
+        await open('/?booking=3-163');
+        expect(await screen.findByRole('dialog', { name: 'One booking' })).toBeInTheDocument();
+        expect(screen.getByRole('slider', { name: 'Rooms sold' })).toHaveAttribute('aria-valuenow', '164');
+        cleanup();
+        await open('/?booking=3-20&sold=9999');
+        await screen.findByRole('dialog', { name: 'One booking' });
+        expect(screen.getByRole('slider', { name: 'Rooms sold' })).toHaveAttribute('aria-valuenow', '180');
+    });
+
+    it('says once that each figure is one booking', async () => {
+        calm();
+        await open('/');
+        expect(screen.getByText(/^Each figure is one real booking, for one room\./)).toBeInTheDocument();
     });
 
     it('closes the twin and then the booking on Back, and stays on the page', async () => {
@@ -351,6 +445,6 @@ describe('the first page', { timeout: 20_000 }, () => {
         await waitFor(() => { fireEvent.keyDown(rooms, { key: 'ArrowLeft' }); expect(rooms).toHaveAttribute('aria-valuenow', '40'); });
         const small = advise(houses[40], 40, 0.96);
         expect(screen.getByText(`40 rooms, 96% full on average: sell ${small.sell}.`)).toBeInTheDocument();
-        expect(screen.getByText(howOften(small.nights))).toBeInTheDocument();
+        expect(screen.getByText(howOften(small.nights, TRIES))).toBeInTheDocument();
     });
 });

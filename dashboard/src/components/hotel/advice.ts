@@ -10,10 +10,11 @@ export function advise(table: number[][], rooms: number, full: number): Advice {
     return { sell: rooms + i, full: 1 - dark / rooms, dark, outside, nights };
 }
 
-/** As an owner would say it */
-export function howOften(share: number): string {
-    if (share < 0.0005) return 'Nobody is ever left outside.';
-    if (share < 0.01) return 'Hardly ever is somebody left outside.';
+/** As an owner would say it. `nights` had at least one booking outside, out of all `tries`. */
+export function howOften(nights: number, tries: number): string {
+    const share = nights / tries, all = tries.toLocaleString('en-US');
+    if (nights === 0) return `Nobody was left outside: none in ${all} tries.`;
+    if (share < 0.01) return `Somebody was left outside in ${nights.toLocaleString('en-US')} of ${all} tries.`;
     if (share > 0.95) return 'Somebody is left outside nearly every night.';
     if (share >= 0.4) return `Somebody is left outside ${Math.round(share * 10)} nights in 10.`;
     return `Somebody is left outside one night in ${Math.round(1 / share)}.`;

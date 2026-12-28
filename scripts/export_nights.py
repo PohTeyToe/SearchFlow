@@ -49,20 +49,24 @@ class Nights:
         self.expected = np.cumsum(1 - risk[draw], axis=1)
 
     def measure(self, sold, rooms=ROOMS):
-        """Average rooms left dark, guests left outside and the share of nights with anybody outside."""
+        """Average rooms left dark and bookings left outside, and in how many of the nights there was one outside.
+
+        A booking needs one room, however many people it is for. The nights are counted, because a rounded share
+        turns 2 in 20,000 into never.
+        """
         came = self.came[np.arange(NIGHTS), sold - 1]
         outside = np.maximum(0, came - rooms)
         return [
             round(float(np.maximum(0, rooms - came).mean()), 2),
             round(float(outside.mean()), 2),
-            round(float((outside > 0).mean()), 3),
+            int((outside > 0).sum()),
         ]
 
     def same_number(self, sold, rooms=ROOMS):
         return self.measure(np.full(NIGHTS, sold), rooms)
 
     def by_the_model(self, target):
-        """Sell for as long as no more than this many guests are expected."""
+        """Sell for as long as no more than this many bookings are expected to come."""
         sold = (self.expected <= target).sum(axis=1)
         return [round(float(sold.mean()), 1), *self.measure(sold)]
 

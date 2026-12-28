@@ -3,7 +3,10 @@ import manifest from '../../model/data/manifest.json';
 import averages from './data/averages.json';
 import first from './data/first-night.json';
 
-/** One real booking. `risk` is the model's chance of canceling, `came` is what really happened. */
+/**
+ * One real booking, drawn as one figure and in need of one room. It can be for several people, so a number of these is a
+ * number of bookings and never of people. `risk` is the model's chance of canceling, `came` is what really happened.
+ */
 export interface Guest {
     /** "night-place", and "x-place" for a twin from outside the thirty nights */
     id: string;
@@ -18,15 +21,17 @@ export interface Guest {
 export const ROOMS = 100;
 /** As far as the roof goes up */
 export const MOST = 180;
-/** The number that brings about 98 guests when nobody looks at who booked */
+/** The number that brings about 98 bookings when nobody looks at who booked */
 export const USUAL = 159;
 export const TARGET = 98;
 export const FIRST_NIGHT = averages.first;
 /** Of 100 bookings the model never saw, this share came */
 export const SHARE = averages.came;
 
+/** Over all tries: rooms dark, bookings outside, and in how many of the nights there was at least one outside */
 export interface Average { dark: number; outside: number; nights: number }
 const average = ([dark, outside, nights]: number[]): Average => ({ dark, outside, nights });
+export const TRIES = averages.nights;
 /** What selling the same number does, measured on 20,000 nights */
 export const averageOf = (sold: number) => average(averages.sameNumber[sold - ROOMS]);
 export const modelAverage = average(averages.model[TARGET].slice(1));
@@ -71,7 +76,7 @@ export function endOf(guests: Guest[], sold: number): Ending {
     return { came, never: sold - came, dark: Math.max(0, ROOMS - came), outside: Math.max(0, came - ROOMS) };
 }
 
-/** Sells for as long as no more than 98 guests are expected. Nobody knows yet who will come. */
+/** Sells for as long as no more than 98 bookings are expected to come. Nobody knows yet who will come. */
 export function modelSells(guests: Guest[]): number {
     let expected = 0;
     let sold = 0;

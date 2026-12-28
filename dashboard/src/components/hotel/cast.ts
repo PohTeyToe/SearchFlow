@@ -8,11 +8,11 @@ const ACROSS = 20;
 /** Two nights are on stage at most: the one before leaves while the next one comes */
 const NIGHTS = 3;
 
-interface Sheet { canvas: HTMLCanvasElement; pen: Pen; w: number; h: number; drawn: Uint8Array }
+interface Sheet { strips: Pen[]; w: number; h: number; drawn: Uint8Array }
 
 /**
- * Every guest of a night, drawn once in each pose. All of one pose share a canvas: a canvas for each guest would be
- * more than a thousand, and the browser stops for 50 ms whenever it looks through them.
+ * Every figure of a night, drawn once in each pose, twenty to a canvas. A canvas for each would be more than a thousand,
+ * and the browser stops for 50 ms whenever it looks through them. One for all is copied as a whole whenever it changes.
  */
 export class Cast {
     private nights = new Map<number, Record<Pose, Sheet>>();
@@ -31,11 +31,11 @@ export class Cast {
             const [oldest] = this.nights.keys();
             sheets = this.nights.get(oldest)!;
             this.nights.delete(oldest);
-            for (const pose of POSES) { const s = sheets[pose]; s.pen.clearRect(0, 0, s.canvas.width, s.canvas.height); s.drawn.fill(0); }
+            for (const pose of POSES) { const s = sheets[pose]; for (const pen of s.strips) pen.clearRect(0, 0, pen.canvas.width, pen.canvas.height); s.drawn.fill(0); }
         } else {
             sheets = Object.fromEntries(POSES.map((pose) => {
-                const [w, h] = this.size(pose), [canvas, pen] = sheet((w + 2) * ACROSS, (h + 2) * Math.ceil(this.most / ACROSS), this.scale);
-                return [pose, { canvas, pen, w, h, drawn: new Uint8Array(this.most) }];
+                const [w, h] = this.size(pose), strips = Array.from({ length: Math.ceil(this.most / ACROSS) }, () => sheet((w + 2) * ACROSS, h + 2, this.scale)[1]);
+                return [pose, { strips, w, h, drawn: new Uint8Array(this.most) }];
             })) as Record<Pose, Sheet>;
         }
         this.nights.set(night, sheets);
@@ -51,9 +51,9 @@ export class Cast {
         const s = this.of(guest.night)[pose], i = guest.place;
         if (s.drawn[i]) return false;
         s.drawn[i] = 1;
-        const g = s.pen, seed = seedOf(guest.id), { w, h } = s, { tall, stackW, stackH } = this.sizes;
+        const g = s.strips[Math.floor(i / ACROSS)], seed = seedOf(guest.id), { w, h } = s, { tall, stackW, stackH } = this.sizes;
         g.save();
-        g.translate((i % ACROSS) * (w + 2), Math.floor(i / ACROSS) * (h + 2));
+        g.translate((i % ACROSS) * (w + 2), 0);
         g.beginPath(); g.rect(0, 0, w + 0.6, h + 0.6); g.clip();
         if (pose === 'window') room(g, w, h, seed % 6, [seed]);
         else if (pose === 'street') {
@@ -66,10 +66,10 @@ export class Cast {
         g.restore();
         return true;
     }
-    /** Puts a guest there. `part` is how much of the picture, from its top left. */
+    /** Puts a figure there. `part` is how much of the picture, from its top left. */
     put(to: Pen, guest: Guest, pose: Pose, x: number, y: number, w: number, h: number, part: [number, number] = [1, 1]) {
         this.make(guest, pose);
         const s = this.of(guest.night)[pose], i = guest.place, k = this.scale;
-        to.drawImage(s.canvas, (i % ACROSS) * (s.w + 2) * k, Math.floor(i / ACROSS) * (s.h + 2) * k, s.w * k * part[0], s.h * k * part[1], x, y, w, h);
+        to.drawImage(s.strips[Math.floor(i / ACROSS)].canvas, (i % ACROSS) * (s.w + 2) * k, 0, s.w * k * part[0], s.h * k * part[1], x, y, w, h);
     }
 }
