@@ -38,6 +38,13 @@ export const bagAt = (pos: number, last: number, size: Size) => {
     return n;
 };
 
+/** The bag to read next from here. One still on its way in comes first, one that has shown everything is done. */
+const after = (pos: number, last: number, size: Size) => {
+    const n = bagAt(pos, last, size);
+    return passedAt(pos, n, size) >= size.shape.inside.right ? n + 1 : n;
+};
+const before = (pos: number) => Math.ceil(pos - 0.1) - 1;
+
 export interface Load { base: number; chance: number; packed: readonly Placed[] }
 const logistic = (margin: number) => 1 / (1 + Math.exp(-margin));
 
@@ -174,11 +181,7 @@ export function useBelt({ last, from, loadOf, onRest }: BeltOptions) {
     const step = useCallback((by: number) => {
         const { pos, target } = b.current;
         const from = target ?? pos;
-        const s = sizeRef.current;
-        const n = bagAt(from, last, s);
-        // Forward, the bag on its way in comes first. One that has shown everything counts as read.
-        const shown = passedAt(from, n, s) >= s.shape.inside.right;
-        goTo(by > 0 ? (shown ? n : n - 1) + by : Math.ceil(from - 0.1) + by);
+        goTo(by > 0 ? after(from, last, sizeRef.current) + by - 1 : before(from) + by + 1);
     }, [goTo, last]);
     /** A little by hand, for the keyboard */
     const nudge = useCallback((by: number) => {
@@ -260,10 +263,11 @@ export function useBelt({ last, from, loadOf, onRest }: BeltOptions) {
         const near = Math.round(landing);
         // A throw brings the next bag and never skips one, however hard it was
         const way = Math.sign(speed);
-        const from = Math.round(d.pos);
-        // From a bag that has shown everything that is the one after it, from half way the one on its way in
-        const atLeast = Math.abs(d.pos - from) < 0.13 ? from + way : way > 0 ? Math.ceil(d.pos) : Math.floor(d.pos);
-        if (thrown) now.target = way > 0 ? Math.max(atLeast, Math.ceil(now.pos - 0.3)) : Math.min(atLeast, Math.floor(now.pos + 0.3));
+        if (thrown) {
+            now.target = way > 0
+                ? Math.max(after(d.pos, last, sizeRef.current), Math.ceil(now.pos - 0.3))
+                : Math.min(before(d.pos), Math.floor(now.pos + 0.3));
+        }
         else if (Math.abs(landing - near) < 0.07) now.target = near;
         if (now.target !== undefined) now.target = clamp(now.target, 0, last);
         else if (now.pos > last) now.target = last;
