@@ -28,7 +28,7 @@
 .item .effect { fill: #fff; font-weight: 400; }
 .item.coming { opacity: .55; }
 .item.coming text { opacity: 0; }
-/* While another date is tried, only the calendar talks */
-.item.quiet { opacity: .3; }
+/* While another date is tried, only the calendar talks. The others stay lit, but what they do was said for the real day. */
+.item.quiet .name { fill: var(--soft); }
 .item.quiet .effect { opacity: 0; }
 .drawing { transition: transform .15s; }

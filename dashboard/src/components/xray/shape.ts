@@ -1,4 +1,4 @@
-import { calendarSize, DAYS, type Fact } from './contents';
+import { calendarSize, DAYS, effectOf, type Fact } from './contents';
 import { objectFor } from './objects';
 
 /** Where one thing stands: its middle, the line it stands on, and the room for its drawing */
@@ -16,7 +16,7 @@ export interface Shape {
 
 /** In pixels. Nothing in a case is written smaller. */
 const READABLE = 13;
-export const LINE = 1.13;
+export const LINE = 1.09;
 /** The tags with the answers hang over the rim down to here */
 export const RIM = 17;
 /** Average width of a letter, for a text of size 1 */
@@ -26,20 +26,20 @@ export const LETTER = 0.54;
 export function shapeOf(w: number, h: number, unit: number, standing: boolean): Shape {
     const x = standing ? 12 : 20;
     const body = { x, y: 46, width: w - 2 * x, height: h - 62 };
-    const text = Math.max(standing ? 17 : 15, READABLE / unit);
+    const text = Math.max(standing ? Math.min(21, h / 27) : 15, READABLE / unit);
     const top = body.y + RIM + 5;
     const room = body.y + body.height - 9 - top;
     const line = text * LINE;
     const letters = (width: number) => Math.floor(width / (text * LETTER));
     if (standing) {
         // Names and effects may take two lines each, the middle one stands alone
-        const words = [4, 2, 4].map((n) => n * line + 5);
-        const left = Math.max(100, room - words[0] - words[1] - words[2] - 18);
-        const small = Math.min(58, left * 0.24);
-        const large = Math.min(116, left * 0.52);
+        const words = [4, 2, 4].map((n) => n * line + 4);
+        const left = Math.max(80, room - words[0] - words[1] - words[2] - 10);
+        const small = Math.min(64, left * 0.24);
+        const large = Math.min(122, left * 0.52);
         const upper = top + small;
-        const middle = upper + words[0] + 7 + small;
-        const lower = middle + words[1] + 7 + large;
+        const middle = upper + words[0] + 5 + small;
+        const lower = middle + words[1] + 5 + large;
         return {
             w, h, body, text,
             slots: [
@@ -71,8 +71,8 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 /** The largest case for this much room */
 export function shapeFor(room: { w: number; h: number }, phone: boolean) {
     if (phone || room.h > room.w * 1.05) {
-        const unit = Math.min(room.w / 340, room.h / 420, 1.5);
-        return { unit, shape: shapeOf(340, clamp(room.h / unit, 420, 560), unit, true) };
+        const unit = Math.min(room.w / 340, room.h / 400, 1.5);
+        return { unit, shape: shapeOf(340, clamp(room.h / unit, 400, 640), unit, true) };
     }
     const unit = Math.min(room.w / 500, room.h / 312, 2);
     // In a small one the text is larger, and so the case is wider
@@ -85,12 +85,17 @@ export const drawnAt = ({ id }: Pick<Fact, 'id'>, { w, h }: Slot, days: number) 
     const scale = Math.min(w / object.w, h / object.h) * (id === DAYS ? calendarSize(days) : 1);
     return { scale, w: object.w * scale, h: object.h * scale };
 };
-/** From where to where each drawing reaches, across the case */
-export const spansOf = (facts: Pick<Fact, 'id'>[], { slots }: Shape, days: number): [number, number][] =>
-    facts.map((fact, i) => {
-        const half = drawnAt(fact, slots[i], days).w / 2;
-        return [slots[i].x - half, slots[i].x + half];
+/** Up to where each thing reaches across the case, with its words. Only then can it be read, and only then it counts. */
+export function reachOf(facts: Fact[], { slots, text }: Shape, days: number): number[] {
+    let last = 0;
+    return facts.map((fact, i) => {
+        const { x, letters } = slots[i];
+        const words = [...inLines(fact.label, letters), ...inLines(effectOf(fact.value), letters)];
+        const half = Math.max(drawnAt(fact, slots[i], days).w, Math.max(...words.map((w) => w.length)) * text * LETTER) / 2;
+        // One after the other, also where a short one stands above a long one
+        return last = Math.max(last + 12, x + half);
     });
+}
 
 /** Text in two lines, if it has more letters than there is room for */
 export function inLines(text: string, letters: number): string[] {

@@ -113,11 +113,11 @@ const FactInside: React.FC<FactProps> = ({ fact, shape: { slots, text: size }, i
     const lines = [...inLines(label, letters), ...inLines(effectOf(value), letters)];
     const named = inLines(label, letters).length;
     return (
-        <g data-fact={id} className={`xo item ${!shown || Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'coming'} ${quiet ? 'quiet' : ''}`}>
+        <g data-fact={id} className={`xo item ${!shown || quiet || Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'coming'} ${quiet ? 'quiet' : ''}`}>
             {/* It stands on its name, whatever its size */}
             <g className="drawing" style={{ transform: `translate(${x - w / 2}px, ${foot - h}px) scale(${scale})` }}>{objectFor(id).draw}</g>
             {lines.map((text, i) => (
-                <text key={i} className={i < named ? 'name' : 'effect'} x={x} y={foot + 5 + size * (0.85 + i * LINE)} textAnchor="middle" fontSize={size}>{text}</text>
+                <text key={i} className={i < named ? 'name' : 'effect'} x={x} y={foot + 4 + size * (0.85 + i * LINE)} textAnchor="middle" fontSize={size}>{text}</text>
             ))}
         </g>
     );

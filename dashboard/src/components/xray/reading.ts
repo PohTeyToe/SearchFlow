@@ -39,7 +39,7 @@ export const shortFact = (id: string, values: BookingValues) => {
         case 'is_repeated_guest': return value ? 'Been here before' : 'First visit';
         case 'previous_cancellations': return value ? 'Canceled before' : 'Never canceled';
         case 'previous_bookings_not_canceled': return value ? 'Stayed before' : 'No past stays';
-        case 'booking_changes': return count('change');
+        case 'booking_changes': return ['Never changed', 'Changed once', 'Changed twice'][value] ?? `Changed ${value} times`;
         case 'total_of_special_requests': return count('special request');
         case 'days_in_waiting_list': return `${count('day')} waiting`;
         case 'guests_total': return count('guest');

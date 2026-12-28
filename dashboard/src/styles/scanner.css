@@ -3,13 +3,13 @@
   --xr-up: #ff8126; --xr-down: #4f97ff; --xr-shell: #86c8ba; --accent: #fff;
   --ink: #1d1016; --rose: #f39ab0; --rose-deep: #e07f98; --sun: #fbb9c8; --soft: #c9dedb;
   /* The desk is at least this high, and taller when what is on it needs more */
-  --desk: 176px; --small-print: 45px;
+  --desk: 152px; --small-print: 45px;
   position: relative; overflow: clip; background: #05090b; color: #fff;
 }
 .dark .stage { --rose: #c46c86; --rose-deep: #a4536c; --sun: #d3839a; }
 .stage p, .stage h1 { margin: 0; }
 
-.scene { position: relative; overflow: hidden; height: calc(100svh - var(--small-print) - var(--desk)); min-height: 330px; max-height: 1050px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.scene { position: relative; overflow: hidden; height: calc(100svh - var(--small-print) - var(--desk)); min-height: 332px; max-height: 1050px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .scene.ready { cursor: grab; }
 .scene.ready:active { cursor: grabbing; }
 .handle { position: absolute; inset: 0; }
@@ -47,11 +47,15 @@
 .stage.short .what p { margin-top: 5px; max-width: 17em; font-size: 14px; white-space: normal; }
 .phone .what { top: 51px; }
 .phone h1 { font-size: clamp(21px, 7.1vw, 36px); }
-.stage.phone .what p { margin-top: 4px; white-space: normal; max-width: calc(64vw - 22px); font-size: clamp(11.5px, 3.45vw, 14.5px); line-height: 1.25; }
+.stage.phone .what p { margin-top: 4px; white-space: normal; max-width: calc(62vw - 14px); font-size: clamp(11px, 3.42vw, 14.5px); line-height: 1.25; }
 .number { position: absolute; line-height: .82; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; transform: translateX(-50%); pointer-events: none; font-variant-numeric: tabular-nums; }
 .number small { margin-left: .06em; font-size: .5em; letter-spacing: 0; }
-.scanner .about { position: absolute; width: 7.6em; text-align: right; font-size: 17px; line-height: 1.2; color: var(--soft); pointer-events: none; }
-.phone .about { width: 8.6em; font-size: 14px; }
+.scanner .about { position: absolute; width: 10em; text-align: right; font-size: 19px; line-height: 1.2; color: #fff; pointer-events: none; }
+.phone .about { width: calc(62vw - 16px - 21.8vw); font-size: clamp(11px, 3.5vw, 16px); line-height: 1.16; }
+.asked { font-weight: 700; }
+.scanner > .asked { position: absolute; left: 0; right: 0; text-align: center; font-size: 22px; line-height: 1.2; letter-spacing: -.01em; pointer-events: none; }
+.about .asked { margin-top: 1px; }
+.sign { position: absolute; left: 0; text-align: center; font-size: clamp(26px, 3.4vw, 50px); font-weight: 700; letter-spacing: -.02em; color: var(--xr-shell); transform: translateY(50%); pointer-events: none; }
 .hint { position: absolute; width: 8.2em; padding-right: 1em; text-align: right; font-size: clamp(24px, 2.7vw, 42px); line-height: 1.14; font-weight: 700; letter-spacing: -.02em; transform: translateY(50%); pointer-events: none; }
 
 /* The two answers, tied to the handle, and what really happened */
@@ -69,10 +73,8 @@
 .paper:focus-visible { outline: 0; background: var(--rose); }
 .paper:focus-visible::before { content: ''; position: absolute; inset: 4px; border: 3px solid var(--ink); }
 @media (hover: hover) { .answers .paper:hover { background: #ffe9a8; } }
-.truth { position: absolute; left: 0; right: 0; display: grid; justify-items: center; padding-bottom: 4px; transition: opacity .2s; }
+.truth { position: absolute; left: 0; right: 0; display: grid; justify-items: center; padding-bottom: 4px; }
 .truth b { padding: .16em .42em .22em; border: .1em solid #fff; border-radius: .16em; background: #05090b; color: #fff; line-height: 1; letter-spacing: -.02em; white-space: nowrap; transform: rotate(-3deg); }
-/* It belongs to the booking as it was made, not to another date */
-.faded .truth { opacity: .35; }
 /* One after the other: the tag that was not taken drops, the stamp lands, and the other tag goes with it */
 .stamped .paper { opacity: 0; pointer-events: none; transition: none; }
 .stamped .other { animation: drop .5s cubic-bezier(.5, 0, .9, .6); }
@@ -84,19 +86,36 @@
 @keyframes slam { from { transform: rotate(-8deg) scale(1.5); opacity: 0; } 35% { opacity: 1; } }
 
 /* Right below the case: what to do, and the date under the number */
-.desk { position: relative; display: grid; grid-template-columns: calc(var(--line) - var(--gutter)) minmax(0, 1fr); align-content: start; gap: 8px clamp(28px, 4vw, 64px); min-height: var(--desk); padding: 16px var(--gutter) 14px; background: #0b0f12; }
-.say { grid-column: 1 / -1; min-height: 1.3em; font-size: 23px; line-height: 1.3; font-weight: 700; letter-spacing: -.015em; outline: 0; }
-.date label { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
-.date p { display: flex; justify-content: space-between; font-size: 14.5px; color: var(--soft); }
-.date input { --thumb: 30px; width: 100%; height: 40px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: pan-y; }
-.date input::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, currentColor calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))), color-mix(in srgb, currentColor 22%, transparent) 0); }
-.date input::-moz-range-track { height: 10px; border-radius: 5px; background: color-mix(in srgb, currentColor 22%, transparent); }
-.date input::-moz-range-progress { height: 10px; border-radius: 5px; background: currentColor; }
-.date input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--thumb); height: var(--thumb); margin-top: -10px; border: 0; border-radius: 50%; background: currentColor; }
-.date input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; border-radius: 50%; background: currentColor; }
-.on { display: flex; flex-wrap: wrap; align-items: center; align-self: center; justify-content: flex-end; gap: 10px 22px; }
-.score { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.run { position: absolute; right: var(--gutter); bottom: 14px; min-height: 44px; padding: 0 4px; font-size: 15.5px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+.desk { position: relative; display: grid; grid-template: "say score" auto "date next" 1fr / calc(var(--line) - var(--gutter)) minmax(0, 1fr); align-items: center; gap: 4px 26px; min-height: var(--desk); padding: 13px var(--gutter) 12px; background: #0b0f12; }
+.desk:not(.rest) .say { grid-column: 1 / -1; padding-right: 80px; }
+.say { grid-area: say; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-height: 1.3em; font-size: 22px; line-height: 1.28; font-weight: 700; letter-spacing: -.015em; }
+.say p { outline: 0; }
+.say button { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.date { grid-area: date; align-self: start; }
+.date label { display: block; font-size: 17px; }
+/* Six stops and the real day. The slider itself lies unseen on top. */
+.stops { --thumb: 30px; position: relative; display: block; height: 38px; }
+.stops i { position: absolute; top: 50%; left: calc(var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb))); }
+.stops .rail { left: 11px; right: 11px; height: 8px; margin-top: -4px; border-radius: 4px; background: #3a4246; }
+.stops .rail.full { right: auto; width: calc(4px + var(--at) * (100% - var(--thumb))); background: #fff; transition: width .16s; }
+.stops .stop { width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #3a4246; }
+.stops .stop.full { background: #fff; }
+/* The day it was really booked */
+.stops .stop.real { width: 6px; height: 34px; margin: -17px -3px; border-radius: 3px; background: var(--rose); }
+.stops .grip { width: var(--thumb); height: var(--thumb); margin: calc(var(--thumb) / -2); border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #0b0f12; transition: left .16s; }
+.stops input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.stops input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 38px; }
+.stops input::-moz-range-thumb { width: 30px; height: 38px; border: 0; }
+.stops:focus-within .grip { outline: 3px solid var(--rose); outline-offset: 5px; }
+.stage .date .ends { position: relative; height: 1.3em; font-size: 14.5px; color: var(--soft); white-space: nowrap; }
+.ends .last { position: absolute; right: 0; }
+.ends b { position: absolute; left: calc(15px + var(--at) * (100% - 30px)); color: var(--rose); transform: translateX(-50%); }
+.ends b.first { left: 0; transform: none; }
+.ends b.last { left: auto; right: 0; transform: none; }
+.ends b.near { transform: translateX(-76%); }
+.score { grid-area: score; justify-self: end; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; color: var(--soft); }
+.next { grid-area: next; justify-self: end; }
+.run { position: absolute; right: var(--gutter); top: 6px; min-height: 44px; padding: 0 4px; font-size: 16px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 .next, .stuck button { min-height: 52px; padding: 0 26px; border-radius: 7px; background: #fff; color: #0b0f12; font-size: 18px; font-weight: 700; white-space: nowrap; }
 @media (hover: hover) { .next:hover { background: #ffe9a8; } }
 .next:focus-visible { outline-offset: 3px; }
@@ -107,15 +126,20 @@
 .small-print button { margin-left: 14px; }
 
 @media (max-width: 759px) {
-  .stage { --desk: 206px; --small-print: 65px; }
-  .scene { min-height: 530px; }
-  .desk { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px var(--gutter); }
-  .say { font-size: clamp(15.5px, 4.6vw, 18px); text-wrap: pretty; }
+  .stage { --desk: 158px; --small-print: 54px; }
+  .scene { min-height: 482px; }
+  .desk { padding: 8px var(--gutter) 6px; gap: 2px 12px; }
+  .desk.rest { grid-template: "say next" auto "score next" auto "date date" auto / minmax(0, 1fr) auto; align-content: space-between; }
+  .desk:not(.rest) { display: block; }
+  .say { font-size: clamp(15px, 4.35vw, 17px); text-wrap: pretty; }
+  .score { justify-self: start; text-align: left; font-size: 13.5px; }
   .date label { font-size: clamp(14px, 4.1vw, 16px); }
-  .on { flex-wrap: nowrap; justify-content: space-between; gap: 14px; }
-  .score { font-size: 16px; }
-  .next { flex: 1; max-width: 220px; min-height: 50px; padding: 0 12px; }
+  .stage .date .ends { font-size: 13.5px; }
+  .next { min-height: 48px; padding: 0 16px; font-size: 17px; }
+  .small-print { min-height: 54px; padding: 8px var(--gutter); font-size: 12.5px; }
 }
+/* Too short for everything: the small print waits below */
+@media (max-width: 759px) and (max-height: 780px) { .stage { --small-print: 0px; } }
 
 /* How good it is: a staircase of suitcases */
 .good { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.15fr); gap: 40px clamp(36px, 7vw, 120px); align-items: start; padding: clamp(40px, 7vw, 96px) var(--gutter) 40px; background: var(--wall); color: var(--on-wall); --accent: currentColor; }

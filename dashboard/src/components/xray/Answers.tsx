@@ -28,7 +28,7 @@ type Places = ReturnType<typeof placesOn>;
 export interface Way { x: number; y: number }
 
 /** The two answers, tied to the handle. Pull one down onto the case, or just press it. */
-export const Answers: React.FC<{ places: Places; onTouch: () => void; onAnswer: (answer: Outcome, from: Way) => void }> = ({ places, onTouch, onAnswer }) => {
+export const Answers: React.FC<{ places: Places; /** Somebody is about to answer */ onTouch: () => void; onAnswer: (answer: Outcome, from: Way) => void }> = ({ places, onTouch, onAnswer }) => {
     const { height, width, top, left, tied, size } = places;
     const lines = useRef<Partial<Record<Outcome, SVGLineElement | null>>>({});
     const held = useRef<{ id: number; x: number; y: number; dx: number; dy: number }>();
@@ -63,6 +63,7 @@ export const Answers: React.FC<{ places: Places; onTouch: () => void; onAnswer: 
                     type="button"
                     className={`paper ${side}`}
                     style={{ left: left[side], top, width, height, fontSize: size }}
+                    onFocus={onTouch}
                     onPointerDown={(e) => {
                         if (e.button !== 0 || held.current) return;
                         onTouch();
@@ -94,18 +95,16 @@ export const Answers: React.FC<{ places: Places; onTouch: () => void; onAnswer: 
 interface StampedProps {
     places: Places;
     truth: Outcome;
-    /** Another date is tried, which is not the one this happened to */
-    faded: boolean;
     /** Just now: which tag was let go, and where. The other one drops, and this one goes when the stamp lands. Without a guess both drop. */
     now?: Way & { guess?: Outcome };
 }
 
 /** What really happened. Said in words by the line below the belt. */
-export const Stamped: React.FC<StampedProps> = ({ places, truth, faded, now }) => {
+export const Stamped: React.FC<StampedProps> = ({ places, truth, now }) => {
     const { height, width, top, left, size, stamp } = places;
     const tag = { top, width, height, fontSize: size };
     return (
-        <div className={`stamped ${now ? 'now' : ''} ${faded ? 'faded' : ''}`} aria-hidden="true">
+        <div className={`stamped ${now ? 'now' : ''}`} aria-hidden="true">
             {now && SIDES.map((side) => (
                 <span
                     key={side}

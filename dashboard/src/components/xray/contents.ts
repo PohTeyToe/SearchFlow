@@ -5,10 +5,10 @@ const placeOf = (b: Booking) => Number(b.id.replace(/\D/g, ''));
 /** In the order of the names. The first six are picked examples, the rest a random draw. */
 export const SUITCASES: readonly Booking[] = [...bookings].sort((a, b) => placeOf(a) - placeOf(b));
 
-/** Two of the picked ones hold the same as the one before them. By their line in the source file. */
+/** Two of the picked ones are the same to the model as the one before them, or nearly. By their line in the source file. */
 export const LIKE_THE_LAST: Record<number, string> = {
-    25334: 'To the computer, the same trip, but booked 15 days ahead, not 315.',
-    1260: 'To the computer, exactly the same as the last one.',
+    25334: 'Another real booking. To the computer, the only difference: booked 15 days ahead, not 315.',
+    1260: 'Another real booking. To the computer, exactly the same as the last one.',
 };
 
 export const DAYS = 'lead_time';

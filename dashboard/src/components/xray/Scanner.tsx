@@ -4,9 +4,9 @@ import { after } from './after';
 import { Answers, placesOn, Stamped, type Outcome, type Way } from './Answers';
 import { BagInside, BagOutside, BagTag } from './Bag';
 import { Bar } from './Bar';
-import { chanceSoFar, effectOf, factsOf, LIKE_THE_LAST, SUITCASES } from './contents';
+import { chanceSoFar, effectOf, factsOf, LIKE_THE_LAST, SUITCASES, type Fact } from './contents';
 import { showChance, START } from './reading';
-import { spansOf } from './shape';
+import { reachOf } from './shape';
 import { usePull } from './usePull';
 import { useReadings } from './useReadings';
 
@@ -20,7 +20,7 @@ const KEPT = 'searchflow-cases';
 const REST = 1100;
 /** By itself the page shows the first two, which are there to be compared */
 const SHOWN = 1;
-const PAUSE = { before: 700, compare: 1500, question: 2200, sentence: 2400, asked: 7000 };
+const PAUSE = { before: 700, compare: 2600, question: 4600, sentence: 2400, asked: 7000 };
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Where the visitor was before a reload or a visit to another page */
@@ -69,15 +69,15 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
 
     // Known before the hook that needs it: nothing is left to do with the case in the scanner
     const [ready, setReady] = useState(false);
-    const factsRef = useRef<{ id: string }[]>([]);
-    const { sceneRef, size, n, leaving, done, through, beam, hand, glide, halt, finish, push, nudge } = usePull({
+    const factsRef = useRef<Fact[]>([]);
+    const { sceneRef, size, n, leaving, done, through, beam, held, hand, glide, halt, finish, push, nudge } = usePull({
         last, ready, playing,
-        onHand: (pulls) => {
+        onHand: (tapped) => {
             setPlaying(false);
-            if (pulls) setMine(true);
-            else halt();
-        }, from: before.n === undefined ? undefined : { n: before.n, done: !!before.done },
-        spansIn: (shape) => spansOf(factsRef.current, shape, booked),
+            if (!tapped) setMine(true);
+        },
+        from: before.n === undefined ? undefined : { n: before.n, done: !!before.done },
+        reachIn: (shape) => reachOf(factsRef.current, shape, booked),
     });
     const booking = SUITCASES[n];
     const booked = booking.values.lead_time;
@@ -140,6 +140,8 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
     useEffect(() => {
         if (!playing || !real || stamping || leaving !== undefined) return;
         if (!done) return after(LIKE_THE_LAST[booking.line] ? PAUSE.compare : PAUSE.before, glide);
+        // Whoever asked for less motion gets all the time they want
+        if (!guess && reducedMotion()) return setPlaying(false);
         if (!guess) return after(until > SHOWN ? PAUSE.asked : PAUSE.question, () => answer());
         if (n >= until) return setPlaying(false);
         return after(PAUSE.sentence, () => push());
@@ -152,16 +154,29 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
             setPlaying(false);
             halt();
         };
+        // The menu and the assistant take the focus when they open
+        const onFocus = (e: FocusEvent) => {
+            if (!(e.target as Element).closest?.('.menu, .assistant')) return;
+            setPlaying(false);
+            halt();
+        };
         // Before the key does what it is there for
         window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
+        window.addEventListener('focusin', onFocus);
+        return () => {
+            window.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('focusin', onFocus);
+        };
     }, [playing, halt]);
     const goOn = useCallback((to?: number) => {
         push(to);
         setPlaying(to !== undefined || !mine);
         setUntil(to === undefined ? n + 1 : SHOWN);
         handleRef.current?.focus({ preventScroll: true });
-    }, [push, mine, n]);
+        // Whatever comes next is seen from the start
+        const stage = sceneRef.current?.parentElement;
+        if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' });
+    }, [push, mine, n, sceneRef]);
     const startOver = () => {
         setGuesses({});
         setMine(false);
@@ -170,8 +185,6 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
         setAnswered(undefined);
         onRead?.(undefined);
         goOn(0);
-        const stage = sceneRef.current?.parentElement;
-        if (stage && stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' });
     };
 
     const onKeyDown = (e: React.KeyboardEvent) => {
@@ -184,29 +197,45 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
         if (by === 1) { if (!done) finish(); } else nudge(by);
     };
 
+    // Whoever moves the mouse toward a tag is about to answer, and gets all the time they want
+    const near = useRef<number>();
+    const asking = playing && seen && !guess;
+    useEffect(() => { near.current = undefined; }, [asking]);
+    const onMouse = (e: React.PointerEvent) => {
+        if (!asking || e.pointerType !== 'mouse') return;
+        const away = Math.min(...[...e.currentTarget.querySelectorAll('.paper')].map((el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return Math.hypot(Math.max(left - e.clientX, 0, e.clientX - right), Math.max(top - e.clientY, 0, e.clientY - bottom));
+        }));
+        near.current = Math.max(near.current ?? away, away);
+        if (away < 12 || near.current - away > 40) setPlaying(false);
+    };
+
     const { shape, unit, bag, belt } = size;
     const places = useMemo(() => placesOn(shape, size), [shape, size]);
     const name = `Suitcase ${n + 1} of ${last + 1}`;
     // One step for each thing that has come through. With the last one it is the computer's guess.
     const chance = showChance(seen ? reading!.chance : real ? chanceSoFar(real, facts, through) : START);
     let about = 'starting chance of canceling';
-    if (seen) about = invented ? 'its guess for that date' : 'the computer’s guess';
+    if (seen) about = invented ? `Its guess for ${days} day${days === 1 ? '' : 's'} ahead` : `The computer says: they’ll ${real.chance > 0.5 ? 'cancel' : 'stay'}.`;
     else if (through && real) about = 'chance so far';
     const alike = LIKE_THE_LAST[booking.line] ?? '';
-    let line = leaving === undefined && !done ? alike : '';
-    if (told) line = verdictOf(guess.said && guess.said === truth, guess.computer);
-    else if (seen && !guess) line = `${alike} What do you think? Pull a tag.`.trim();
-    else if (done && !guess) line = 'One moment.';
+    let line = leaving === undefined ? alike : '';
+    if (told) line = invented ? `It was ${showChance(real!.chance)}%.` : verdictOf(guess.said && guess.said === truth, guess.computer);
+    else if (guess) line = '';
+    else if (done && !seen) line = 'One moment.';
     // It was stopped on the way. A hand that has pulled one knows.
-    else if (!done && !playing && !mine && through) line = 'Drag the suitcase into the scanner.';
-    const points = score.all > 0 && `You ${score.you}, computer ${score.computer}`;
+    else if (!done && !playing && !mine && !held && through) line = 'Drag the suitcase into the scanner.';
+    // One guess is no score yet
+    const points = score.all > 1 && `You ${score.you} of ${score.all}, computer ${score.computer} of ${score.all}`;
+    const ASK = 'What do you think? Pull a tag.';
 
     /** For screen readers, always with the name of the case it is about */
     const weighed = facts.map((f) => `${f.label} ${effectOf(f.value)}`);
     let heard = '';
-    if (told && invented) heard = `${name}: ${chance}%, ${about}. ${weighed[0]}.`;
+    if (told && invented) heard = `${name}: ${chance}%. ${about}. ${weighed[0]}. ${line}`;
     else if (told) heard = `${name}: they ${truth}. ${line}${points ? ` ${points}.` : ''}`;
-    else if (seen && !guess) heard = `${name}: ${weighed.join('. ')}. ${chance}%, ${about}. ${line}`;
+    else if (seen && !guess) heard = `${name}: ${weighed.join('. ')}. ${chance}%. ${about} ${ASK}`;
 
     const style = { width: bag, bottom: belt };
     const glow = beam === undefined || !facts[beam] ? '' : facts[beam].value > 0 ? 'up' : 'down';
@@ -216,7 +245,12 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
     return (
         <>
             <section className={`stage ${size.phone ? 'phone' : ''} ${size.stacked ? 'stacked' : ''} ${size.short ? 'short' : ''}`} aria-label="Suitcase scanner">
-                <div className={`scene ${done && !(told && n < last) ? '' : 'ready'}`} ref={sceneRef} {...hand}>
+                <div
+                    className={`scene ${done && !(told && n < last) ? '' : 'ready'}`}
+                    ref={sceneRef}
+                    {...hand}
+                    onPointerMove={(e) => { onMouse(e); hand.onPointerMove(e); }}
+                >
                     <div
                         ref={handleRef}
                         className="handle"
@@ -231,7 +265,7 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
                     />
                     <div className="scanner" style={{ width: size.line }}>
                         <div className={`glow ${glow}`}><i /><i /></div>
-                        {!playing && <p className="hint" data-hint style={{ right: bag * 0.065, bottom: belt + (shape.h * unit) / 2 }}>Drag the suitcase into the scanner.</p>}
+                        <p className={playing ? 'sign' : 'hint'} data-hint style={{ right: playing ? 0 : bag * 0.065, bottom: belt + (shape.h * unit) / 2 }}>{playing ? 'Scanner' : 'Drag the suitcase into the scanner.'}</p>
                         {(leaving === undefined ? [n] : [leaving, n]).map((i) => {
                             const b = SUITCASES[i];
                             const current = i === n;
@@ -240,21 +274,26 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
                                 <div className="case" data-case={i} key={i} style={style}>
                                     <BagInside place={i} shape={shape} facts={factsIn(b)} days={daysOf(b)} invented={other} through={current ? through : undefined} />
                                     {current && seen && !guess && <Answers places={places} onTouch={() => setPlaying(false)} onAnswer={answer} />}
-                                    {guesses[b.id] && (!current || seen) && (
-                                        <Stamped places={places} truth={outcomeOf(b)} faded={other} now={answered?.id === b.id ? answered : undefined} />
+                                    {/* It happened to the real booking, not to another date */}
+                                    {guesses[b.id] && !other && (!current || seen) && (
+                                        <Stamped places={places} truth={outcomeOf(b)} now={answered?.id === b.id ? answered : undefined} />
                                     )}
                                 </div>
                             );
                         })}
                         {number}
-                        <p className="about" style={{ bottom: size.number + size.digits * 0.26, right: size.digits * 1.04 }}>{about}</p>
+                        {seen && !guess && size.ask > 0 && <p className="asked" style={{ bottom: belt + shape.h * unit - places.top + 7 }}>{ASK}</p>}
+                        <div className="about" style={{ bottom: size.number + size.digits * (size.ask ? 0.2 : 0), right: size.digits * 1.02 }}>
+                            <p>{about}</p>
+                            {seen && !guess && !size.ask && <p className="asked">{ASK}</p>}
+                        </div>
                     </div>
                     <div className="hall" style={{ left: size.line }} aria-hidden="true">
                         <div className="hall-view" style={{ left: -size.line }}>
                             {[n, n + 1].filter((i) => i <= last).map((i) => (
                                 <div className="case" data-case={i} key={i} style={style}>
                                     <BagOutside place={i} shape={shape} />
-                                    {i === n && <div className="tag-place" style={{ left: shape.w * unit * 0.2, top: (shape.body.y + 14) * unit, width: 150 * unit }}><BagTag days={booked} /></div>}
+                                    {i === n && <div className="tag-place" style={{ left: shape.w * unit * (size.phone ? 0.115 : 0.2), top: (shape.body.y + 14) * unit, width: 150 * unit }}><BagTag days={booked} /></div>}
                                 </div>
                             ))}
                             {number}
@@ -268,24 +307,27 @@ export const Scanner: React.FC<ScannerProps> = ({ onRead, onAbout }) => {
                     </div>
                 </div>
 
-                <div className="desk" style={{ '--line': `${size.line}px` } as React.CSSProperties}>
-                    <p className="say" ref={sayRef} tabIndex={-1}>{line}</p>
+                <div className={`desk ${told && !playing ? 'rest' : ''}`} style={{ '--line': `${size.line}px` } as React.CSSProperties}>
+                    <div className="say">
+                        <p ref={sayRef} tabIndex={-1}>{line}</p>
+                        {told && invented && <button type="button" onClick={() => { setDate(undefined); sayRef.current?.focus({ preventScroll: true }); }}>Put it back</button>}
+                    </div>
                     {told && !playing && (
                         <>
                             <Bar booked={booked} days={days} onChange={(to) => setDate({ id: booking.id, days: to })} />
-                            <div className="on">
-                                {points && <p className="score">{points}</p>}
-                                <button type="button" className="next" onClick={() => (n < last ? goOn() : startOver())}>{n < last ? 'Next suitcase' : 'Start over'}</button>
-                            </div>
+                            {points && <p className="score">{points}</p>}
+                            <button type="button" className="next" onClick={() => (n < last ? goOn() : startOver())}>{n < last ? 'Next suitcase' : 'Start over'}</button>
                         </>
                     )}
-                    {(playing || (!mine && !told)) && (
+                    {/* Up here, where also the shortest phone shows it */}
+                    {!held && (playing || (!mine && !told)) && (
                         <button type="button" className="run" data-run onClick={() => { if (playing) halt(); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play'}</button>
                     )}
                 </div>
                 {seen && (
                     <ul className="sr-only" aria-label={`What the scanner shows of ${name.toLowerCase()}`}>
-                        {facts.map(({ id, label, value }) => <li key={id}>{label}: {effectOf(value)}</li>)}
+                        {/* For another date only the calendar says what it does, as in the picture */}
+                        {facts.map(({ id, label, value }, i) => <li key={id}>{label}{(!invented || i === 0) && `: ${effectOf(value)}`}</li>)}
                     </ul>
                 )}
                 <p className="sr-only" aria-live="polite" data-heard>{heard}</p>
