@@ -6,13 +6,14 @@ SearchFlow turns travel searches, clicks and bookings into a funnel. It shows wh
 
 **Stack** · Python, Kafka, Airflow, DuckDB, dbt, PostgreSQL, Redis, scikit-learn, XGBoost, MLflow, FastAPI and React with TypeScript.
 
-The [browser demo](dashboard) needs no login. Its first screen runs the trained [cancellation model](#cancellation-benchmark) on real past hotel bookings, right in the browser. Everything else in the demo uses simulated activity. The local pipeline processes events in DuckDB.
+The [browser demo](dashboard) needs no login. Its first page answers a question people really have: *I booked, how can there be no room?* It uses real past hotel bookings and the trained [cancellation model](#cancellation-benchmark), right in the browser. Everything else in the demo uses simulated activity. The local pipeline processes events in DuckDB.
 
-![A suitcase half way into a scanner. Inside, facts about a hotel booking, each with what it does to the chance of canceling, and the chance so far above.](docs/screenshots/dashboard-hero.png)
+![A pink hotel by the sea at night. Its sign says 159 sold, every window is lit, and 20 guests with suitcases stand outside.](docs/screenshots/dashboard-hero.png)
 
 ## Read the demo
 
-- **The first page** has 40 held-out bookings from two hotels in Portugal, each a suitcase on a belt. It runs by itself through the first two, which are the same to the [cancellation model](docs/BROWSER_MODEL.md) except that one was booked 315 days ahead and the other 15. In the scanner are the days booked ahead, the three other facts that count most and everything else, and the chance of canceling steps with each. Then comes what really happened. Drag a suitcase, pull a tag to guess, or try another booking date to take over at any point. The first six bookings are picked examples, the rest a [seeded sample](docs/BROWSER_MODEL.md#which-bookings-are-shown).
+- **The first page** is a hotel with 100 rooms, and it plays by itself. Sell every room once, and 38 stay dark. Sell 159, and on one night it nearly works while on another 20 guests stand outside. Then the model looks at the same bookings. It is better on average, not every night, and the page shows both. Each night is made of [real held-out bookings](docs/BROWSER_MODEL.md#the-nights-of-the-first-page) in an invented combination.
+- **Take over at any point.** Pull the roof up to sell more rooms, or let the model choose. Touch a guest or a window to open the booking: what the model thought, why, and whether they came. Move the booking date to see the chance change. One step further is a booking with the same risk and the other ending. Below, *Your hotel* says how many rooms to sell for another size of house.
 - Everything behind **Menu** is simulated. **Dashboard and Search Analytics** count the last seven UTC dates, including today so far. The funnel shows how many more bookings would reach an assumed 8% booking rate, valued at $450 each. This is a hypothetical gap.
 - **Users** shows a demo score in points. Open [a profile](docs/screenshots/user-score.png) to check the arithmetic against 60 days of activity. Days away and the share of searches without a click determine the score. The history lists the latest eight searches. Suggestions come from the traveler’s searches and popular destinations.
 - **Pipelines** simulates the schedules of the [five Airflow DAGs](airflow/dags). [Metrics](docs/screenshots/metrics.png) separates simulated table counts from a [saved dbt run](dashboard/src/services/dbtTests.json).
@@ -146,7 +147,7 @@ In the [CI benchmark](.github/workflows/ci.yml), 95,069 rows went into training 
 |---|---|---|---|---|
 | 0.8765 | 0.8217 | 0.8510 | 0.6485 | 0.7361 |
 
-The [browser engine](docs/BROWSER_MODEL.md) exports the same benchmark, 40 held-out examples and calibration data. CI compares its predictions and signed contributions with the original scorer on every held-out booking.
+The [browser engine](docs/BROWSER_MODEL.md) exports the same benchmark, 40 held-out examples and calibration data. Another script puts the [nights of the first page](docs/BROWSER_MODEL.md#the-nights-of-the-first-page) together. CI rebuilds both, and compares the engine's predictions and signed contributions with the original scorer on every held-out booking.
 
 The [model evaluation job](.github/workflows/ci.yml) fails below 0.83 AUC-ROC. To repeat it, run these commands from the repository root. The [download script](scripts/download_datasets.sh) saves TidyTuesday’s `hotels.csv` as `data/raw/hotel_bookings.csv` and skips the optional datasets.
 

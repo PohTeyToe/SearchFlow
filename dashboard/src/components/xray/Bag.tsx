@@ -1,7 +1,5 @@
 import React from 'react';
-import { objectFor } from './objects';
-import { DAYS, HARDLY, saysOf, type Fact } from './contents';
-import { drawnAt, inLines, LINE, type Shape } from './shape';
+import type { Shape } from './shape';
 import { Sticker } from './stickers';
 
 /** Main, shade, trim. No orange or blue: those mean something here. */
@@ -94,48 +92,10 @@ const ribs = ({ body: { x, width } }: Shape) => {
     return Array.from({ length: count }, (_, i) => x + (width / (count + 1)) * (i + 1));
 };
 
-interface FactProps {
-    fact: Fact;
-    shape: Shape;
-    index: number;
-    days: number;
-    /** It has come through. Before that it is only a shape. */
-    shown: boolean;
-    /** Another date is tried, and this is not the calendar */
-    quiet: boolean;
-}
-
-/** One thing: its drawing, its name, and in words what it does to the chance of canceling */
-const FactInside: React.FC<FactProps> = ({ fact, shape: { slots, text: size }, index, days, shown, quiet }) => {
-    const { id, label, value, equal } = fact;
-    const { x, foot, letters } = slots[index];
-    const { scale, w, h } = drawnAt(fact, slots[index], days);
-    const lines = [...inLines(label, letters), ...inLines(saysOf(fact), letters)];
-    const named = inLines(label, letters).length;
-    return (
-        <g data-fact={id} className={`xo item ${!shown || quiet || equal || Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'coming'} ${quiet ? 'quiet' : equal ? 'equal' : ''}`}>
-            {/* It stands on its name, whatever its size */}
-            <g className="drawing" style={{ transform: `translate(${x - w / 2}px, ${foot - h}px) scale(${scale})` }}>{objectFor(id).draw}</g>
-            {lines.map((text, i) => (
-                <text key={i} className={i < named ? 'name' : 'effect'} x={x} y={foot + 4 + size * (0.85 + i * LINE)} textAnchor="middle" fontSize={size}>{text}</text>
-            ))}
-        </g>
-    );
-};
-
-interface BagInsideProps extends CaseProps {
-    facts?: Fact[];
-    /** Booked ahead, for the size of the calendar */
-    days?: number;
-    /** Another date than the one that was booked */
-    invented?: boolean;
-    /** How many have come through the scanner */
-    through?: number;
-    children?: React.ReactNode;
-}
+interface BagInsideProps extends CaseProps { children?: React.ReactNode }
 
 /** What the scanner sees: the outline of the same case, and in it what counts */
-export const BagInside = React.memo(({ place, shape, facts = [], days = 0, invented = false, through = Infinity, children }: BagInsideProps) => {
+export const BagInside = React.memo(({ place, shape, children }: BagInsideProps) => {
     const style = STYLES[place % STYLES.length];
     const { w, h, body } = shape;
     const { x, y, width, height } = body;
@@ -146,20 +106,7 @@ export const BagInside = React.memo(({ place, shape, facts = [], days = 0, inven
                 <rect className="d0" {...body} rx={style === 'trunk' ? 18 : 34} />
                 <rect className="ln" x={x + 9} y={y + 9} width={width - 18} height={height - 18} rx={style === 'trunk' ? 11 : 26} />
             </g>
-            {facts.map((fact, i) => <FactInside key={fact.id} fact={fact} days={days} shape={shape} index={i} shown={fact.equal || i < through} quiet={invented && fact.id !== DAYS} />)}
             {children}
         </svg>
     );
 });
-
-/** The paper tag on the case: how long before the stay it was booked */
-export const BagTag = React.memo(({ days }: { days: number }) => (
-    <svg className="tag" viewBox="-50 -8 100 126" aria-hidden="true">
-        <path className="tag-string" d="M0 0C-5 8-4 14 0 22" />
-        <path className="tag-paper" d="M-28 12h56l18 18v76a8 8 0 0 1-8 8h-76a8 8 0 0 1-8-8V30z" />
-        <circle className="tag-hole" cy="24" r="6" />
-        <text y="46" textAnchor="middle" fontSize="14">booked</text>
-        <text y="83" textAnchor="middle" fontSize="44" fontWeight="700" letterSpacing="-.04em">{days}</text>
-        <text y="102" textAnchor="middle" fontSize="14">{days === 1 ? 'day ahead' : 'days ahead'}</text>
-    </svg>
-));

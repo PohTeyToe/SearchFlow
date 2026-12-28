@@ -38,7 +38,7 @@ describe('moving between pages', () => {
     it('explains an unknown address and leads back', async () => {
         open('/no-such-page');
         expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Back to the suitcases' })).toHaveAttribute('href', '/');
+        expect(screen.getByRole('link', { name: 'Back to the hotel' })).toHaveAttribute('href', '/');
     });
 });
 
@@ -52,7 +52,7 @@ describe('the menu', () => {
         const menuButton = screen.getByRole('button', { name: 'Menu' });
         menuButton.focus();
         fireEvent.click(menuButton);
-        for (const name of ['Suitcases', 'Dashboard', 'Search Analytics', 'Users', 'Pipelines', 'Metrics']) {
+        for (const name of ['The hotel', 'Dashboard', 'Search Analytics', 'Users', 'Pipelines', 'Metrics']) {
             expect(within(screen.getByRole('navigation')).getByRole('link', { name })).toHaveTextContent(name);
         }
         expect(screen.getByText('With simulated data')).toBeInTheDocument();

@@ -1,0 +1,77 @@
+/* The first page: a grand hotel by the sea, and the roof that says how many rooms are sold */
+.stage { position: relative; height: max(100svh, 600px); overflow: hidden; background: #1f7f98; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.stage > canvas, .house { position: absolute; inset: 0; width: 100%; height: 100%; }
+.house { touch-action: manipulation; outline: 0; }
+.tale { position: absolute; inset: 56px var(--gutter) auto; pointer-events: none; }
+.tale h1 { margin: 0; font: 400 clamp(24px, 7.7vw, 44px)/1.02 'Hotel', 'B612', sans-serif; text-wrap: balance; }
+.line { margin: 9px 0 0; min-height: 2.3em; font-size: clamp(19px, 5.4vw, 26px); line-height: 1.15; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.roof { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; outline: 0; }
+.roof:active { cursor: grabbing; }
+.roof:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.hands { display: flex; gap: 10px; pointer-events: auto; }
+.stage:not(.wide) .hands { position: absolute; top: calc(max(100svh, 600px) - 56px - var(--road) + 12px); }
+.hands button { min-height: 46px; padding: 0 18px; border-radius: 3px; background: #ffd66b; color: #231a3a; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.hands button[aria-pressed='true'] { background: #fff; }
+.hands button:focus-visible { outline-color: #fff; }
+.note { position: absolute; inset: auto var(--gutter) 8px; margin: 0; font-size: 12.5px; line-height: 1.3; }
+.note a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.wide .tale { right: auto; width: calc(var(--room) - var(--gutter)); top: clamp(58px, 13svh, 130px); }
+.wide .tale h1 { font-size: min(calc(var(--room) * .118), 10svh); }
+.wide .line { margin-top: .75em; font-size: min(calc(var(--room) * .058), 4.8svh); min-height: 3em; }
+.wide .hands button { min-height: max(44px, 5.8svh); padding: 0 1.3em; font-size: clamp(16px, 2.1svh, 21px); }
+.wide .note { bottom: calc(var(--road) / 2 - .8em); font-size: 15px; }
+.bar.over > button { color: #fff; }
+@font-face { font-family: 'Hotel'; src: url('@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2') format('woff2'); font-display: swap; }
+
+/* A phone on its side */
+@media (max-height: 599px) and (orientation: landscape) { .stage { height: max(100svh, 430px); } }
+
+/* One booking, opened: its window, large */
+.booking { position: absolute; z-index: 5; width: min(390px, calc(100% - 24px)); max-height: calc(100% - 74px); overflow: auto; border: 6px solid #fff8ea; background: #ffd66b; color: #231a3a; transform-origin: 0 0; user-select: text; -webkit-user-select: text; --accent: #231a3a; outline: 0; }
+.booking:focus-visible { outline: 0; }
+.booking.dark-room { background: #33214d; color: #fff; --accent: #fff; }
+.booking .pane { position: relative; height: 118px; }
+.booking .pane canvas { display: block; width: 100%; height: 100%; }
+.booking .pane i { position: absolute; inset: 0; background: #33214d; transition: opacity .12s; }
+.booking .said { padding: 14px 20px 18px; }
+.booking h2 { margin: 0; font: 400 25px/1.08 'Hotel', 'B612', sans-serif; text-wrap: balance; }
+.booking p { margin: 8px 0 0; font-size: 15.5px; line-height: 1.35; }
+.booking .big { margin-top: 12px; font-size: 19px; line-height: 1.22; font-weight: 700; font-variant-numeric: tabular-nums; }
+.booking ul { margin: 12px 0 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.35; }
+.booking li + li { margin-top: 3px; }
+.booking .shut { position: absolute; z-index: 1; right: 0; top: 0; display: grid; place-items: center; width: 46px; height: 46px; background: #fff8ea; color: #231a3a; }
+.booking .step { margin-top: 14px; min-height: 46px; padding: 0 16px; border-radius: 3px; background: #231a3a; color: #fff; font-size: 15.5px; font-weight: 700; }
+.booking.dark-room .step { background: #ffd66b; color: #231a3a; }
+.try-date { display: block; margin-top: 10px; font-size: 14px; }
+.try-date input { display: block; width: 100%; height: 44px; margin: 0; appearance: none; background: none; cursor: grab; }
+.try-date input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: currentColor; }
+.try-date input::-moz-range-track { height: 6px; border-radius: 3px; background: currentColor; }
+.try-date input::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; margin-top: -12px; border: 4px solid #fff8ea; border-radius: 50%; background: #c22f46; }
+.try-date input::-moz-range-thumb { width: 22px; height: 22px; border: 4px solid #fff8ea; border-radius: 50%; background: #c22f46; }
+.twins { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #fff8ea; }
+.twins > div { background: #ffd66b; padding-bottom: 14px; }
+.twins h2 { padding: 12px 14px 0; font-size: 21px; }
+.twins p { padding: 0 14px; font-size: 14.5px; }
+.twins > div:last-child { background: #33214d; color: #fff; }
+
+/* Theirs */
+.yours { display: grid; gap: 34px 50px; align-items: center; padding: 72px var(--gutter) 0; background: #ffd66b; color: #231a3a; --accent: #231a3a; }
+.yours h2 { margin: 0; font: 400 clamp(32px, 4.6vw, 64px)/1 'Hotel', 'B612', sans-serif; }
+.yours p { margin: 10px 0 0; font-size: 18px; line-height: 1.4; }
+.yours .answer { margin-top: 20px; font-size: clamp(23px, 2.4vw, 34px); line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; }
+.yours .small { font-size: 14px; }
+.yours-house { position: relative; height: 430px; user-select: none; -webkit-user-select: none; }
+.yours-house canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pull { position: absolute; left: 0; top: 0; display: grid; place-items: center; min-width: 92px; min-height: 60px; font-size: 15px; font-weight: 700; line-height: 1.1; white-space: nowrap; text-align: center; cursor: grab; touch-action: none; outline: 0; }
+.pull span { display: block; padding: 9px 13px; border: 2px solid #231a3a; border-radius: 30px; background: #fff8ea; font-variant-numeric: tabular-nums; }
+.pull svg { display: inline-block; vertical-align: -2px; margin: 0 2px; }
+.pull:active { cursor: grabbing; }
+.pull:focus-visible span { outline: 3px solid #231a3a; outline-offset: 3px; }
+@media (min-width: 900px) { .yours { grid-template-columns: minmax(300px, 1fr) 1.75fr; } .yours-said { padding-bottom: 60px; } .yours-house { height: 560px; } }
+
+.about { padding: 22px var(--gutter) 40px; background: #231a3a; color: #fff; --accent: #fff; font-size: 15px; line-height: 1.5; }
+.about summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
+.about p { max-width: 82ch; margin: 0 0 12px; }
+.about a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 420px) { .booking .pane { height: 92px; } .booking .said { padding: 12px 16px 14px; } }
+.at-hotel .arriving i { display: none; }

@@ -33,7 +33,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children, title, subtitl
     useEffect(() => {
         document.title = title
             ? `SearchFlow: ${title}`
-            : 'SearchFlow: will they cancel?';
+            : 'SearchFlow: why hotels sell more rooms than they have';
     }, [title]);
 
     return (
