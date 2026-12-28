@@ -81,6 +81,7 @@ describe('a page that cannot be loaded', () => {
         render(<App />);
         await screen.findByRole('heading', { name: 'Settings' });
 
+        fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
         fireEvent.click(screen.getByRole('link', { name: 'Users' }));
         expect(await screen.findByRole('alert')).toHaveTextContent('This page could not be loaded');
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();

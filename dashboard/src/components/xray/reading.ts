@@ -21,7 +21,10 @@ const WORDS: Record<string, string> = {
     'Online TA': 'Online travel agent',
     'Offline TA/TO': 'Travel agent or tour operator',
     'No Deposit': 'No deposit',
-    'Transient-Party': 'Transient, part of a party',
+    // The authors: transient means not part of a group or contract, and a party is tied to at least one other booking
+    Transient: 'Not in a group',
+    'Transient-Party': 'Linked to another booking',
+    Contract: 'On a contract',
 };
 export const showFact = (id: string, values: BookingValues) => {
     if (id === 'weekend_stay_ratio') {
@@ -30,6 +33,18 @@ export const showFact = (id: string, values: BookingValues) => {
     }
     const text = featureOf(id).show(values[id as FeatureId]);
     return WORDS[text] ?? text;
+};
+
+/** Short enough to stand under the thing itself */
+const SHORT: Record<string, string> = {
+    'Online travel agent': 'Online agent', 'Travel agent or tour operator': 'Tour operator', 'Linked to another booking': 'Linked booking',
+};
+export const shortFact = (id: string, values: BookingValues) => {
+    if (id === 'adr') return `€${Math.round(values.adr)}`;
+    if (id === 'previous_cancellations') return `${values.previous_cancellations} canceled`;
+    if (id === 'previous_bookings_not_canceled') return `${values.previous_bookings_not_canceled} kept`;
+    const text = showFact(id, values);
+    return SHORT[text] ?? text;
 };
 
 export const toReading = ({ base, chance, contributions }: Explanation): Reading => ({

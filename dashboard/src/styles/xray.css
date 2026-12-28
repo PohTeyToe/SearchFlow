@@ -25,8 +25,6 @@
 .xo.icon .thin { stroke-opacity: 0; }
 
 .item { cursor: pointer; transition: opacity .16s, color .25s; }
-.item.faint { opacity: .36; }
 .item .touch { fill: transparent; }
-.item .mark { fill: none; stroke: var(--text-primary); stroke-width: 2.5; }
 .thing { transition: transform .34s cubic-bezier(.3, 1.2, .5, 1); }
-.sliding .thing { transition: none; }
+.thing-name { fill: currentColor; font-weight: 700; transition: transform .34s cubic-bezier(.3, 1.2, .5, 1); }

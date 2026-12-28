@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { BagInside } from '../xray/Bag';
 import { ObjectIcon } from '../xray/objects';
-import { packBag } from '../xray/pack';
+import { LYING, packBag } from '../xray/pack';
 import { pushes } from '../xray/reading';
-import { Sum } from '../xray/Sum';
+import { Sum } from './Sum';
 import type { ScoreFactor } from '../../types';
 
 interface ScoreBreakdownProps {
@@ -21,7 +21,7 @@ const AREA_PER_SCORE = 38000;
 /** The demo score opened up: two things in a bag, the sum they make, and the same two as a list */
 export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({ factors, baseValue, finalScore, userId = '1' }) => {
     const [active, setActive] = useState<string>();
-    const packed = useMemo(() => packBag(factors, { perUnit: AREA_PER_SCORE }), [factors]);
+    const packed = useMemo(() => packBag(factors, { area: AREA_PER_SCORE }).things, [factors]);
     const sorted = [...factors].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     const most = Math.max(0.01, ...sorted.map((f) => Math.abs(f.value)));
     const { up, down } = pushes(factors);
@@ -32,9 +32,8 @@ export const ScoreBreakdown: React.FC<ScoreBreakdownProps> = ({ factors, baseVal
             <p className="breakdown-rule">
                 The score uses activity rules for the last 60 days. It is not a prediction of booking cancellation.
             </p>
-            <div className="screen"><div className="plate"><BagInside id={userId} packed={packed} active={active} onActive={setActive} onPick={setActive} /></div></div>
+            <div className="screen"><BagInside place={parseInt(userId.replace(/\D/g, ''), 10) || 0} shape={LYING} packed={packed} active={active} onPick={setActive} /></div>
             <Sum
-                fromZero
                 start={points(baseValue)}
                 up={points(up)}
                 end={points(finalScore)}

@@ -1,14 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Scanner } from '../components/xray/Scanner';
 import { applyEdit, changedFacts, weekendNights } from '../components/xray/edits';
-import { trackRecord } from '../components/xray/Outcome';
-import { INSIDE, packBag } from '../components/xray/pack';
+import { HowGood, bandOf, trackRecord } from '../components/xray/HowGood';
+import { LYING, STANDING, packBag, swell } from '../components/xray/pack';
+import { chanceSoFar } from '../components/xray/useBelt';
 import { logit, pushes, showChance, toReading } from '../components/xray/reading';
 import { bookings, explain, facts, features, type BookingValues } from '../model';
 import { createEngine } from '../model/engine';
+
+// The page holds hundreds of drawn shapes. Working out for each whether it is hidden takes jsdom seconds per question.
+configure({ defaultHidden: true });
 
 // jsdom has no workers, so the real trees run on this thread
 const { file } = vi.hoisted(() => ({ file: { broken: false, silent: false } }));
@@ -29,6 +33,7 @@ const originalMatchMedia = window.matchMedia;
 beforeEach(() => {
     file.broken = false;
     file.silent = false;
+    sessionStorage.clear();
     window.matchMedia = ((query: string) => ({ ...originalMatchMedia(query), matches: query.includes('reduced-motion') })) as typeof window.matchMedia;
 });
 afterEach(() => { window.matchMedia = originalMatchMedia; });
@@ -55,29 +60,62 @@ describe('the sum', () => {
     });
 });
 
-describe('packing', () => {
-    it('keeps all 14 things apart, inside the case, orange left of blue', () => {
+describe('the sum so far', () => {
+    it('starts at the base, ends at the chance and moves with every thing that passes', () => {
         for (const values of cases) {
-            const packed = packBag(read(values).factors);
-            expect(packed).toHaveLength(14);
-            packed.forEach((a, i) => {
-                expect(a.x - a.w / 2).toBeGreaterThanOrEqual(INSIDE.left - 0.1);
-                expect(a.x + a.w / 2).toBeLessThanOrEqual(INSIDE.right + 0.1);
-                expect(a.y - a.h / 2).toBeGreaterThanOrEqual(INSIDE.top - 0.1);
-                expect(a.y + a.h / 2).toBeLessThanOrEqual(INSIDE.bottom + 0.1);
-                for (const b of packed.slice(i + 1)) {
+            const { base, chance, factors } = read(values);
+            const load = { base, chance, packed: packBag(factors).things };
+            expect(chanceSoFar(load, 0)).toBeCloseTo(base, 6);
+            expect(chanceSoFar(load, LYING.w)).toBe(chance);
+            // Through once in small steps: never a jump, so a slow hand sees every push build up
+            let old = base;
+            for (let passed = 0; passed <= LYING.w; passed += 2) {
+                const now = chanceSoFar(load, passed);
+                expect(Math.abs(now - old)).toBeLessThan(0.06);
+                old = now;
+            }
+        }
+    });
+});
+
+describe('packing', () => {
+    it.each([['lying', LYING], ['standing', STANDING]])('keeps all 14 things apart in a %s case', (_, shape) => {
+        const { inside } = shape;
+        for (const values of cases) {
+            const { things } = packBag(read(values).factors, { shape, label: () => 'fourteen chars' });
+            expect(things).toHaveLength(14);
+            things.forEach((a, i) => {
+                expect(a.x - a.w / 2).toBeGreaterThanOrEqual(inside.left - 0.1);
+                expect(a.x + a.w / 2).toBeLessThanOrEqual(inside.right + 0.1);
+                expect(a.y - a.h / 2).toBeGreaterThanOrEqual(inside.top - 0.1);
+                expect(a.y + a.h / 2).toBeLessThanOrEqual(inside.bottom + 0.1);
+                for (const b of things.slice(i + 1)) {
                     const apart = Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2;
                     expect(apart, `${a.factor.feature} and ${b.factor.feature}`).toBe(true);
-                    if (a.factor.value >= 0 && b.factor.value < 0) expect(a.x + a.w / 2).toBeLessThanOrEqual(b.x - b.w / 2);
                 }
             });
         }
     });
 
-    it('draws a stronger reason at least as large', () => {
-        const packed = packBag(read(bookings[1].values).factors);
-        const areas = packed.map((p) => Math.round(p.w * p.h));
-        expect(areas).toEqual([...areas].sort((a, b) => b - a));
+    it('draws a stronger reason at least as large, and lets it through first', () => {
+        for (const { values } of bookings) {
+            const { things } = packBag(read(values).factors);
+            const areas = things.map((p) => Math.round(p.w * p.h));
+            expect(areas).toEqual([...areas].sort((a, b) => b - a));
+            expect(things[0].x).toBeLessThanOrEqual((LYING.inside.left + LYING.inside.right) / 2 + 0.1);
+        }
+    });
+
+    it('leaves every thing where it lies when one of them is changed', () => {
+        const values = bookings.find((b) => b.line === 69723)!.values;
+        const before = packBag(read(values).factors);
+        const after = swell(before, read({ ...values, lead_time: 15 }).factors, ['lead_time']);
+        for (const thing of before.things) {
+            const now = after.find((t) => t.factor.feature === thing.factor.feature)!;
+            expect(Math.abs(now.x - thing.x)).toBeLessThan(30);
+        }
+        const size = (list: typeof after) => list.find((t) => t.factor.feature === 'lead_time')!.w;
+        expect(size(after)).toBeLessThan(size(before.things) / 2);
     });
 });
 
@@ -99,105 +137,156 @@ describe('changing a booking and back', () => {
 });
 
 describe('Scanner', () => {
-    const slider = () => screen.getByRole('slider', { name: 'Booking in the scanner' });
-    const said = () => slider().getAttribute('aria-valuetext')!;
+    const belt = () => screen.getByRole('slider', { name: 'Suitcases on the belt' });
+    const said = () => belt().getAttribute('aria-valuetext')!;
     const byLine = (line: number) => bookings.find((b) => b.line === line)!;
+    const placeOf = (line: number) => Number(byLine(line).id.replace(/\D/g, ''));
     const chanceOf = (values: BookingValues) => `${showChance(engine.explain(values).chance)}% chance of canceling`;
-    async function scan() {
-        render(<Scanner />);
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        // With motion the bag has to travel first, which takes a busy machine a while
-        await screen.findByRole('group', { name: 'Everything in this bag' }, { timeout: 8000 });
-    }
-    const pick = (feature: string) => fireEvent.click(document.querySelector(`[data-tray="${feature}"]`)!);
-
-    it('keeps the chance and the sum back until the bag has gone through', async () => {
+    const next = () => screen.getByRole('button', { name: 'Next bag' });
+    const button = (name: string) => screen.getByRole('button', { name });
+    const pick = (feature: string) => fireEvent.change(screen.getByRole('combobox', { name: 'Thing in the bag' }), { target: { value: feature } });
+    const note = () => document.querySelector('.ask')!;
+    async function pull() {
         render(<Scanner />);
         await waitFor(() => expect(document.querySelectorAll('.item').length).toBeGreaterThan(0));
-        expect(said()).toContain('not scanned yet');
-        expect(document.querySelector('.sum')).toBeNull();
-        expect(document.querySelector('.monitor-head')).not.toHaveTextContent('%');
+        fireEvent.click(next());
+        await screen.findByRole('button', { name: 'Stayed' }, { timeout: 8000 });
+    }
+    async function goTo(line: number) {
+        for (let i = Number(belt().getAttribute('aria-valuenow')); i < placeOf(line); i++) fireEvent.click(next());
+        await waitFor(() => expect(said()).toContain(chanceOf(byLine(line).values)));
+    }
+    /** A mouse with a time for every move, since a throw is about speed */
+    const mouse = (type: string, x: number, at: number) => {
+        const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 400, button: 0, buttons: type === 'pointerup' ? 0 : 1 });
+        Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, timeStamp: { value: at } });
+        fireEvent(document.querySelector('.stage')!, event);
+    };
 
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
-        expect(document.querySelector('.sum')).toHaveAttribute('aria-label', expect.stringContaining('Result 67%'));
+    it('starts with the first case part way through and gives no result yet', async () => {
+        render(<Scanner />);
+        await waitFor(() => expect(document.querySelectorAll('.item').length).toBeGreaterThan(0));
+        expect(said()).toBe('Booking 1, part way through');
+        expect(screen.queryByRole('button', { name: 'Stayed' })).toBeNull();
+        expect(note()).toHaveTextContent('Pull the suitcase through.');
     });
 
-    it('moves with the keyboard and stops at both ends', async () => {
+    it('follows the hand one to one, stays where it is let go, and goes back', async () => {
+        window.matchMedia = originalMatchMedia; // with motion
+        Element.prototype.setPointerCapture = vi.fn();
+        await pull();
+        const row = () => document.querySelector<HTMLElement>('[data-row]')!.style.transform;
+        await waitFor(() => expect(row()).toBe('translate3d(0px,0,0)'));
+        mouse('pointerdown', 900, 1000);
+        mouse('pointermove', 898, 1100); // too little to tell a drag from a click
+        mouse('pointermove', 600, 1400);
+        await waitFor(() => expect(row()).toBe('translate3d(-300px,0,0)'));
+        mouse('pointerup', 600, 1900); // held still before letting go
+        await new Promise((done) => setTimeout(done, 200));
+        expect(row()).toBe('translate3d(-300px,0,0)');
+        mouse('pointerdown', 600, 2000);
+        mouse('pointermove', 700, 2100);
+        mouse('pointermove', 900, 2400);
+        await waitFor(() => expect(row()).toMatch(/translate3d\(-?0(\.0+)?px/));
+        mouse('pointerup', 900, 2900);
+    });
+
+    it('rolls on to the next bag when it is thrown', async () => {
+        window.matchMedia = originalMatchMedia;
+        Element.prototype.setPointerCapture = vi.fn();
+        await pull();
+        mouse('pointerdown', 900, 1000);
+        for (let i = 1; i <= 6; i++) mouse('pointermove', 900 - i * 50, 1000 + i * 16);
+        mouse('pointerup', 600, 1100);
+        await waitFor(() => expect(said()).toContain('Booking 2, 26%'), { timeout: 8000 });
+    }, 20_000);
+
+    it('moves with the keyboard, a little or a whole bag, and stops at both ends', async () => {
         render(<Scanner />);
-        const at = () => slider().getAttribute('aria-valuenow');
-        fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(at()).toBe('1');
-        fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(at()).toBe('2');
-        fireEvent.keyDown(slider(), { key: 'End' });
-        fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(at()).toBe(String(bookings.length));
-        fireEvent.keyDown(slider(), { key: 'Home' });
+        const at = () => belt().getAttribute('aria-valuenow');
+        // Small steps catch where the bag is fully read, so nobody has to hit it exactly
+        for (let i = 0; i < 9 && !said().includes('%'); i++) {
+            fireEvent.keyDown(belt(), { key: 'ArrowRight' });
+            await new Promise((done) => setTimeout(done, 50));
+        }
+        expect(said()).toContain(chanceOf(byLine(69723).values));
+        fireEvent.keyDown(belt(), { key: 'PageUp' });
+        await waitFor(() => expect(at()).toBe('2'));
+        fireEvent.keyDown(belt(), { key: 'End' });
+        fireEvent.keyDown(belt(), { key: 'ArrowRight' });
+        await waitFor(() => expect(at()).toBe(String(bookings.length)));
+        fireEvent.keyDown(belt(), { key: 'Home' });
         await waitFor(() => expect(said()).toContain('Booking 1,'));
     });
 
-    it('can change every one of the 14 things from the trays', async () => {
-        await scan();
+    it('can change every one of the 14 things', async () => {
+        await pull();
         for (const { id, label } of features) {
             pick(id);
-            expect(document.querySelector('.editor')).toContainElement(screen.getByLabelText(label));
+            expect(document.querySelector('.tape')).toContainElement(screen.getByLabelText(label));
         }
     });
 
     it('says size and direction of a reason, never a share of the chance', async () => {
-        await scan();
-        const written = [...document.querySelectorAll('.labels, .trays button, .editor, .sum-col.up, .sum-col.down')]
-            .map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.textContent}`);
-        expect(written.length).toBeGreaterThan(16);
+        await pull();
+        const written = [...screen.getByRole('combobox', { name: 'Thing in the bag' }).querySelectorAll('option')].map((o) => o.textContent!);
+        expect(written).toHaveLength(14);
         // Neither a percentage nor points: a log-odds contribution is not a share of anything
         for (const text of written) expect(text).not.toMatch(/%|percent|point|[+−-]\s?\d/i);
-        expect(document.querySelector('[data-tray="lead_time"]')).toHaveAttribute('aria-label', 'Booked ahead: 315 days ahead, Raises it a lot');
+        expect(written[0]).toBe('Booked ahead: 315 days ahead. Raises it a lot');
     });
 
     it('shows what happened only after a guess, and keeps the score', async () => {
-        await scan();
-        expect(screen.queryByText('Canceled')).not.toBeInTheDocument();
-        expect(screen.queryByText('Stayed')).not.toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'They stayed' }));
+        await pull();
+        expect(document.querySelector('.stamp')).toBeNull();
+        fireEvent.click(button('Stayed'));
         expect(byLine(69723).canceled).toBe(true);
-        expect(screen.getByText('Canceled')).toHaveClass('stamp');
-        expect(screen.getByText('The model got it. You did not.')).toBeInTheDocument();
-        expect(screen.getByText(/On these bags/)).toHaveTextContent('you 0 of 1, model 1 of 1. Over all 24,141 test bookings the model was right 82% of the time');
+        expect(document.querySelector('.stamp')).toHaveTextContent('Canceled');
+        expect(screen.getByRole('status')).toHaveTextContent('The model got it, you didn’t. You 0, model 1 of 1.');
     });
 
-    it('marks a changed booking and takes its real outcome away', async () => {
-        await scan();
-        fireEvent.click(screen.getByRole('button', { name: 'They canceled' }));
+    it('marks a what-if and takes its real outcome away', async () => {
+        await pull();
+        fireEvent.click(button('Canceled'));
         pick('deposit_type_encoded');
         fireEvent.click(within(screen.getByRole('group', { name: 'Deposit type' })).getByRole('button', { name: 'Non-refundable' }));
 
         const changed = { ...byLine(69723).values, deposit_type_encoded: 'Non Refund' };
         await waitFor(() => expect(said()).toContain(chanceOf(changed)));
-        expect(screen.getAllByText('Changed by you').length).toBeGreaterThan(0);
-        expect(screen.getByText(/there is no real outcome/)).toBeInTheDocument();
+        expect(screen.getByText('chance in your what-if')).toBeInTheDocument();
+        expect(screen.getByText(/Your what-if/)).toHaveTextContent('It was 67%.');
         expect(document.querySelector('.stamp')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'They canceled' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Canceled' })).not.toBeInTheDocument();
         expect(screen.getByText(/14,494 of all 14,587/)).toHaveTextContent('cannot say why');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Put it back' }));
+        fireEvent.click(button('Put it back'));
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
         expect(document.querySelector('.stamp')).toHaveTextContent('Canceled');
     });
 
-    it('is not a change when a fact is set back by hand', async () => {
-        await scan();
-        pick('lead_time');
-        const lead = () => screen.getByRole('slider', { name: 'Booked ahead' });
-        fireEvent.change(lead(), { target: { value: '20' } });
-        expect(screen.getAllByText('Changed by you').length).toBeGreaterThan(0);
-        fireEvent.change(lead(), { target: { value: '315' } });
-        expect(screen.queryByText('Changed by you')).not.toBeInTheDocument();
+    it('turns the first bag into the second by its calendar alone', async () => {
+        await pull();
+        fireEvent.change(screen.getByRole('slider', { name: 'Booked ahead' }), { target: { value: '15' } });
+        await waitFor(() => expect(said()).toContain(chanceOf(byLine(25334).values)));
     });
 
-    it('puts a slider back when the finger turns out to be scrolling the page', async () => {
-        await scan();
-        pick('lead_time');
+    it('is not a change when a fact is set back by hand', async () => {
+        await pull();
+        const lead = () => screen.getByRole('slider', { name: 'Booked ahead' });
+        fireEvent.change(lead(), { target: { value: '20' } });
+        expect(screen.getByText(/Your what-if/)).toBeInTheDocument();
+        fireEvent.change(lead(), { target: { value: '315' } });
+        expect(screen.queryByText(/Your what-if/)).not.toBeInTheDocument();
+    });
+
+    it('pulls the bag in when something is changed half way', async () => {
+        render(<Scanner />);
+        fireEvent.change(await screen.findByRole('slider', { name: 'Booked ahead' }), { target: { value: '15' } });
+        await waitFor(() => expect(said()).toContain(chanceOf({ ...byLine(69723).values, lead_time: 15 })));
+    });
+
+    it('puts the calendar back when the finger turns out to be scrolling the page', async () => {
+        await pull();
         const lead = screen.getByRole('slider', { name: 'Booked ahead' });
         fireEvent.pointerDown(lead, { pointerId: 1 });
         fireEvent.change(lead, { target: { value: '71' } });
@@ -215,8 +304,7 @@ describe('Scanner', () => {
         finger('pointermove', 240);
         finger('pointerup', 200);
         expect(lead).toHaveValue('315');
-        expect(screen.queryByText('Changed by you')).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'They canceled' })).toBeInTheDocument();
+        expect(button('Canceled')).toBeInTheDocument();
 
         finger('pointerdown', 300); // a tap is meant for the slider
         fireEvent.change(lead, { target: { value: '200' } });
@@ -226,54 +314,32 @@ describe('Scanner', () => {
 
     it('counts every quick press on Next, also while the belt is still moving', async () => {
         window.matchMedia = originalMatchMedia; // with motion
-        await scan();
+        await pull();
         for (let i = 0; i < 6; i++) {
-            fireEvent.click(screen.getByRole('button', { name: 'Next bag' }));
+            fireEvent.click(next());
             await new Promise((done) => setTimeout(done, 60));
         }
         await waitFor(() => expect(said()).toMatch(/^Booking 7, \S+ chance of canceling/), { timeout: 8000 });
-    }, 20_000);
-
-    it('keeps Next at the thumb on a phone while the bags pass, so quick presses count there too', async () => {
-        const phone = (query: string) => ({ ...originalMatchMedia(query), matches: query === '(max-width: 1023px)' });
-        window.matchMedia = phone as typeof window.matchMedia; // a phone, with motion
-        await scan();
-        const next = screen.getByRole('button', { name: 'Next' });
-        next.focus();
-        for (let i = 0; i < 6; i++) {
-            expect(next).toBeInTheDocument();
-            fireEvent.click(next);
-            await new Promise((done) => setTimeout(done, 60));
-            // Nothing about the outcome shows while a bag is on its way
-            expect(screen.queryByRole('button', { name: 'They canceled' })).toBeNull();
-        }
-        await waitFor(() => expect(said()).toMatch(/^Booking 7, \S+ chance of canceling/), { timeout: 8000 });
-        expect(screen.getByRole('button', { name: 'They canceled' })).toBeInTheDocument();
-        expect(next).toHaveFocus();
     }, 20_000);
 
     it('judges a guess by the booking as it was made, not by an answer for a changed one', async () => {
-        await scan();
-        fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        const second = byLine(25334); // 26%, and the guest stayed
-        await waitFor(() => expect(said()).toContain(chanceOf(second.values)));
+        await pull();
+        await goTo(25334); // 26%, and the guest stayed
+        const second = byLine(25334);
         pick('deposit_type_encoded');
-        fireEvent.click(screen.getByRole('button', { name: 'Non-refundable' }));
+        fireEvent.click(button('Non-refundable'));
         await waitFor(() => expect(said()).toContain(chanceOf({ ...second.values, deposit_type_encoded: 'Non Refund' })));
 
         file.silent = true; // the answer for the original is still on its way
-        fireEvent.click(screen.getByRole('button', { name: 'Put it back' }));
-        fireEvent.click(screen.getByRole('button', { name: 'They canceled' }));
-        expect(screen.getByText('The model got it. You did not.')).toBeInTheDocument();
+        fireEvent.click(button('Put it back'));
+        fireEvent.click(button('Canceled'));
+        expect(screen.getByRole('status')).toHaveTextContent('The model got it, you didn’t.');
         expect(said()).toContain(chanceOf(second.values));
     });
 
     it.each([1149, 37556])('brings every fact of line %i back exactly, one step there and one back', async (line) => {
-        await scan();
-        const target = Number(byLine(line).id.replace(/\D/g, ''));
-        for (let i = 1; i < target; i++) fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        await waitFor(() => expect(said()).toContain(`Booking ${target},`));
-        await screen.findByRole('group', { name: 'Everything in this bag' });
+        await pull();
+        await goTo(line);
         for (const { id } of features) {
             pick(id);
             const more = screen.queryByRole('button', { name: /^More:/ });
@@ -281,106 +347,98 @@ describe('Scanner', () => {
             const less = screen.getByRole('button', { name: /^Less:/ });
             const [there, back] = more.getAttribute('aria-disabled') === 'true' ? [less, more] : [more, less];
             fireEvent.click(there);
-            expect(screen.getAllByText('Changed by you').length, id).toBeGreaterThan(0);
+            expect(screen.getByText(/Your what-if/), id).toBeInTheDocument();
             fireEvent.click(back);
-            expect(screen.queryByText('Changed by you'), id).not.toBeInTheDocument();
+            expect(screen.queryByText(/Your what-if/), id).not.toBeInTheDocument();
         }
     }, 15_000);
 
     it('offers whole weekend nights, and none for a stay without nights', async () => {
-        await scan();
+        await pull();
         pick('weekend_stay_ratio');
-        expect(document.querySelector('.editor')).toHaveTextContent('2 of 5 nights');
-        fireEvent.click(screen.getByRole('button', { name: 'More: Weekend share' }));
-        expect(document.querySelector('.editor')).toHaveTextContent('3 of 5 nights');
+        expect(document.querySelector('.tape-fact')).toHaveTextContent('2 of 5 nights');
+        fireEvent.click(button('More: Weekend share'));
+        expect(document.querySelector('.tape-fact')).toHaveTextContent('3 of 5 nights');
 
-        const target = Number(byLine(96697).id.replace(/\D/g, ''));
-        fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
-        for (let i = 0; i < target; i++) fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        await screen.findByRole('group', { name: 'Everything in this bag' });
+        await goTo(96697);
         pick('weekend_stay_ratio');
-        expect(document.querySelector('.editor')).toHaveTextContent('No nights');
+        expect(document.querySelector('.tape-fact')).toHaveTextContent('No nights');
         expect(screen.queryByRole('slider', { name: 'Weekend share' })).not.toBeInTheDocument();
     });
 
     it('offers a refundable deposit only where one was booked, with how that went', async () => {
-        await scan();
+        await pull();
         pick('deposit_type_encoded');
         expect(screen.queryByRole('button', { name: 'Refundable' })).not.toBeInTheDocument();
-        const target = Number(byLine(4784).id.replace(/\D/g, ''));
-        for (let i = 1; i < target; i++) fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        await waitFor(() => expect(said()).toContain(`Booking ${target},`));
-        await screen.findByRole('group', { name: 'Everything in this bag' });
+        await goTo(4784);
         pick('deposit_type_encoded');
         expect(screen.getByText(/Only 162 of all 119,390 bookings were refundable, and 36 of those were canceled/)).toBeInTheDocument();
     });
 
-    it('drops a hint that a change has made untrue or that would give the outcome away', async () => {
-        await scan();
-        const head = () => document.querySelector('.monitor-head')!;
-        expect(head()).toHaveTextContent('the next bag differs in one');
-        pick('lead_time');
-        fireEvent.click(screen.getByRole('button', { name: 'More: Booked ahead' }));
-        expect(head()).not.toHaveTextContent('differs in one');
-        fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        expect(head()).toHaveTextContent('Booking 2');
-        expect(head()).not.toHaveTextContent('differs');
+    it('drops a note that a change has made untrue or that would give the outcome away', async () => {
+        await pull();
+        expect(note()).toHaveTextContent('differs only in its calendar');
+        fireEvent.click(button('More: Booked ahead'));
+        expect(note()).not.toHaveTextContent('calendar');
+        await goTo(25334);
+        expect(note()).not.toHaveTextContent('calendar');
 
-        const miss = Number(byLine(27468).id.replace(/\D/g, ''));
-        for (let i = 2; i < miss; i++) fireEvent.keyDown(slider(), { key: 'ArrowRight' });
-        fireEvent.click(await screen.findByRole('button', { name: 'They canceled' }));
-        expect(head()).toHaveTextContent('where the guest stayed');
-        pick('lead_time');
-        fireEvent.click(screen.getByRole('button', { name: 'More: Booked ahead' }));
-        expect(head()).not.toHaveTextContent('stayed');
+        await goTo(27468);
+        expect(note()).not.toHaveTextContent('miss');
+        fireEvent.click(button('Canceled'));
+        expect(note()).toHaveTextContent('guests who stayed');
+        fireEvent.click(button('More: Booked ahead'));
+        expect(note()).not.toHaveTextContent('stayed');
     });
 
     it('never drops the keyboard when a button disappears', async () => {
-        render(<Scanner />);
-        const pull = screen.getByRole('button', { name: /Pull the bag through/ });
-        pull.focus();
-        fireEvent.click(pull);
-        expect(slider()).toHaveFocus();
-        const guess = await screen.findByRole('button', { name: 'They canceled' });
-        guess.focus();
-        fireEvent.click(guess);
-        const verdict = () => screen.getByRole('group', { name: 'What really happened' });
-        await waitFor(() => expect(verdict()).toHaveFocus());
+        await pull();
+        const answer = () => screen.getByRole('group', { name: 'What really happened' });
+        button('Canceled').focus();
+        fireEvent.click(button('Canceled'));
+        expect(answer()).toHaveFocus();
         pick('deposit_type_encoded');
-        fireEvent.click(screen.getByRole('button', { name: 'Non-refundable' }));
-        const undo = screen.getByRole('button', { name: 'Put it back' });
-        undo.focus();
-        fireEvent.click(undo);
-        await waitFor(() => expect(verdict()).toHaveFocus());
-        screen.getByRole('button', { name: 'Start over' }).focus();
-        fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
-        expect(slider()).toHaveFocus();
+        fireEvent.click(button('Non-refundable'));
+        button('Put it back').focus();
+        fireEvent.click(button('Put it back'));
+        expect(answer()).toHaveFocus();
+        button('Start over').focus();
+        fireEvent.click(button('Start over'));
+        expect(belt()).toHaveFocus();
     });
 
-    it('starts over clean', async () => {
-        await scan();
-        fireEvent.click(screen.getByRole('button', { name: 'They canceled' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Start over' }));
-        expect(document.querySelector('.sum')).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
-        await screen.findByRole('button', { name: 'They canceled' });
+    it('remembers the belt over a reload, and starts over clean', async () => {
+        await pull();
+        fireEvent.click(button('Canceled'));
+        await goTo(25334);
+        await waitFor(() => expect(sessionStorage.getItem('searchflow-belt')).toContain('"pos":1'));
+        cleanup();
+        render(<Scanner />);
+        await waitFor(() => expect(said()).toContain(chanceOf(byLine(25334).values)));
+        fireEvent.click(screen.getByRole('button', { name: 'Previous bag' }));
+        await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('You 1, model 1 of 1.'));
+
+        fireEvent.click(button('Start over'));
+        await waitFor(() => expect(said()).toBe('Booking 1, part way through'));
         expect(document.querySelector('.stamp')).toBeNull();
+        fireEvent.click(next());
+        expect(await screen.findByRole('button', { name: 'Canceled' })).toBeInTheDocument();
     });
 
     it('says so when the model cannot be loaded, and works after trying again', async () => {
         file.broken = true;
         render(<Scanner />);
         expect(await screen.findByRole('alert')).toHaveTextContent('The scanner could not start');
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fireEvent.click(button('Try again'));
         expect(await screen.findByRole('button', { name: 'Reload the page' })).toBeInTheDocument();
         cleanup();
 
         render(<Scanner />);
         await screen.findByRole('alert');
         file.broken = false;
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fireEvent.click(button('Try again'));
         await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
-        fireEvent.click(screen.getByRole('button', { name: /Pull the bag through/ }));
+        fireEvent.click(next());
         await waitFor(() => expect(said()).toContain('% chance of canceling'));
         expect(vi.mocked(explain)).toHaveBeenCalled();
     });
@@ -406,8 +464,18 @@ describe('track record', () => {
     it('comes from all test bookings, not from the 40 on the belt', () => {
         const total = facts.calibration.reduce((sum, band) => sum + band.count, 0);
         expect(total).toBe(facts.heldOut.count);
-        expect(trackRecord(0.9978).text).toBe('Of 3,778 test bookings that scored 90 to 100%, 3,777 were canceled.');
-        expect(trackRecord(1).count).toBe(3778);
-        expect(trackRecord(0.05).from).toBe(0);
+        expect(trackRecord(bandOf(0.9978))).toBe('Of 3,778 that scored 90 to 100%, 3,777 canceled.');
+        expect(bandOf(1)).toBe(9);
+        expect(bandOf(0.05)).toBe(0);
+    });
+
+    it('says how good the model is and is not, where the bookings come from and how they were chosen', () => {
+        render(<HowGood chance={0.67} aboutRef={null} />);
+        expect(screen.getByText(/24,141 bookings it had never seen/)).toHaveTextContent('right about 82% of them. Always answering “stayed” gets 62%.');
+        expect(screen.getByText(/Your last suitcase/)).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled.');
+        const about = document.querySelector('#about')!;
+        for (const truth of ['never saw them in training', 'Six are picked examples', 'The other 34 are a random draw', 'CC BY 4.0', 'Nuno Antonio, Ana de Almeida and Luis Nunes', 'not what the guest would have done', 'simulated traffic']) {
+            expect(about).toHaveTextContent(truth);
+        }
     });
 });

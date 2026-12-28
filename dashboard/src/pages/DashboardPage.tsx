@@ -2,14 +2,11 @@ import React, { Suspense, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MainLayout } from '../components/layout';
-import { SignMark } from '../components/layout/pictograms';
 import { MetricNumber } from '../components/motion/MetricNumber';
 import { BagTag } from '../components/dashboard/BagTag';
 import { LiveEventsFeed } from '../components/dashboard/LiveEventsFeed';
 import { WeekFunnel } from '../components/dashboard/WeekFunnel';
 import { ObjectIcon } from '../components/xray/objects';
-import { Credit } from '../components/xray/Credit';
-import { Scanner } from '../components/xray/Scanner';
 import { usePipelineStatus, useSearchFunnel } from '../hooks';
 import { useMediaQuery } from '../hooks/useCustomHooks';
 import { mockApi } from '../services';
@@ -58,36 +55,8 @@ export const DashboardPage: React.FC = () => {
         .sort((a, b) => b.riskScore.score - a.riskScore.score), [users]);
 
     return (
-        <MainLayout
-            fullWidth
-            title="Dashboard"
-            origin={<><strong>On the belt: real bookings</strong> from two hotels in Portugal. <strong>Below it: simulated</strong> search traffic.</>}
-        >
-            <section className="hero">
-                <div className="hero-sign">
-                    <div className="sign">
-                        <SignMark picture="bag" />
-                        <h1><span>Some guests book, then cancel.</span> <span>See what the model sees.</span></h1>
-                    </div>
-                    <div className="sign where">
-                        <p><strong>These bookings are real</strong> 40 past bookings at a resort in the Algarve and a city hotel in Lisbon</p>
-                    </div>
-                </div>
-                <Scanner />
-                <Credit />
-            </section>
-
-            <div className="crossing">
-                <div className="sign">
-                    <SignMark picture="search" />
-                    <div>
-                        <p className="crossing-title">From here on: simulated travelers</p>
-                        <p>The bookings above were real people’s. Every search, click and user below is made up by this demo.</p>
-                    </div>
-                </div>
-            </div>
-
-            <div className="page sections">
+        <MainLayout title="Dashboard" subtitle="A made-up week of travel searches">
+            <div className="sections">
                 <section>
                     <h2>Most searches never become a trip</h2>
                     <p className="lead">One suitcase for every search. Search → Click → Book — last 7 days (UTC), including today so far</p>
@@ -142,7 +111,7 @@ export const DashboardPage: React.FC = () => {
                             );
                         })}
                     </ul>
-                    <Link to="/pipelines">Details →</Link>
+                    <Link to="/pipelines">Details</Link>
                 </section>
             </div>
         </MainLayout>

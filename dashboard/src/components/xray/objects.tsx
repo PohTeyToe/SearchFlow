@@ -48,7 +48,7 @@ const priceTag: PackedObject = {
             <path className="d1" d="M4 33 27 7a8 8 0 0 1 6-3h73a7 7 0 0 1 7 7v44a7 7 0 0 1-7 7H33a8 8 0 0 1-6-3z" />
             <circle className="d3 ring" cx="25" cy="33" r="7" />
             <path className="ln" d="M25 33C10 26 6 12 14 3" />
-            <path className="hv" d="M66 22c-3-5-16-5-16 3 0 9 17 6 17 15 0 8-14 8-18 2M58 14v38" />
+            <path className="hv" d="M70 20a14 14 0 1 0 0 26M44 29h19M44 37h17" />
             <path className="ln" d="M82 16v34M87 16v34M91 16v34M97 16v34M101 16v34" />
         </>
     ),

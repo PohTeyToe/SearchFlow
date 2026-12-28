@@ -87,7 +87,6 @@ export const PipelinesPage: React.FC = () => {
         <MainLayout
             title="Pipelines"
             subtitle="Airflow DAGs and their last 7 days of runs"
-            picture="belt"
             figures={
                 <div className="figures">
                     <p>

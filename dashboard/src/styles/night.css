@@ -1,32 +1,4 @@
-/* Night shift: the same terminal after the last flight. The hall is dark, and what is switched on lights what is near it. */
-.dark .hero {
-  background:
-    radial-gradient(58% 46% at 44% 22%, rgb(255 236 205 / .13), transparent 72%),
-    linear-gradient(#1b1d22, #24272d 62%, #202328);
-}
-.dark .bar { background: #1b1d22; }
-.dark .band { background: radial-gradient(46% 130% at 20% 40%, rgb(255 236 205 / .12), transparent 72%), linear-gradient(#1b1d22, #24272d); border-bottom-color: #15171b; }
-
-/* Signs are lit from inside at night */
-.dark .sign:not(.where) { background: linear-gradient(#fffdf7, #f1ebdd); box-shadow: 0 0 0 1px #fff, 0 0 26px rgb(255 238 208 / .32), 0 0 120px rgb(255 232 194 / .2); }
-.dark .sign.where { box-shadow: inset 0 0 0 3px #d9d5ca; }
-.dark .crossing .sign { box-shadow: 0 0 0 1px #fff, 0 0 26px rgb(255 238 208 / .2); }
-
-/* The machine is running: its screen is the brightest thing after the signs */
-.dark .tunnel { background: linear-gradient(180deg, #565d67, #3d434b 26%, #343940); box-shadow: inset 0 0 0 2px #14161a, inset 0 5px 0 rgb(255 255 255 / .14), 0 22px 50px rgb(0 0 0 / .45); }
-.dark .tunnel .screen { border-color: #0c0d10; box-shadow: 0 0 0 1px #6f7883, 0 0 34px rgb(150 205 198 / .22); }
-.dark .plate { background-color: #06090b; background-image: radial-gradient(75% 80% at 50% 55%, rgb(70 120 116 / .3), transparent), linear-gradient(var(--screen-line) 1px, transparent 1px), linear-gradient(90deg, var(--screen-line) 1px, transparent 1px); background-size: auto, 26px 26px, 26px 26px; }
-.dark .monitor-head { background: #101215; box-shadow: 0 -1px 0 #4b525b, -1px 0 0 #4b525b, 1px 0 0 #4b525b; }
-.dark .monitor-body { background: #101215; box-shadow: 0 1px 0 #4b525b, -1px 0 0 #4b525b, 1px 0 0 #4b525b; }
-.dark .thumb { background: #101215; }
-
-/* The belt catches the light of the hall, and small lamps mark its edge */
-.dark .belt { background: #101215; }
-.dark .belt::after { background: linear-gradient(rgb(255 244 224 / .5) 0 2px, transparent 2px 24px, rgb(0 0 0 / .5) 24px); }
-.dark .scanner::before { background: linear-gradient(#191b1f, #131518); }
-.dark .credit { background: #131518; }
-.dark .lane .bag { filter: brightness(.82) saturate(1.05); }
-
+/* Night in the hall: what the pages after the first one need in the dark theme */
 .dark .report, .dark .panel { background: #1c1f24; box-shadow: 0 0 0 1px #434a53; }
 .dark .report > header { background: #101215; }
 .dark .bagtag { background-color: #e9e4d8; border-color: #e9e4d8; color: #1b1e23; --text-primary: #1b1e23; --text-secondary: #4b4f56; --text-muted: #5b5f66; }

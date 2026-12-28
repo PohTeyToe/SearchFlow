@@ -3,8 +3,8 @@ import { MainLayout } from '../components/layout';
 import { usePreferencesStore, useThemeStore } from '../stores';
 
 const THEMES = [
-    { id: 'light', name: 'Light', text: 'The picture as the scanner shows it' },
-    { id: 'dark', name: 'Dark', text: 'The negative, as operators can switch to' },
+    { id: 'light', name: 'Light', text: 'The hall by day' },
+    { id: 'dark', name: 'Dark', text: 'The hall at night' },
     { id: 'system', name: 'System', text: 'Whatever this device uses' },
 ] as const;
 
@@ -17,13 +17,13 @@ const INTERVALS = [
     { value: '0', label: 'Disabled' },
 ];
 
-/** A small scanner screen in the colours of its theme */
+/** A suitcase half way through, in the colours of the theme */
 const Preview: React.FC<{ id: string }> = ({ id }) => {
     const half = (dark: boolean) => (
         <g>
-            <rect width="120" height="74" fill={dark ? '#07090c' : '#fcfdfd'} />
-            <g fill="none" stroke={dark ? '#9fc0b8' : '#64807a'} strokeWidth="2"><path d="M48 18v-7h24v7" /><rect x="18" y="18" width="84" height="46" rx="7" /></g>
-            <circle cx="42" cy="43" r="13" fill={dark ? '#ff8a3c' : '#e8540a'} /><rect x="68" y="34" width="20" height="20" rx="3" fill={dark ? '#5c9dff' : '#155fe0'} />
+            <rect width="120" height="74" fill={dark ? '#4a2233' : '#f39ab0'} />
+            <g fill="none" stroke={dark ? '#fff' : '#1d1016'} strokeWidth="2"><path d="M48 18v-7h24v7" /><rect x="18" y="18" width="84" height="46" rx="7" /></g>
+            <rect x="18" y="18" width="42" height="46" rx="7" fill="#05090b" />
         </g>
     );
     return (
@@ -39,7 +39,7 @@ export const SettingsPage: React.FC = () => {
     const { refreshInterval, setRefreshInterval } = usePreferencesStore();
 
     return (
-        <MainLayout title="Settings" subtitle="Configure your dashboard preferences" picture="switch">
+        <MainLayout title="Settings" subtitle="Configure your dashboard preferences">
             <div className="settings">
                 <section>
                     <h2>Appearance</h2>
@@ -73,7 +73,7 @@ export const SettingsPage: React.FC = () => {
                     <h2>About</h2>
                     <p><strong>SearchFlow Dashboard</strong></p>
                     <p>Built with React, TypeScript, Zustand, and Tailwind CSS</p>
-                    <p className="lead">The scanner on the dashboard shows 40 real past hotel bookings. Everything else is simulated traffic, plus the results of a saved dbt test run.</p>
+                    <p className="lead">The suitcases on the first page are 40 real past hotel bookings. Everything else is simulated traffic, plus the results of a saved dbt test run.</p>
                 </section>
             </div>
         </MainLayout>

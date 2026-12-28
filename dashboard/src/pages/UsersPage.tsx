@@ -22,7 +22,6 @@ export const UsersPage: React.FC = () => {
     return (
         <MainLayout
             title="Users"
-            picture="people"
             subtitle="Activity over the last 60 days"
             figures={
                 <div className="figures">

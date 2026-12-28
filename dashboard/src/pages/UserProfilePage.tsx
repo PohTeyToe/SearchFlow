@@ -29,7 +29,7 @@ export const UserProfilePage: React.FC = () => {
     // Only a null profile means "no such user". Undefined means we have no answer yet.
     if (profile === undefined) {
         return (
-            <MainLayout title="User Profile" picture="people">
+            <MainLayout title="User Profile">
                 {isError
                     ? <Notice alert text="This profile could not be loaded." action={<button type="button" className="button" onClick={() => refetch()}>Try again</button>} />
                     : <LoadingRows label="Loading profile" />}
@@ -39,7 +39,7 @@ export const UserProfilePage: React.FC = () => {
 
     if (!profile) {
         return (
-            <MainLayout title="User Not Found" picture="lost">
+            <MainLayout title="User Not Found">
                 <Notice text={`User ${userId} not found`} action={back} />
             </MainLayout>
         );
@@ -52,7 +52,6 @@ export const UserProfilePage: React.FC = () => {
         <MainLayout
             title={profile.userId}
             subtitle={`${SEGMENT_LABELS[profile.segment]} segment, last active ${formatRelativeTime(profile.lastActive)}`}
-            picture="people"
             figures={
                 <section className="figures-box" aria-label="Activity over the last 60 days">
                     <h2>Last 60 days · UTC</h2>
