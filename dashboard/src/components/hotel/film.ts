@@ -187,7 +187,8 @@ export class Film {
             if (first) this.appear(i);
             else this.in((i % 10) * 30 + Math.floor(i / 10) * 12, () => this.appear(i));
         }
-        let t = first ? 1800 : 420;
+        // The sentence that says why the hotel sells more has to be read before the counting starts
+        let t = first ? 1800 : byModel || round.quick ? 420 : 1300;
         this.say(first ? '100 rooms, 100 bookings.' : !round.quick ? 'So the hotel sells more.' : round.again ? `Same night, always ${sold}.` : 'Another night.');
         if (byModel) {
             this.say(`${round.again ? 'Same' : 'Another'} night. The model guesses who will cancel.`);
@@ -242,10 +243,10 @@ export class Film {
 
         this.in(t, () => { if (e.dark) this.counted = this.now; this.say(this.sentence()); });
         const said = t;
-        t += first ? 1300 : round.doubt ? 2100 : round.quick ? 1250 : 1400;
+        t += first ? 1150 : round.doubt ? 2100 : round.quick ? 1500 : 1700;
         const more = this.moral(round);
-        if (more) { this.in(t, () => this.say(more)); t += first ? 1200 : 1800; }
-        this.leave(more ? said + 700 : t - 500, t);
+        if (more) { this.in(t, () => this.say(more)); t += first ? 1600 : round.doubt ? 2900 : 2300; }
+        this.leave(more ? said + 700 : t - 500, t, more ? 900 : 420);
     }
 
     /** What this night showed. It follows from the picture alone, so it is the same however one gets there. */
@@ -262,8 +263,8 @@ export class Film {
         if (kind === 'mine') return `Always ${this.sold}: ${averageOf(this.sold).outside.toFixed(1)} bookings outside on an average night.`;
     }
 
-    /** A bus for whoever is outside. `bus` and `done` are times from now. */
-    private leave(bus: number, done: number) {
+    /** A bus for whoever is outside. `bus` and `done` are times from now, `dawn` is how long before the end it gets light. */
+    private leave(bus: number, done: number, dawn = 420) {
         const n = this.plan.filter((p) => p.at === 'street').length;
         let end = done;
         if (n) {
@@ -272,7 +273,7 @@ export class Film {
             end = Math.max(done, bus + takes - 300);
         }
         // Morning comes while the last sentence still stands there
-        this.in(end - 420, () => this.light(0, 900));
+        this.in(end - dawn, () => this.light(0, dawn + 480));
         this.in(end, () => this.play(this.round + 1));
     }
 

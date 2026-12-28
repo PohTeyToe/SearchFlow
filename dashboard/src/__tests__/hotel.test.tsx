@@ -136,6 +136,21 @@ describe('the film', () => {
         ]);
     });
 
+    it('lets every sentence of the first eight rounds stand long enough to be read', () => {
+        const f = start();
+        let line = f.line, since = f.now, count = 0;
+        run(f, () => {
+            if (f.line !== line) {
+                const words = line.split(' ').length;
+                // While it counts what is sold, only the number changes
+                if (words > 3 && !/\d+ sold|^Sell|^Same night, always/.test(line)) { count++; expect(f.now - since, line).toBeGreaterThanOrEqual(words * 220); }
+                line = f.line; since = f.now;
+            }
+            return f.round > 7;
+        }, 90_000);
+        expect(count).toBeGreaterThan(20);
+    });
+
     it('goes on through every other night and says what the model did, better or worse', () => {
         const f = start();
         const nights = new Set<number>();
