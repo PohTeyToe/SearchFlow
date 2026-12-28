@@ -27,7 +27,7 @@ export function measure(width: number, height: number) {
         waiting: line - bag * 0.065,
         inside: (line - bag) / 2,
         edge: width - (phone ? 52 : Math.min(clamp(width * 0.09, 84, 150), bag * 0.22)),
-        digits: phone ? clamp((height - asked - ask - 122) / 0.82, 58, line * 0.335) : Math.min(180, (height - asked - ask - (stacked ? 124 : 32)) / 0.82),
+        digits: phone ? clamp((height - asked - ask - (width < 480 ? 122 : 134)) / 0.82, 58, line * 0.335) : Math.min(180, (height - asked - ask - (stacked ? 140 : 32)) / 0.82),
     };
 }
 export type Size = ReturnType<typeof measure>;
