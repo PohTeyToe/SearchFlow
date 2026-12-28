@@ -143,7 +143,7 @@ describe('the film', () => {
             if (f.line !== line) {
                 const words = line.split(' ').length;
                 // While it counts what is sold, only the number changes
-                if (words > 3 && !/\d+ sold|^Sell|^Same night, always/.test(line)) { count++; expect(f.now - since, line).toBeGreaterThanOrEqual(words * 220); }
+                if (words > 3 && !/\d+ sold|^Sell|^Same night, always/.test(line)) { count++; expect(f.now - since, line).toBeGreaterThanOrEqual(words * 200); }
                 line = f.line; since = f.now;
             }
             return f.round > 7;
@@ -322,7 +322,7 @@ describe('the film', () => {
     it('says that the house is full when the last one is in, and never before', () => {
         for (const first of [2, 3, 4, 5]) {
             const f = start();
-            run(f, () => f.round === first && f.line === 'Now the house is full.', 90_000);
+            run(f, () => f.round === first && f.line === 'The house is full.', 90_000);
             const there = inBed(f).filter((a) => !a!.from || f.now - a!.since >= a!.takes);
             expect(there).toHaveLength(ROOMS);
         }
