@@ -2,7 +2,7 @@ import { clamp } from '../../utils';
 import { Cast } from './cast';
 import { ease, ROW, type Actor, type Film, type From } from './film';
 import { MOST, ROOMS, type Guest } from './night';
-import { C, coach, INK, LIT, number, PALE, person, roof, roofMargin, scenery, sheet, walls, windowIn, type House, type Pen } from './sprites';
+import { C, coach, drawing, INK, LIT, number, PALE, penOf, person, roof, roofMargin, scenery, sheet, walls, windowIn, type House, type Pen } from './sprites';
 
 /** Lower than this, a screen is a phone on its side */
 export const LOW = 500;
@@ -22,11 +22,44 @@ const CLOUD = ['#4d9fb3', '#8280c0', '#cf6b72', '#2b3468'].map(rgb);
 const places = new WeakMap<HTMLElement, string>();
 export const move = (el: HTMLElement, to: string) => { if (places.get(el) !== to) { places.set(el, to); el.style.transform = to; } };
 
+/** Tells from the time between frames whether a device is often late. A screen with 30 frames a second is not, five late frames within a short time are. */
+export function lateness() {
+    let late = 0;
+    return (ms: number) => (late = Math.max(0, late + (ms > 55 ? 1 : -0.1))) >= 5;
+}
+
+/** Draws a little and waits for it. That takes a graphics chip or a processor under 10 ms, and an imitated chip 20 to 40. */
+let hard: boolean | undefined;
+function hardToDraw(): boolean {
+    if (hard !== undefined) return hard;
+    drawing.plain = false;
+    const g = pencil();
+    g.canvas.width = g.canvas.height = 512;
+    const draw = (shapes: number) => {
+        const start = performance.now();
+        for (let i = 0; i < shapes; i++) {
+            const x = (i % 10) * 50, y = Math.floor(i / 10) * 50;
+            g.fillStyle = i % 2 ? INK : PALE;
+            g.beginPath(); g.roundRect(x, y, 40, 44, 9); g.fill();
+            g.beginPath(); g.arc(x + 20, y + 20, 12, 0, 7); g.fill();
+        }
+        g.getImageData(0, 0, 1, 1);
+        return performance.now() - start;
+    };
+    // The first time, a browser gets ready as well
+    draw(1);
+    return hard = draw(90) > 14;
+}
+
+/** In ms, on a slow device */
+const STEP = 110;
+const show = (el: HTMLElement, seen: boolean) => { el.style.visibility = seen ? '' : 'hidden'; };
+
 /** The other hotel, for whoever has no room */
 const ELSEWHERE = 'Hotel Miramar';
 
-const pencil = () => {
-    const pen = document.createElement('canvas').getContext('2d');
+const pencil = (opaque = false) => {
+    const pen = penOf(document.createElement('canvas'), opaque);
     if (!pen) throw new Error('No canvas');
     return pen;
 };
@@ -47,6 +80,8 @@ export class Painter {
     private pen!: Pen;
     private day: Pen;
     private night: Pen;
+    /** The stars above the hotel. The big layers begin where there is something on them. */
+    private stars: Pen;
     private rooms: Pen;
     private sea: Pen;
     /** Whoever stands under the roof */
@@ -59,13 +94,19 @@ export class Painter {
     private tiles: Tile[] = [];
     private front = document.createElement('div');
     private air = document.createElement('div');
+    /** One plain colour each, on a layer of its own: then a browser changes the colour without painting anything */
+    private heaven = document.createElement('i');
     private water = document.createElement('i');
     private sun = document.createElement('i');
     private moon = document.createElement('i');
     private clouds: HTMLElement[] = [];
     /** Who is drawn in which room, and how bright */
     private drawn = new Float64Array(ROOMS);
-    private last = { dark: -1, turn: 0, shown: 0, held: false, pile: '' };
+    private last = { dark: -1, turn: 0, shown: 0, held: false, pile: '', letters: false, T: -1, lit: 0, line: '' };
+    /** On a slow device everything behind the hotel is one opaque picture */
+    private flat?: Pen;
+    /** Its clouds and its boat only move when it is drawn again */
+    private drift = 0;
     W = 0;
     H = 0;
     S = 1;
@@ -80,6 +121,7 @@ export class Painter {
     roofH = 0;
     /** Where the open sea begins: right of the button */
     shore = 0;
+    private landAt = 0;
     private pileAt: [number, number] = [0, 0];
     private roomsAt: [number, number] = [0, 0];
     private seaAt: [number, number] = [0, 0];
@@ -92,8 +134,14 @@ export class Painter {
     private ready: string[] = [];
     private ride?: { key: object; art: HTMLCanvasElement; w: number; h: number; decks: number; per: number };
 
-    constructor(private scene: HTMLElement) {
-        [this.day, this.night, this.rooms, this.sea, this.pile, this.board, this.handle] = [pencil(), pencil(), pencil(), pencil(), pencil(), pencil(), pencil()];
+    /**
+     * `slow` is for a device that cannot keep up. Then dusk and whatever sways by itself move in steps, and there is time
+     * left for whoever is on the way. It is as sharp as ever: what takes long is putting large layers together.
+     */
+    constructor(private scene: HTMLElement, readonly slow = hardToDraw()) {
+        drawing.plain = slow;
+        if (slow) this.flat = pencil(true);
+        [this.day, this.night, this.stars, this.rooms, this.sea, this.pile, this.board, this.handle] = [pencil(), pencil(), pencil(), pencil(), pencil(), pencil(), pencil(), pencil()];
         this.roofs = [pencil(), pencil()];
         this.flags = [pencil(), pencil()];
         this.lid.className = 'lid';
@@ -102,9 +150,13 @@ export class Painter {
         this.sun.className = 'sun';
         this.moon.className = 'moon';
         this.air.append(this.moon, this.sun);
-        scene.replaceChildren(this.air, this.water, this.sea.canvas, this.day.canvas, this.night.canvas, this.rooms.canvas, this.pile.canvas, this.lid, this.front);
+        this.heaven.className = this.water.className = 'plain';
+        const behind = this.flat ? [this.flat.canvas] : [this.heaven, this.water, this.air, this.sea.canvas, this.day.canvas, this.stars.canvas, this.night.canvas];
+        scene.replaceChildren(...behind, this.rooms.canvas, this.pile.canvas, this.lid, this.front);
     }
     remove() { this.scene.replaceChildren(); }
+    /** The letters have arrived, so whatever is written is written again */
+    letters() { this.last.shown = 0; this.last.letters = false; }
     /** Gives a canvas its place and size */
     private lay({ canvas }: Pen, x: number, y: number, w: number, h: number) {
         canvas.width = Math.ceil(w * this.S); canvas.height = Math.ceil(h * this.S);
@@ -134,11 +186,12 @@ export class Painter {
         const m = roofMargin(w), y = { horizon: this.horizon, ground: this.ground, pave: this.pave };
         // Whole pixels, so that a room is as sharp on its layer as on the walls
         const px = (v: number) => Math.floor(v * this.S) / this.S;
+        const from = this.landAt = Math.floor(wide ? Math.min(this.top, this.horizon - 170 * u, this.ground - 350 * u) : this.top);
         for (const t of [0, 1] as const) {
             const g = t ? this.night : this.day, house = walls(this.house, this.S, t, m);
-            this.lay(g, 0, 0, W, H);
-            g.drawImage(scenery(W, H, y, this.left, this.left + w, u, this.S, t, wide), 0, 0);
-            g.drawImage(house, Math.round((this.left - m) * this.S), Math.round(this.top * this.S));
+            this.lay(g, 0, from, W, H - from);
+            g.drawImage(scenery(W, H, y, this.left, this.left + w, u, this.S, t, wide), 0, -Math.round(from * this.S));
+            g.drawImage(house, Math.round((this.left - m) * this.S), Math.round(this.top * this.S) - Math.round(from * this.S));
         }
         // The lid: its own corner is the top left of the roof
         for (const t of [0, 1] as const) { const art = roof(w, this.roofH, this.S, t); this.lay(this.roofs[t], 0, 0, art.width / this.S, art.height / this.S); this.roofs[t].drawImage(art, 0, 0); }
@@ -148,6 +201,8 @@ export class Painter {
         this.lay(this.handle, m + w / 2 - w * 0.17, -this.gripH, w * 0.34, this.gripH + 10 * u);
         this.pileAt = [px(this.left - 4), px(this.top - 4 * this.stackH - 4)];
         this.lay(this.pile, ...this.pileAt, w + 10, this.top - this.pileAt[1] + 2);
+        this.lay(this.stars, 0, 0, W, Math.max(1, from));
+        if (this.flat) this.lay(this.flat, 0, 0, W, H);
         this.roomsAt = [px(this.left), px(this.top)];
         this.lay(this.rooms, ...this.roomsAt, w + 2, 10 * rowH + 2);
         this.seaAt = [0, px(this.horizon - 74 * u)];
@@ -164,7 +219,7 @@ export class Painter {
         this.weather();
         this.air.style.height = this.water.style.top = `${this.horizon}px`;
         this.drawn.fill(0);
-        this.last = { dark: -1, turn: 0, shown: 0, held: false, pile: '' };
+        this.last = { dark: -1, turn: 0, shown: 0, held: false, pile: '', letters: false, T: -1, lit: 0, line: '' };
         this.cast = new Cast({ winW, winH, stackW: this.size, stackH: this.stackH, tall: this.tall() }, this.S, MOST);
         this.shadow = this.nobody();
         this.ready = [];
@@ -251,13 +306,15 @@ export class Painter {
         const all: [Guest[], number][] = [[film.night, film.sold], [next.night, next.sold], [film.night, MOST]];
         this.cast.keep(next.night[0].night);
         this.cast.keep(film.night[0].night);
+        // A browser may do the drawing later than it says, so there is a number to it as well
         const enough = performance.now() + 1.5;
+        let left = this.slow ? 1 : 4;
         for (const [k, [night, sold]] of all.entries()) {
             const id = `${night[0].id} ${sold}`;
             if (this.ready[k] === id) continue;
             for (let i = 0; i < sold; i++) {
                 for (const pose of i < ROOMS ? ['window'] as const : ['window', 'down', 'up', 'street'] as const) {
-                    if ((pose !== 'street' || night[i].came) && this.cast.make(night[i], pose) && performance.now() > enough) return;
+                    if ((pose !== 'street' || night[i].came) && this.cast.make(night[i], pose) && (--left <= 0 || performance.now() > enough)) return;
                 }
             }
             this.ready[k] = id;
@@ -266,26 +323,35 @@ export class Painter {
 
     // ---- one picture ----
     paint(film: Film, eye: Eye, idle: boolean) {
-        const { last } = this, n = clamp(film.dark, 0, 1), T = idle ? film.now : 0;
-        this.scenes(n, T);
+        const { last } = this, now = clamp(film.dark, 0, 1);
+        // A step of dusk and a new sentence are both a lot for one frame
+        const wait = this.slow && last.dark >= 0 && (film.line !== last.line || (now > 0 && now < 1 && film.now - last.lit < STEP));
+        const n = wait ? last.dark : now;
+        last.line = film.line;
+        const T = !idle ? 0 : this.slow ? Math.floor(film.now / STEP) * STEP : film.now, same = T === last.T;
+        if (n !== last.dark) last.lit = film.now;
+        if (!this.flat) this.scenes(n, T);
+        else if (n !== last.dark) this.backdrop(this.flat, n, idle);
         this.light(film);
         this.under(film);
         this.above(film, n, T);
         // Clouds and waves are slow, so every third frame is enough for them
-        if (last.turn++ % 3 === 0) this.waves(n, T);
+        if (last.turn++ % 3 === 0 && !this.flat) this.waves(n, T);
         last.dark = n;
+        last.T = T;
 
         const boxes = this.moves(film, eye);
         for (const tile of this.tiles) {
             const here = boxes.filter((b) => b.x < tile.x + tile.w && b.x + b.w > tile.x && b.y < tile.y + tile.h && b.y + b.h > tile.y), busy = here.length > 0;
             if (!busy && !tile.busy) continue;
             // Whoever only stands there shifts a little now and then
-            if (busy && tile.busy === here.length && here.every((b) => b.calm) && last.turn % 3) continue;
+            if (busy && tile.busy === here.length && here.every((b) => b.calm) && (this.slow ? same : last.turn % 3)) continue;
             tile.busy = here.length;
+            show(tile.pen.canvas, busy);
+            if (!busy) continue;
             const g = this.pen = tile.pen;
             g.setTransform(1, 0, 0, 1, 0, 0);
             g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-            if (!busy) continue;
             g.setTransform(this.S, 0, 0, this.S, -tile.x * this.S, -tile.y * this.S);
             this.marks(film, eye);
             this.moving(film, eye, T);
@@ -316,6 +382,7 @@ export class Painter {
         const now = here.length || film.held ? `${here.length} ${this.topRow(film)} ${film.held ? film.roof : ''} ${here.reduce((sum, a) => sum + a.dim, 0)} ${here[0]?.guest.id}` : '';
         if (now === last.pile && !moving) return;
         last.pile = moving ? '?' : now;
+        show(g.canvas, now !== '');
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, g.canvas.width, g.canvas.height);
         g.setTransform(S, 0, 0, S, -this.pileAt[0] * S, -this.pileAt[1] * S);
@@ -345,9 +412,10 @@ export class Painter {
             start(this.board, 0, 0);
             number(this.board, w * 0.3, 0, h, last.shown = film.shown);
         }
-        if (last.turn === 0 || film.held !== last.held) {
+        if (!last.letters || film.held !== last.held) {
             const g = this.handle, long = w * 0.3, bar = this.gripH * 0.52, y = this.gripH * 0.14;
             last.held = film.held;
+            last.letters = true;
             start(g, w * 0.17, 0);
             g.fillStyle = '#8c4b2d'; for (const s of [-1, 1]) g.fillRect(s * long * 0.4 - 5 * u, y + bar * 0.6, 10 * u, this.gripH);
             g.fillStyle = INK; g.beginPath(); g.roundRect(-long / 2 - 2, y - 2, long + 4, bar + 4, bar); g.fill();
@@ -359,7 +427,7 @@ export class Painter {
         // It lifts a little now and then, to say that it can be pulled
         const beat = (T % 2600) / 2600, hop = !film.held && film.roof < 1 && beat < 0.22 ? Math.sin(beat / 0.22 * Math.PI) * 6 * u : 0;
         move(this.handle.canvas, `translateY(${(-hop).toFixed(1)}px)`);
-        if (last.turn % 2) return;
+        if (this.slow ? T === last.T : last.turn % 2) return;
         const tall = (this.wide ? 54 : 34) * u, long = (this.wide ? 42 : 24) * u;
         this.flags.forEach((g, i) => {
             const wave = (k: number) => Math.sin(T / 260 - k * 3 + i * 8) * 3.2 * u * k;
@@ -388,28 +456,60 @@ export class Painter {
         for (const [el, size] of [[this.sun, r], [this.moon, r * 0.8]] as const) Object.assign(el.style, { width: `${2 * size}px`, height: `${2 * size}px`, left: `${-size}px`, top: `${-size}px` });
         this.moon.style.boxShadow = `inset ${-0.38 * r}px ${-0.14 * r}px 0 0 ${PALE}`;
         // The stars belong to the night and come with it
-        const g = this.night;
-        g.setTransform(this.S, 0, 0, this.S, 0, 0);
-        g.globalCompositeOperation = 'destination-over'; g.fillStyle = PALE;
-        for (let i = 0; i < 34; i++) {
-            const s = i % 5 ? 1.5 : 2.6, sky = this.horizon * 0.8;
-            // On a small sky the first would stand in rows
-            if (H < LOW) g.fillRect(((i * 0.7549) % 1) * W, ((i * 0.5698) % 1) * sky, s, s);
-            else g.fillRect((i * 397.3) % W, (i * 211.7) % sky, s, s);
+        for (const [g, top] of [[this.stars, 0], [this.night, this.landAt]] as const) {
+            g.setTransform(this.S, 0, 0, this.S, 0, -top * this.S);
+            g.globalCompositeOperation = 'destination-over'; g.fillStyle = PALE;
+            for (let i = 0; i < 34; i++) {
+                const s = i % 5 ? 1.5 : 2.6, sky = this.horizon * 0.8;
+                // On a small sky the first would stand in rows
+                if (H < LOW) g.fillRect(((i * 0.7549) % 1) * W, ((i * 0.5698) % 1) * sky, s, s);
+                else g.fillRect((i * 397.3) % W, (i * 211.7) % sky, s, s);
+            }
+            g.globalCompositeOperation = 'source-over';
         }
-        g.globalCompositeOperation = 'source-over';
+    }
+    private sunAndMoon(n: number) {
+        const { W, H, unit: u, wide, horizon } = this, r = (wide ? 40 : 24) * u, high = wide ? H * 0.2 : 212;
+        return {
+            r, x: wide ? this.left + this.house.w + W * 0.052 : W * 0.84, sun: high + (horizon + r * 1.4 - high) * Math.min(1, n / 0.7),
+            moon: n < 0.45 ? horizon + 2 * r : horizon + r + ((wide ? H * 0.17 : 205) - horizon - r) * ease((n - 0.45) / 0.55),
+        };
+    }
+    /** The same as the layers, in one picture */
+    private backdrop(g: Pen, n: number, idle: boolean) {
+        const { W, H, S, horizon } = this, { r, x, sun, moon } = this.sunAndMoon(n), sky = between(SKY, n);
+        const disc = (colour: string, cx: number, cy: number, radius: number) => { g.fillStyle = colour; g.beginPath(); g.arc(cx, cy, radius, 0, 7); g.fill(); };
+        const put = ({ canvas }: Pen, y: number, alpha: number) => { if (alpha) { g.globalAlpha = alpha; g.drawImage(canvas, 0, y, canvas.width / S, canvas.height / S); g.globalAlpha = 1; } };
+        if (idle) this.drift += STEP;
+        g.setTransform(S, 0, 0, S, 0, 0);
+        g.fillStyle = sky; g.fillRect(0, 0, W, horizon);
+        disc(PALE, x, moon, r * 0.8); disc(sky, x - r * 0.38, moon - r * 0.14, r * 0.8);
+        disc('#ffcf5c', x, sun, r);
+        g.fillStyle = between(CLOUD, n);
+        for (const { style, dataset: { at, speed } } of this.clouds) {
+            const k = parseFloat(style.fontSize), y = parseFloat(style.top), cx = (Number(at) + this.drift * Number(speed)) % (W + 260) - 60;
+            g.beginPath(); g.roundRect(cx - 2 * k, y, 4 * k, k * 0.72, k * 0.36); g.fill();
+            g.beginPath(); g.roundRect(cx - 0.9 * k, y - k * 0.5, 2 * k, k, k * 0.5); g.fill();
+        }
+        g.fillStyle = between(SEA, n); g.fillRect(0, horizon, W, H - horizon);
+        if (this.wide) this.swell(g, n, this.drift);
+        put(this.day, this.landAt, 1); put(this.stars, 0, n); put(this.night, this.landAt, n);
     }
     /** The light of the day, and what hangs in the air */
     private scenes(n: number, T: number) {
-        const { W, H, unit: u, wide, last, horizon } = this;
+        const { W, last } = this;
         if (n !== last.dark) {
-            this.scene.style.backgroundColor = between(SKY, n);
+            this.heaven.style.backgroundColor = between(SKY, n);
             this.water.style.backgroundColor = between(SEA, n);
-            this.night.canvas.style.opacity = String(n);
+            this.night.canvas.style.opacity = this.stars.canvas.style.opacity = String(n);
+            // Nobody sees what is behind the full day or the full night
+            show(this.night.canvas, n > 0);
+            show(this.stars.canvas, n > 0);
+            show(this.day.canvas, n < 1);
             for (const c of this.clouds) c.style.backgroundColor = between(CLOUD, n);
-            const x = wide ? this.left + this.house.w + W * 0.052 : W * 0.84, r = (wide ? 40 : 24) * u, high = wide ? H * 0.2 : 212;
-            this.sun.style.transform = `translate(${x}px, ${high + (horizon + r * 1.4 - high) * Math.min(1, n / 0.7)}px)`;
-            this.moon.style.transform = `translate(${x}px, ${n < 0.45 ? horizon + 2 * r : horizon + r + ((wide ? H * 0.17 : 205) - horizon - r) * ease((n - 0.45) / 0.55)}px)`;
+            const { x, sun, moon } = this.sunAndMoon(n);
+            this.sun.style.transform = `translate(${x}px, ${sun}px)`;
+            this.moon.style.transform = `translate(${x}px, ${moon}px)`;
         }
         // Half a pixel at a time is smooth enough for a cloud
         for (const c of this.clouds) move(c, `translateX(${Math.round(((Number(c.dataset.at) + T * Number(c.dataset.speed)) % (W + 260) - 60) * 2) / 2}px)`);
@@ -452,10 +552,15 @@ export class Painter {
     }
     private waves(n: number, T: number) {
         if (!this.wide) return;
-        const { sea: g, unit: u, horizon, S } = this, width = this.left + 70 * u, deep = this.ground - 26 * u - horizon;
+        const { sea: g, S } = this;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.clearRect(0, 0, g.canvas.width, g.canvas.height);
         g.setTransform(S, 0, 0, S, 0, -this.seaAt[1] * S);
+        this.swell(g, n, T);
+    }
+    /** Waves, and the boat */
+    private swell(g: Pen, n: number, T: number) {
+        const { unit: u, horizon } = this, width = this.left + 70 * u, deep = this.ground - 26 * u - horizon;
         g.fillStyle = between(CLOUD, n);
         for (let i = 0; i < 16; i++) {
             const y = horizon + 8 * u + ((i * 37) % 100) / 100 * (deep - 14 * u), w = (22 + (i % 5) * 13) * u;

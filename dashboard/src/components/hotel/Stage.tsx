@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { Film, type Picture } from './film';
 import { loadNights, MOST, ROOMS, USUAL, type Nights } from './night';
-import { move, Painter, type Eye, type Rect } from './painter';
+import { lateness, move, Painter, type Eye, type Rect } from './painter';
 
 export interface Opened { index: number; from: Rect; film: Film }
 interface StageProps {
@@ -43,7 +43,8 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onC
         // Without a canvas the words and the controls still tell it
         let p: Painter | undefined;
         try { p = painter.current = new Painter(scene.current!); } catch { p = undefined; }
-        let W = 0, H = 0;
+        let W = 0, H = 0, laid = '', below = 0, ran = 0;
+        const late = lateness();
         let frame = 0, last = 0, seen = true, here = true, shown = -1;
         const place = () => {
             if (shown !== f.shown) roof.current!.setAttribute('aria-valuenow', String(shown = f.shown));
@@ -54,9 +55,12 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onC
         const paint = () => { p?.paint(f, eye.current, !f.still); place(); };
         const tick = (time: number) => {
             frame = requestAnimationFrame(tick);
-            const ms = Math.min(50, time - (last || time));
+            const ms = Math.min(1000, time - (last || time));
             last = time;
-            f.tick(ms);
+            // The story keeps time, however long a frame takes. Only the roof needs small steps.
+            for (let rest = ms; rest > 0; rest -= 34) f.tick(Math.min(34, rest));
+            // The first second has all the drawing in it and says nothing about the rest
+            if ((ran += ms) > 1000 && late(ms) && p && !p.slow) { p = painter.current = new Painter(scene.current!, true); laid = ''; fit(); }
             paint();
             p?.warm(f);
         };
@@ -72,8 +76,13 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onC
             W = w0; H = h0;
             if (!p) return;
             // Below the hotel there is as much room as the buttons and the small print need
-            const under = 12 + hands.current!.offsetHeight + 7 + note.current!.offsetHeight + 8;
-            const { wide, low, text: room, road } = p.layout(W, H, devicePixelRatio, Math.ceil(under));
+            const under = Math.ceil(12 + hands.current!.offsetHeight + 7 + note.current!.offsetHeight + 8);
+            // All of it is drawn again only for another place, because that takes a slow device a third of a second.
+            // There, letters that arrive late and are a pixel higher are no reason.
+            const name = `${W} ${H} ${devicePixelRatio}`;
+            if (name === laid && Math.abs(under - below) <= (p.slow ? 2 : 0)) return;
+            laid = name; below = under;
+            const { wide, low, text: room, road } = p.layout(W, H, devicePixelRatio, under);
             box.toggleAttribute('data-wide', wide);
             box.toggleAttribute('data-low', low);
             box.style.setProperty('--room', `${room}px`);
@@ -97,7 +106,7 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onC
         view.observe(box);
         document.addEventListener('visibilitychange', run);
         // The number and the grip are written once, so they wait for their letters
-        void document.fonts?.load('40px Hotel').then(() => { if (here) fit(); });
+        void document.fonts?.load('40px Hotel').then(() => { if (here) { p?.letters(); fit(); paint(); } });
         run();
         return () => { here = false; cancelAnimationFrame(frame); p?.remove(); handle.removeEventListener('touchstart', keep); size.disconnect(); view.disconnect(); document.removeEventListener('visibilitychange', run); };
     }, [f]);
@@ -136,6 +145,8 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onC
         if (i < 0 || !f.night[i]) return;
         const { id } = f.night[i], { moment } = f;
         onStage.current = nameOf(id, moment.sold, moment.beside);
+        // The address may take a frame or two, and by then one more would be sold than it says
+        f.paused = true;
         onOpen(id, moment);
     };
     // The number is on the sign for whoever sees it

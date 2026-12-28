@@ -10,6 +10,7 @@ import houses from '../components/hotel/data/houses.json';
 import { compared, ending, Film, ROW } from '../components/hotel/film';
 import { averageOf, endOf, expectedOf, firstNight, FIRST_NIGHT, guestById, loadNights, modelAverage, modelSells, MOST, ROOMS, settle, SHARE, TARGET, TRIES, twinOf, USUAL, type Nights } from '../components/hotel/night';
 import { aboutGuest, howMany, inHundred, whatHappened, whyOf } from '../components/hotel/words';
+import { lateness } from '../components/hotel/painter';
 import type { BookingValues } from '../model';
 import { createEngine } from '../model/engine';
 
@@ -506,9 +507,11 @@ describe('the first page', { timeout: 20_000 }, () => {
         const { film, step } = (window as unknown as { hotel: { film: Film; step: (ms: number) => void } }).hotel;
         await waitFor(() => expect(film.nights).toHaveLength(30));
         act(() => { while (!(film.round === 2 && film.shown === 107)) step(16); });
-        fireEvent.keyDown(screen.getByRole('group', { name: /^The hotel/ }), { key: 'Enter' });
+        // A few frames can pass before the page is drawn with the booking
+        act(() => { fireEvent.keyDown(screen.getByRole('group', { name: /^The hotel/ }), { key: 'Enter' }); step(300); });
         await screen.findByRole('dialog', { name: 'One booking' });
         expect(window.location.search).toBe('?booking=9-0&sold=107');
+        expect(film.shown).toBe(107);
         const { search } = window.location;
         cleanup();
         await open(`/${search}#step`);
@@ -535,6 +538,34 @@ describe('the first page', { timeout: 20_000 }, () => {
         await open(`/?booking=${night}-${place}`);
         const date = await screen.findByRole('slider', { name: 'Try another date' });
         expect(date).toHaveValue(String(all.nights[night][place].values.lead_time));
+    });
+
+    it('keeps the story on time however long a frame takes, and does not count the time in a hidden tab', async () => {
+        const frames: FrameRequestCallback[] = [];
+        const ask = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => { if (run.name === 'tick') frames.push(run); else setTimeout(() => run(performance.now()), 5); return 1; });
+        try {
+            await open('/');
+            const line = () => document.querySelector('.line')!.textContent;
+            const at = (ms: number) => act(() => { frames.splice(0).at(-1)!(ms); });
+            at(1000);
+            // Five frames a second
+            for (let t = 1200; t <= 2600; t += 200) at(t);
+            expect(line()).toBe('100 rooms, 100 bookings.');
+            at(2800); at(3000);
+            expect(line()).toBe('38 bookings are canceled.');
+            fireEvent(document, new Event('visibilitychange'));
+            at(90_000);
+            expect(line()).toBe('38 bookings are canceled.');
+        } finally { ask.mockRestore(); }
+    });
+
+    it('takes a device for slow after several late frames in a short time, and not for a slow screen or a hiccup', () => {
+        const after = (list: number[]) => { const late = lateness(); return list.some((ms) => late(ms)); };
+        const many = (n: number, ms: number) => Array.from({ length: n }, () => ms);
+        expect(after(many(2000, 34))).toBe(false);
+        expect(after(many(40, 0).flatMap(() => [...many(120, 17), 90]))).toBe(false);
+        expect(after(many(6, 80))).toBe(true);
+        expect(after(many(20, 0).flatMap(() => [30, 70]))).toBe(true);
     });
 
     it('says once that each figure is one booking', async () => {
