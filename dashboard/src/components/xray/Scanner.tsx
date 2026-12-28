@@ -103,6 +103,8 @@ export const Scanner: React.FC<{ onRead?: (read: LastRead | undefined) => void }
     const real = originals.get(booking.id);
     const score = reading ? showChance(reading.chance) : '';
 
+    // The stamp comes down once. Whoever returns to a case finds it there.
+    useEffect(() => setAnswered((old) => (old?.id === booking.id ? old : undefined)), [booking.id]);
     // New numbers may be waiting while the belt stands still
     const chance = reading?.chance;
     useEffect(() => wake(), [chance, wake, current]);
@@ -153,6 +155,7 @@ export const Scanner: React.FC<{ onRead?: (read: LastRead | undefined) => void }
     const setValue = (value: number | string) => {
         const key = chosen === 'weekend_stay_ratio' ? 'weekendNights' : chosen;
         pick(chosen);
+        setAnswered(undefined);
         setChanges((old) => ({ ...old, [booking.id]: { ...old[booking.id], [key]: value } }));
         // Whatever is changed has to be inside the machine to count
         if (!read) goTo(current);

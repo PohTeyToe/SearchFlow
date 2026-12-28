@@ -327,6 +327,7 @@ describe('Scanner', () => {
         fireEvent.click(tag('Stayed'));
         expect(byLine(69723).canceled).toBe(true);
         expect(truth()).toHaveTextContent('Canceled');
+        expect(document.querySelector('.window .answered')).toHaveClass('now');
         expect(document.querySelector('.window .mine')).toHaveTextContent('Stayed');
         expect(document.querySelector('.status')).toHaveTextContent('The model got it, you didn’t. You 0, model 1 of 1.');
         noTags();
@@ -377,6 +378,7 @@ describe('Scanner', () => {
         fireEvent.click(desk('Put it back'));
         await waitFor(() => expect(said()).toContain(chanceOf(byLine(69723).values)));
         expect(truth()).toHaveTextContent('Canceled');
+        expect(document.querySelector('.answered.now')).toBeNull(); // it was stamped before, not again
     });
 
     it('turns the first bag into the second by its calendar alone, and the tag outside says so', async () => {
