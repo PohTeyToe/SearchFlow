@@ -413,7 +413,7 @@ describe('Scanner', () => {
     it('never calls a changed booking a real one below, and forgets it when starting over', async () => {
         await pull(<MemoryRouter><ScannerPage /></MemoryRouter>);
         const below = () => document.querySelector('.good figcaption')!;
-        expect(below()).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled. Your last suitcase is one of these.');
+        await waitFor(() => expect(below()).toHaveTextContent('Of 1,496 that scored 60 to 70%, 1,029 canceled. Your last suitcase is one of these.'));
         fireEvent.change(days(), { target: { value: '0' } });
         await waitFor(() => expect(below()).toHaveTextContent('Of 5,670 that scored 0 to 10%, 337 canceled. Your what-if lands here.'));
         fireEvent.click(desk('Start over'));
