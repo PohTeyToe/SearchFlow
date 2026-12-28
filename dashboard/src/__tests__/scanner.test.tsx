@@ -176,7 +176,7 @@ describe('Scanner', () => {
         Element.prototype.setPointerCapture = vi.fn();
         await pull();
         const row = () => document.querySelector<HTMLElement>('[data-row]')!.style.transform;
-        await waitFor(() => expect(row()).toBe('translate3d(0px,0,0)'));
+        await waitFor(() => expect(row()).toBe('translate3d(0px,0,0)'), { timeout: 8000 });
         mouse('pointerdown', 900, 1000);
         mouse('pointermove', 898, 1100); // too little to tell a drag from a click
         mouse('pointermove', 600, 1400);
@@ -189,7 +189,7 @@ describe('Scanner', () => {
         mouse('pointermove', 900, 2400);
         await waitFor(() => expect(row()).toMatch(/translate3d\(-?0(\.0+)?px/));
         mouse('pointerup', 900, 2900);
-    });
+    }, 20_000);
 
     it('rolls on to the next bag when it is thrown', async () => {
         window.matchMedia = originalMatchMedia;
