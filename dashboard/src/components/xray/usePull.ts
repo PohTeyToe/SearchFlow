@@ -12,25 +12,22 @@ export function measure(width: number, height: number) {
     const belt = phone ? 18 : 30;
     const line = Math.round(width * (phone ? 0.62 : 0.66));
     /** Room above the case for the number */
-    const top = phone ? 200 : stacked ? clamp(height * 0.38, 170, 280) : short ? clamp(height * 0.36, 172, 200) : clamp(height * 0.3, 168, 224);
+    const top = phone ? clamp(214 + (height - 526) * 0.28, 214, 250) : stacked ? clamp(height * 0.38, 170, 280) : short ? clamp(height * 0.36, 178, 210) : clamp(height * 0.3, 182, 224);
     const { unit, shape } = shapeFor({ w: line - (phone ? 5 : 90), h: Math.max(150, height - belt - top) }, phone);
     const bag = shape.w * unit;
-    const above = height - belt - shape.h * unit;
     const tag = Math.min(64, Math.max(44, 52 * unit));
-    const stamp = Math.min(tag * 0.8, bag / 9);
-    /** A line for the question between the tags and what is above, where it does not fit beside the number */
-    const ask = phone || stacked ? 0 : 34;
-    /** How far the tags, and the stamp with its slant, stand out above the case */
-    const out = Math.max(tag, stamp * 1.62 + bag * 0.05) - (shape.body.y + RIM) * unit;
+    const stamp = Math.min(tag * 0.68, bag / 9);
+    /** How far the tags, and the stamp with its slant, stand out above the case. All text stands above `asked`. */
+    const out = Math.max(tag, stamp * 1.83) - (shape.body.y + RIM) * unit;
+    const ask = phone ? 36 : 28;
+    const asked = shape.h * unit + belt + Math.max(phone ? 2 : 6, out + 3);
     return {
-        width, height, phone, stacked, short, belt, line, shape, unit, bag, tag, stamp, ask,
+        width, height, phone, stacked, short, belt, line, shape, unit, bag, tag, stamp, asked,
         /** Left edge of a case that waits: it already touches the beam. In the scanner, and where only its edge peeks in. */
         waiting: line - bag * 0.065,
         inside: (line - bag) / 2,
-        edge: width - (phone ? 26 : clamp(width * 0.045, 40, 76)),
-        digits: phone ? Math.min(92, line * 0.345) : Math.min(210, (above - (stacked ? 128 : 0) - Math.max(0, out)) * 0.8),
-        /** Bottom of the number, clear of what hangs on the rim */
-        number: height - above + Math.max(phone ? 5 : 0, out + 5),
+        edge: width - (phone ? 52 : Math.min(clamp(width * 0.09, 84, 150), bag * 0.22)),
+        digits: phone ? clamp((height - asked - ask - 122) / 0.82, 58, line * 0.335) : Math.min(180, (height - asked - ask - (stacked ? 124 : 32)) / 0.82),
     };
 }
 export type Size = ReturnType<typeof measure>;
@@ -80,6 +77,8 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
     const [done, setDone] = useState(from?.done ?? false);
     /** A hand is pulling right now */
     const [held, setHeld] = useState(false);
+    /** Nothing moves and no hand is on it. Whoever runs the belt goes on from here, whatever it was that brought it to rest. */
+    const [resting, setResting] = useState(true);
     /** How many things have come through, and which one is in the beam right now */
     const [through, setThrough] = useState(0);
     const [beam, setBeam] = useState<number>();
@@ -115,6 +114,9 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         setBeam(count > 0 && now.pos < 1 && passed < until ? count - 1 : undefined);
     }, []);
 
+    /** Always from what is so, never from what just happened */
+    const report = useCallback(() => setResting(at.current.goal === undefined && !drag.current), []);
+
     /** Moves by itself from here to there, and tells when it has arrived */
     const go = useCallback((to: number, ms: number, then?: () => void, ease = (t: number) => 1 - (1 - t) ** 2.4) => {
         const now = at.current;
@@ -130,8 +132,10 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
                 setLeaving(undefined);
             }
             then?.();
+            report();
             paint();
         };
+        report();
         if (reducedMotion() || ms <= 0) return arrive();
         const start = now.pos;
         let last = 0;
@@ -146,7 +150,7 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
             now.frame = requestAnimationFrame(tick);
         };
         now.frame = requestAnimationFrame(tick);
-    }, [paint]);
+    }, [paint, report]);
 
     const arrived = useCallback(() => {
         at.current.done = true;
@@ -160,7 +164,7 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         const s = sizeRef.current;
         const { pos } = at.current;
         const stop = reach.current(s.shape).map((right) => posAt(s.line - (right + 4) * s.unit, s)).find((to) => to > pos + 0.001);
-        if (stop === undefined) return go(1, 650, arrived);
+        if (stop === undefined) return go(1, Math.max(650, 1500 * (1 - pos)), arrived);
         go(stop, MOVE, () => go(stop, READ, () => glide()), (t) => t * t * (3 - 2 * t));
     }, [arrived, go]);
     const rollIn = useCallback(() => go(0, 750 * Math.max(0.3, -at.current.pos)), [go]);
@@ -199,14 +203,14 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
     const settle = useCallback((how: 'pulled' | 'stopped' | 'nothing', { speed = 0, from, next: pulledNext }: { speed?: number; from?: { pos: number; goal?: number }; next?: boolean } = {}) => {
         const now = at.current;
         now.frozen = false;
-        if (now.done) return;
+        if (now.done) return report();
         // The next one was hardly moved, so the last one comes back as it was
         if (pulledNext && now.leaving !== undefined && (how === 'nothing' || (now.pos < -0.5 && speed <= FAST))) return putBack(now.leaving);
         if (now.pos < 0) return rollIn();
         // With everything in it seen, a case belongs in the scanner
         if (allThrough()) return finish();
-        if (how === 'nothing') {
-            if (playingRef.current) return glide();
+        // A belt that runs by itself is only let go: whoever runs it takes it from here
+        if (how === 'nothing' && !playingRef.current) {
             if (from?.goal === 1) return finish();
             return go(from?.goal ?? from?.pos ?? now.pos, 200);
         }
@@ -215,7 +219,8 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         // It rests right where it is
         cancelAnimationFrame(now.frame);
         now.goal = undefined;
-    }, [allThrough, finish, glide, go, putBack, rollIn]);
+        report();
+    }, [allThrough, finish, go, putBack, report, rollIn]);
     const halt = useCallback(() => settle('stopped'), [settle]);
     const push = useCallback((to?: number) => {
         const now = at.current;
@@ -234,8 +239,8 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         if (now.done) return;
         const to = clamp(now.pos + by, 0, 1);
         if (to > 0.99) finish();
-        else go(to, 120);
-    }, [finish, go]);
+        else go(to, 120, halt);
+    }, [finish, go, halt]);
 
     useLayoutEffect(() => {
         const scene = sceneRef.current;
@@ -268,7 +273,7 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         // Still captured when the button was let go outside the window. The next press is for something else.
         if (e.currentTarget.hasPointerCapture?.(d.id)) e.currentTarget.releasePointerCapture(d.id);
         // Only a hand that lets go has pulled, and only a tap has stopped the belt. Anything else was for the page.
-        const letGo = e.type !== 'pointercancel';
+        const letGo = e.type === 'pointerup' || e.type === 'pointermove';
         if (letGo && d.decided) {
             onHand();
             // A hand that stopped before letting go is not throwing
@@ -281,6 +286,7 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         if (d.decided) return settle('nothing', { from: d.from, next: d.next });
         // It was never taken from its way
         at.current.frozen = false;
+        report();
     };
     const hand = {
         onPointerDown: (e: React.PointerEvent) => {
@@ -291,6 +297,7 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
             now.frozen = playing;
             drag.current = { id: e.pointerId, x: e.clientX, from: { x: e.clientX, y: e.clientY, pos: now.pos, goal: now.goal }, time: e.timeStamp, decided: false };
             e.currentTarget.setPointerCapture(e.pointerId);
+            report();
         },
         onPointerMove: (e: React.PointerEvent) => {
             const d = drag.current;
@@ -311,6 +318,7 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
                 setHeld(true);
                 now.frozen = false;
                 cancelAnimationFrame(now.frame);
+                now.goal = undefined;
                 d.from.pos = now.pos;
                 if (now.done) {
                     // The next one is pulled by its edge. It pushes the last one out.
@@ -328,7 +336,8 @@ export function usePull({ last, from, ready, playing, onHand, reachIn }: PullOpt
         },
         onPointerUp: release,
         onPointerCancel: release,
+        onLostPointerCapture: release,
     };
 
-    return { sceneRef, size, n, leaving, done, through, beam, held, hand, glide, halt, finish, push, nudge };
+    return { sceneRef, size, n, leaving, done, through, beam, held, resting, hand, glide, halt, finish, push, nudge };
 }

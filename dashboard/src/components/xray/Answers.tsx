@@ -7,6 +7,8 @@ export const SAY: Record<Outcome, string> = { canceled: 'Canceled', stayed: 'Sta
 const SIDES = ['canceled', 'stayed'] as const;
 /** A tag counts once it is let go this far down on the case */
 const ON_THE_CASE = 34;
+/** Pixels per millisecond */
+const SWIPE = 0.7;
 
 /** Where the two tags hang on the rim of a case, in pixels. Nothing inside a case reaches this high. */
 export function placesOn({ w, body }: Shape, { unit, tag: height, stamp }: Size) {
@@ -31,7 +33,7 @@ export interface Way { x: number; y: number }
 export const Answers: React.FC<{ places: Places; /** Somebody is about to answer */ onTouch: () => void; onAnswer: (answer: Outcome, from: Way) => void }> = ({ places, onTouch, onAnswer }) => {
     const { height, width, top, left, tied, size } = places;
     const lines = useRef<Partial<Record<Outcome, SVGLineElement | null>>>({});
-    const held = useRef<{ id: number; x: number; y: number; dx: number; dy: number }>();
+    const held = useRef<{ id: number; x: number; y: number; dx: number; dy: number; time: number; speed: number }>();
     /** Once a tag has left its place, letting it go is no press, wherever that happens */
     const pulled = useRef(false);
 
@@ -48,7 +50,9 @@ export const Answers: React.FC<{ places: Places; /** Somebody is about to answer
         if (!h || h.id !== e.pointerId) return;
         held.current = undefined;
         e.currentTarget.classList.remove('held');
-        if (e.type === 'pointerup' && h.dy > ON_THE_CASE) return onAnswer(side, { x: h.dx, y: h.dy });
+        // A quick swipe down was meant for the page. A tag is laid down.
+        const swiped = e.pointerType === 'touch' && e.timeStamp - h.time < 90 && h.speed > SWIPE;
+        if (e.type === 'pointerup' && h.dy > ON_THE_CASE && !swiped) return onAnswer(side, { x: h.dx, y: h.dy });
         hang(side, e.currentTarget, 0, 0);
     };
 
@@ -68,13 +72,15 @@ export const Answers: React.FC<{ places: Places; /** Somebody is about to answer
                         if (e.button !== 0 || held.current) return;
                         onTouch();
                         pulled.current = false;
-                        held.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+                        held.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, time: e.timeStamp, speed: 0 };
                         e.currentTarget.setPointerCapture(e.pointerId);
                         e.currentTarget.classList.add('held');
                     }}
                     onPointerMove={(e) => {
                         const h = held.current;
                         if (!h || h.id !== e.pointerId) return;
+                        h.speed = (e.clientY - h.y - h.dy) / Math.max(4, e.timeStamp - h.time);
+                        h.time = e.timeStamp;
                         h.dx = e.clientX - h.x;
                         h.dy = e.clientY - h.y;
                         if (Math.hypot(h.dx, h.dy) > 6) pulled.current = true;

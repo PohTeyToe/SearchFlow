@@ -7,9 +7,11 @@ export const SUITCASES: readonly Booking[] = [...bookings].sort((a, b) => placeO
 
 /** Two of the picked ones are the same to the model as the one before them, or nearly. By their line in the source file. */
 export const LIKE_THE_LAST: Record<number, string> = {
-    25334: 'Another real booking. To the computer, the only difference: booked 15 days ahead, not 315.',
+    25334: 'Another real booking. To the computer, only the date is different: 15 days ahead, not 315.',
     1260: 'Another real booking. To the computer, exactly the same as the last one.',
 };
+/** The one that is shown as a comparison: what the model says about it is what it says about the last one, with this date */
+export const comparedWith = (n: number) => (SUITCASES[n]?.line === 25334 ? SUITCASES[n - 1] : undefined);
 
 export const DAYS = 'lead_time';
 export interface Fact {
@@ -17,6 +19,10 @@ export interface Fact {
     label: string;
     /** What it does to the chance, in log-odds */
     value: number;
+    /** The same as in the last case, so it has nothing to say */
+    equal?: boolean;
+    /** Said instead of what it does */
+    instead?: string;
 }
 
 /** Besides the days booked ahead */
@@ -44,6 +50,9 @@ export function effectOf(value: number): string {
     if (size < HARDLY) return 'hardly changes it';
     return `${value > 0 ? 'raises' : 'lowers'} it${size >= 0.8 ? ' a lot' : size < 0.3 ? ' a little' : ''}`;
 }
+
+/** What stands under a name */
+export const saysOf = ({ value, equal, instead }: Fact) => (equal ? '' : instead ?? effectOf(value));
 
 /** The model's sum over what has come through so far. With all of it, that is the model's answer. */
 export const chanceSoFar = ({ base, chance }: Reading, facts: Fact[], through: number) =>

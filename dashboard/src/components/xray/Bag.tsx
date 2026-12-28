@@ -1,6 +1,6 @@
 import React from 'react';
 import { objectFor } from './objects';
-import { DAYS, effectOf, HARDLY, type Fact } from './contents';
+import { DAYS, HARDLY, saysOf, type Fact } from './contents';
 import { drawnAt, inLines, LINE, type Shape } from './shape';
 import { Sticker } from './stickers';
 
@@ -107,13 +107,13 @@ interface FactProps {
 
 /** One thing: its drawing, its name, and in words what it does to the chance of canceling */
 const FactInside: React.FC<FactProps> = ({ fact, shape: { slots, text: size }, index, days, shown, quiet }) => {
-    const { id, label, value } = fact;
+    const { id, label, value, equal } = fact;
     const { x, foot, letters } = slots[index];
     const { scale, w, h } = drawnAt(fact, slots[index], days);
-    const lines = [...inLines(label, letters), ...inLines(effectOf(value), letters)];
+    const lines = [...inLines(label, letters), ...inLines(saysOf(fact), letters)];
     const named = inLines(label, letters).length;
     return (
-        <g data-fact={id} className={`xo item ${!shown || quiet || Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'coming'} ${quiet ? 'quiet' : ''}`}>
+        <g data-fact={id} className={`xo item ${!shown || quiet || equal || Math.abs(value) < HARDLY ? '' : value > 0 ? 'up' : 'down'} ${shown ? '' : 'coming'} ${quiet ? 'quiet' : equal ? 'equal' : ''}`}>
             {/* It stands on its name, whatever its size */}
             <g className="drawing" style={{ transform: `translate(${x - w / 2}px, ${foot - h}px) scale(${scale})` }}>{objectFor(id).draw}</g>
             {lines.map((text, i) => (
@@ -146,7 +146,7 @@ export const BagInside = React.memo(({ place, shape, facts = [], days = 0, inven
                 <rect className="d0" {...body} rx={style === 'trunk' ? 18 : 34} />
                 <rect className="ln" x={x + 9} y={y + 9} width={width - 18} height={height - 18} rx={style === 'trunk' ? 11 : 26} />
             </g>
-            {facts.map((fact, i) => <FactInside key={fact.id} fact={fact} days={days} shape={shape} index={i} shown={i < through} quiet={invented && fact.id !== DAYS} />)}
+            {facts.map((fact, i) => <FactInside key={fact.id} fact={fact} days={days} shape={shape} index={i} shown={fact.equal || i < through} quiet={invented && fact.id !== DAYS} />)}
             {children}
         </svg>
     );

@@ -80,7 +80,7 @@ export const HowGood: React.FC<HowGoodProps> = ({ read, aboutRef }) => {
                     </p>
                     <p>
                         Before you move a suitcase, the number is where the model starts, {percent(START)}%, before it looks at any fact. In the test {percent(heldOut.canceled / heldOut.count)}% really canceled. Above 50% counts as saying they will.
-                        To the model, the second suitcase differs from the first only in the days booked ahead, and the fourth not at all from the third.
+                        To the model, the second suitcase differs from the first only in the days booked ahead. So it starts at the first one’s number, and the date alone takes it to its own. The fourth does not differ from the third at all.
                         In other ways they differ: the first two were at different hotels, which the model is not told.
                         Another date can change the model’s guess, also through what it makes of the other facts, because it weighs them together. The number has all of that in it. It is the model’s answer to a what-if, not what the guest would have done. It can go up and down on the way, as the model does.
                     </p>

@@ -3,13 +3,13 @@
   --xr-up: #ff8126; --xr-down: #4f97ff; --xr-shell: #86c8ba; --accent: #fff;
   --ink: #1d1016; --rose: #f39ab0; --rose-deep: #e07f98; --sun: #fbb9c8; --soft: #c9dedb;
   /* The desk is at least this high, and taller when what is on it needs more */
-  --desk: 152px; --small-print: 45px;
+  --desk: 148px; --small-print: 45px;
   position: relative; overflow: clip; background: #05090b; color: #fff;
 }
 .dark .stage { --rose: #c46c86; --rose-deep: #a4536c; --sun: #d3839a; }
 .stage p, .stage h1 { margin: 0; }
 
-.scene { position: relative; overflow: hidden; height: calc(100svh - var(--small-print) - var(--desk)); min-height: 332px; max-height: 1050px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.scene { position: relative; overflow: hidden; height: calc(100svh - var(--small-print) - var(--desk)); min-height: 350px; max-height: 1050px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .scene.ready { cursor: grab; }
 .scene.ready:active { cursor: grabbing; }
 .handle { position: absolute; inset: 0; }
@@ -36,25 +36,40 @@
 .glow i + i { background: linear-gradient(270deg, rgb(79 151 255 / .9), rgb(79 151 255 / .32) 34%, transparent); }
 .glow.up i:first-child, .glow.down i:last-child { opacity: 1; }
 
-/* The question, and the number on the beam. Neither ever moves. */
-.what { position: absolute; left: var(--gutter); top: clamp(56px, 8svh, 74px); pointer-events: none; }
-.stage .what p { margin-top: 8px; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.25; white-space: nowrap; color: var(--soft); }
-.stage h1 { font-size: clamp(38px, 3.9vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
-.stacked .what { top: 56px; }
-.stacked h1 { font-size: 44px; }
-.short .what { top: 54px; }
-.short h1 { font-size: 28px; }
-.stage.short .what p { margin-top: 5px; max-width: 17em; font-size: 14px; white-space: normal; }
-.phone .what { top: 51px; }
-.phone h1 { font-size: clamp(21px, 7.1vw, 36px); }
-.stage.phone .what p { margin-top: 4px; white-space: normal; max-width: calc(62vw - 14px); font-size: clamp(11px, 3.42vw, 14.5px); line-height: 1.25; }
-.number { position: absolute; line-height: .82; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; transform: translateX(-50%); pointer-events: none; font-variant-numeric: tabular-nums; }
+/* All that is said above the case. The middle column is the number, and its middle is the beam, however wide it gets. */
+.head { position: absolute; top: 0; left: 0; display: grid; grid-template: "left number ." minmax(0, 1fr) "asked asked ." auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding-top: 14px; pointer-events: none; }
+.left { grid-area: left; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 40px 18px 0 var(--gutter); }
+.stage h1 { font-size: clamp(34px, 3.9vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
+.stage .what p { margin-top: 6px; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.25; white-space: nowrap; color: var(--soft); }
+.about { max-width: 10em; text-align: right; font-size: 19px; line-height: 1.2; }
+/* Light on the dark side of the beam and dark on the light one */
+.number { grid-area: number; margin: -.12em 0; padding: .12em 0; line-height: .82; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; font-variant-numeric: tabular-nums; color: transparent; background: linear-gradient(90deg, #fff 50%, var(--ink) 50%); background-clip: text; -webkit-background-clip: text; }
+.head:not(.stacked *, .short *) .number { align-self: end; margin-bottom: calc(2px - .12em); }
 .number small { margin-left: .06em; font-size: .5em; letter-spacing: 0; }
-.scanner .about { position: absolute; width: 10em; text-align: right; font-size: 19px; line-height: 1.2; color: #fff; pointer-events: none; }
-.phone .about { width: calc(62vw - 16px - 21.8vw); font-size: clamp(11px, 3.5vw, 16px); line-height: 1.16; }
-.asked { font-weight: 700; }
-.scanner > .asked { position: absolute; left: 0; right: 0; text-align: center; font-size: 22px; line-height: 1.2; letter-spacing: -.01em; pointer-events: none; }
-.about .asked { margin-top: 1px; }
+/* The question right above the tags, and the answer right above the stamp */
+.asked { grid-area: asked; justify-self: start; width: var(--line); min-height: 1.27em; padding: 0 6px; text-align: center; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; outline: 0; }
+
+/* No room for the number beside the question, so it comes below */
+.stacked .head { grid-template: "what what ." auto "about number ." minmax(0, 1fr) "asked asked ." auto / minmax(0, 1fr) auto minmax(0, 1fr); padding-top: 54px; }
+.stacked .left { display: contents; }
+.stage.stacked .what p { white-space: normal; }
+.stacked .what { grid-area: what; width: var(--line); padding: 0 8px 0 var(--gutter); }
+.stacked .about { grid-area: about; justify-self: end; margin-right: 14px; }
+.stacked h1 { font-size: 44px; }
+.short .left { gap: 12px; padding: 34px 12px 0 var(--gutter); }
+.short .asked { font-size: 18px; }
+.short .run { top: 0; min-height: 38px; }
+.short h1 { font-size: 27px; }
+.stage.short .what p { margin-top: 4px; font-size: 13.5px; line-height: 1.15; white-space: normal; text-wrap: balance; }
+.short .about { flex: none; max-width: 8.6em; font-size: 15px; }
+.phone .head { padding-top: 47px; }
+.phone h1 { font-size: clamp(21px, 7.1vw, 36px); }
+.stage.phone .what p { margin-top: 3px; font-size: clamp(11px, 3.42vw, 14.5px); }
+.phone .about { max-width: 10.4em; margin-right: 9px; font-size: clamp(11.5px, 3.5vw, 16px); }
+.phone .asked { display: grid; align-content: end; min-height: 36px; font-size: clamp(13px, 3.95vw, 16.5px); line-height: 1.12; }
+/* Beside the edge of the next one, until somebody has pulled one */
+.grab { position: absolute; max-width: 7.4em; padding-right: .7em; text-align: right; font-size: clamp(22px, 2vw, 30px); line-height: 1.14; font-weight: 700; letter-spacing: -.02em; transform: translateY(50%); pointer-events: none; }
+.phone .grab { max-width: 5.2em; padding-right: .5em; font-size: 15px; }
 .sign { position: absolute; left: 0; text-align: center; font-size: clamp(26px, 3.4vw, 50px); font-weight: 700; letter-spacing: -.02em; color: var(--xr-shell); transform: translateY(50%); pointer-events: none; }
 .hint { position: absolute; width: 8.2em; padding-right: 1em; text-align: right; font-size: clamp(24px, 2.7vw, 42px); line-height: 1.14; font-weight: 700; letter-spacing: -.02em; transform: translateY(50%); pointer-events: none; }
 
@@ -86,8 +101,8 @@
 @keyframes slam { from { transform: rotate(-8deg) scale(1.5); opacity: 0; } 35% { opacity: 1; } }
 
 /* Right below the case: what to do, and the date under the number */
-.desk { position: relative; display: grid; grid-template: "say score" auto "date next" 1fr / calc(var(--line) - var(--gutter)) minmax(0, 1fr); align-items: center; gap: 4px 26px; min-height: var(--desk); padding: 13px var(--gutter) 12px; background: #0b0f12; }
-.desk:not(.rest) .say { grid-column: 1 / -1; padding-right: 80px; }
+.desk { position: relative; display: grid; grid-template: "say say" auto "date next" 1fr / calc(var(--line) - var(--gutter)) minmax(0, 1fr); align-items: center; gap: 4px 26px; min-height: var(--desk); padding: 13px var(--gutter) 12px; background: #0b0f12; }
+.desk:not(.rest) .say { padding-right: 80px; }
 .say { grid-area: say; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-height: 1.3em; font-size: 22px; line-height: 1.28; font-weight: 700; letter-spacing: -.015em; }
 .say p { outline: 0; }
 .say button { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
@@ -112,8 +127,7 @@
 .ends b { position: absolute; left: calc(15px + var(--at) * (100% - 30px)); color: var(--rose); transform: translateX(-50%); }
 .ends b.first { left: 0; transform: none; }
 .ends b.last { left: auto; right: 0; transform: none; }
-.ends b.near { transform: translateX(-76%); }
-.score { grid-area: score; justify-self: end; font-size: 16px; font-variant-numeric: tabular-nums; text-align: right; color: var(--soft); }
+.ends b.near { transform: translateX(-84%); }
 .next { grid-area: next; justify-self: end; }
 .run { position: absolute; right: var(--gutter); top: 6px; min-height: 44px; padding: 0 4px; font-size: 16px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
 .next, .stuck button { min-height: 52px; padding: 0 26px; border-radius: 7px; background: #fff; color: #0b0f12; font-size: 18px; font-weight: 700; white-space: nowrap; }
@@ -123,23 +137,22 @@
 
 .small-print { margin: 0; min-height: 45px; padding: 12px var(--gutter); background: #0b0f12; border-top: 1px solid #2a3135; color: #c9dedb; font-size: 13.5px; line-height: 1.45; }
 .small-print a, .small-print button { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
-.small-print button { margin-left: 14px; }
+.small-print a { margin-right: 12px; }
 
 @media (max-width: 759px) {
-  .stage { --desk: 158px; --small-print: 54px; }
-  .scene { min-height: 482px; }
+  .stage { --desk: 143px; --small-print: 48px; }
+  .scene { min-height: 497px; }
   .desk { padding: 8px var(--gutter) 6px; gap: 2px 12px; }
-  .desk.rest { grid-template: "say next" auto "score next" auto "date date" auto / minmax(0, 1fr) auto; align-content: space-between; }
+  .desk.rest { grid-template: "say next" auto "date date" auto / minmax(0, 1fr) auto; align-content: space-between; }
   .desk:not(.rest) { display: block; }
   .say { font-size: clamp(15px, 4.35vw, 17px); text-wrap: pretty; }
-  .score { justify-self: start; text-align: left; font-size: 13.5px; }
   .date label { font-size: clamp(14px, 4.1vw, 16px); }
   .stage .date .ends { font-size: 13.5px; }
   .next { min-height: 48px; padding: 0 16px; font-size: 17px; }
-  .small-print { min-height: 54px; padding: 8px var(--gutter); font-size: 12.5px; }
+  .small-print { min-height: 48px; line-height: 1.35; padding: 7px var(--gutter); font-size: 12.5px; }
 }
 /* Too short for everything: the small print waits below */
-@media (max-width: 759px) and (max-height: 780px) { .stage { --small-print: 0px; } }
+@media (max-width: 759px) and (max-height: 740px) { .stage { --small-print: 0px; } }
 
 /* How good it is: a staircase of suitcases */
 .good { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.15fr); gap: 40px clamp(36px, 7vw, 120px); align-items: start; padding: clamp(40px, 7vw, 96px) var(--gutter) 40px; background: var(--wall); color: var(--on-wall); --accent: currentColor; }

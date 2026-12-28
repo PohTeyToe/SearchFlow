@@ -28,7 +28,10 @@
 .item .effect { fill: #fff; font-weight: 400; }
 .item.coming { opacity: .55; }
 .item.coming text { opacity: 0; }
-/* While another date is tried, only the calendar talks. The others stay lit, but what they do was said for the real day. */
-.item.quiet .name { fill: var(--soft); }
+/* The same as in the last case: there, without a word */
+.item.equal .name { fill: var(--soft); }
+.item.equal { opacity: .72; }
+/* While another date is tried, only the calendar is bright, and only the calendar talks */
+.item.quiet { opacity: .34; }
 .item.quiet .effect { opacity: 0; }
 .drawing { transition: transform .15s; }

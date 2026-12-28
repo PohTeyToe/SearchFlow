@@ -1,4 +1,4 @@
-import { calendarSize, DAYS, effectOf, type Fact } from './contents';
+import { calendarSize, DAYS, saysOf, type Fact } from './contents';
 import { objectFor } from './objects';
 
 /** Where one thing stands: its middle, the line it stands on, and the room for its drawing */
@@ -59,7 +59,7 @@ export function shapeOf(w: number, h: number, unit: number, standing: boolean): 
     const lower = upper + words + 8 + large;
     const start = body.x + 6;
     const cell = (body.width - 12) / 3;
-    const slot = (n: number, foot: number, width: number, height: number) => ({ x: start + cell * n, foot, w: width, h: height, letters: letters(cell - 4) });
+    const slot = (n: number, foot: number, width: number, height: number) => ({ x: start + cell * n, foot, w: width, h: height, letters: 21 });
     return {
         w, h, body, text,
         slots: [slot(0.5, lower, 124, large), slot(1, upper, 76, small), slot(1.5, lower, 76, small * 1.15), slot(2, upper, 76, small), slot(2.5, lower, 76, small * 1.15)],
@@ -90,7 +90,7 @@ export function reachOf(facts: Fact[], { slots, text }: Shape, days: number): nu
     let last = 0;
     return facts.map((fact, i) => {
         const { x, letters } = slots[i];
-        const words = [...inLines(fact.label, letters), ...inLines(effectOf(fact.value), letters)];
+        const words = [...inLines(fact.label, letters), ...inLines(saysOf(fact), letters)];
         const half = Math.max(drawnAt(fact, slots[i], days).w, Math.max(...words.map((w) => w.length)) * text * LETTER) / 2;
         // One after the other, also where a short one stands above a long one
         return last = Math.max(last + 12, x + half);
