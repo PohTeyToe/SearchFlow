@@ -1,4 +1,4 @@
-/* Suitcases and what the scanner sees in them */
+/* Suitcases and what lies in them */
 .bag { display: block; width: 100%; height: auto; overflow: visible; font-family: 'B612', system-ui, sans-serif; }
 
 .xo { color: var(--xr-shell); overflow: visible; }
@@ -22,16 +22,4 @@
 .xo.icon .ln { stroke-width: 3; stroke-opacity: .95; }
 .xo.icon .thin { stroke-opacity: 0; }
 
-/* Only a shape until it has come through. Then it says what it is and what it does. */
-.item { transition: opacity .2s, color .12s; }
-.item text { fill: currentColor; font-weight: 700; transition: opacity .12s; }
-.item .effect { fill: #fff; font-weight: 400; }
-.item.coming { opacity: .55; }
-.item.coming text { opacity: 0; }
-/* The same as in the last case: there, without a word */
-.item.equal .name { fill: var(--soft); }
-.item.equal { opacity: .72; }
-/* While another date is tried, only the calendar is bright, and only the calendar talks */
-.item.quiet { opacity: .34; }
-.item.quiet .effect { opacity: 0; }
-.drawing { transition: transform .15s; }
+.item text { fill: currentColor; font-weight: 700; }

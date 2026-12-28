@@ -10,7 +10,7 @@ export const NotFoundPage: React.FC = () => (
             <div className="lost-belt"><BagOutside place={0} shape={LYING} /></div>
             <h2>This bag has no owner</h2>
             <p className="lead">There is no page at this address.</p>
-            <Link to="/" className="button main">Back to the suitcases</Link>
+            <Link to="/" className="button main">Back to the hotel</Link>
         </div>
     </MainLayout>
 );

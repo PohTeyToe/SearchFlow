@@ -147,6 +147,8 @@ jobs:
       - run: bash scripts/download_datasets.sh --hotel-only
       - name: Check the export and predict every held-out booking in Python
         run: python -m scripts.check_browser "$RUNNER_TEMP/bookings.jsonl"
+      - name: Check the nights of the first page
+        run: python -m scripts.export_nights --check
       - run: npm ci
         working-directory: dashboard
       - name: Compare all leaves, margins, probabilities and contributions
