@@ -4,7 +4,7 @@
 export interface DataPoint {
     timestamp: number;
     value: number;
-    [key: string]: any;
+    count?: number;
 }
 
 /**
