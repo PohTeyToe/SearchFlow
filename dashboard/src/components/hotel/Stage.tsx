@@ -145,6 +145,8 @@ export const Stage: React.FC<StageProps> = ({ booking, sold, beside, onOpen, onC
         if (i < 0 || !f.night[i]) return;
         const { id } = f.night[i], { moment } = f;
         onStage.current = nameOf(id, moment.sold, moment.beside);
+        // The address may take a frame or two, and by then one more would be sold than it says
+        f.paused = true;
         onOpen(id, moment);
     };
     // The number is on the sign for whoever sees it

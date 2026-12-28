@@ -507,9 +507,11 @@ describe('the first page', { timeout: 20_000 }, () => {
         const { film, step } = (window as unknown as { hotel: { film: Film; step: (ms: number) => void } }).hotel;
         await waitFor(() => expect(film.nights).toHaveLength(30));
         act(() => { while (!(film.round === 2 && film.shown === 107)) step(16); });
-        fireEvent.keyDown(screen.getByRole('group', { name: /^The hotel/ }), { key: 'Enter' });
+        // A few frames can pass before the page is drawn with the booking
+        act(() => { fireEvent.keyDown(screen.getByRole('group', { name: /^The hotel/ }), { key: 'Enter' }); step(300); });
         await screen.findByRole('dialog', { name: 'One booking' });
         expect(window.location.search).toBe('?booking=9-0&sold=107');
+        expect(film.shown).toBe(107);
         const { search } = window.location;
         cleanup();
         await open(`/${search}#step`);
