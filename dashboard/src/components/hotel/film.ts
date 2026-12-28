@@ -183,15 +183,17 @@ export class Film {
         // Everybody who booked is there: a hundred in their rooms. Nobody stays from another night.
         this.actors.length = Math.min(this.actors.length, ROOMS);
         if (this.actors.some((a) => a && a.guest.night !== this.index)) this.actors = [];
+        // The sentence that says why the hotel sells more has to be read before the counting starts. Meanwhile the house fills again.
+        const reads = !first && !byModel && !round.quick;
         for (let i = 0; i < ROOMS; i++) {
             if (first) this.appear(i);
-            else this.in((i % 10) * 30 + Math.floor(i / 10) * 12, () => this.appear(i));
+            else this.in(((i % 10) * 30 + Math.floor(i / 10) * 12) * (reads ? 2.5 : 1), () => this.appear(i));
         }
-        let t = first ? 1800 : 420;
+        let t = first ? 1800 : reads ? 1400 : 420;
         this.say(first ? '100 rooms, 100 bookings.' : !round.quick ? 'So the hotel sells more.' : round.again ? `Same night, always ${sold}.` : 'Another night.');
         if (byModel) {
             this.say(`${round.again ? 'Same' : 'Another'} night. The model guesses who will cancel.`);
-            const takes = round.quick ? 900 : 1500;
+            const takes = round.quick ? 1150 : 1500;
             this.in(t, () => { this.scan = { since: this.now, takes }; });
             for (let i = 0; i < ROOMS; i++) this.in(t + ((i % 10) + 0.5) / 10 * takes, () => { const a = this.actors[i]; if (a) a.dim = a.guest.risk; });
             t += takes + 100;
@@ -225,12 +227,12 @@ export class Film {
             });
             t += 330;
             const inside = here.filter((i) => this.plan[i].at === 'room');
-            if (inside.length) this.in(t, () => this.say(round.quick || byModel ? 'The extra bookings get the empty rooms.' : 'So the extra bookings get their rooms.'));
+            if (inside.length) this.in(t, () => this.say(round.quick || byModel ? 'Extra bookings fill the empty rooms.' : 'So the extra bookings get their rooms.'));
             const gap = Math.min(80, 2000 / here.length) * pace;
             here.forEach((i, k) => {
                 const out = this.plan[i].at === 'street';
                 // Full is when the last one is in. Only then do the others go outside.
-                if (out && (k === 0 || this.plan[here[k - 1]].at !== 'street')) { t += k ? INSIDE - gap + FRAME + 60 : 300; this.in(t + k * gap - 60, () => this.say('Now the house is full.')); }
+                if (out && (k === 0 || this.plan[here[k - 1]].at !== 'street')) { t += k ? INSIDE - gap + FRAME + 60 : 300; this.in(t + k * gap - 60, () => this.say('The house is full.')); }
                 this.in(t + k * gap, () => this.go(i, this.plan[i], out ? OUTSIDE : INSIDE));
                 // A whole row has gone, so everybody above comes down one, and the roof with them
                 if ((k + 1) % ROW === 0) this.in(t + k * gap + 90, () => this.lower(here, k + 1));
@@ -242,10 +244,10 @@ export class Film {
 
         this.in(t, () => { if (e.dark) this.counted = this.now; this.say(this.sentence()); });
         const said = t;
-        t += first ? 1300 : round.doubt ? 2100 : round.quick ? 1250 : 1400;
+        t += first ? 1150 : round.doubt ? 2200 : round.quick ? 1500 : 1700;
         const more = this.moral(round);
-        if (more) { this.in(t, () => this.say(more)); t += first ? 1200 : 1800; }
-        this.leave(more ? said + 700 : t - 500, t);
+        if (more) { this.in(t, () => this.say(more)); t += first ? 1600 : round.doubt ? 2620 : 2300; }
+        this.leave(said + 750, t, more ? 1400 : 420);
     }
 
     /** What this night showed. It follows from the picture alone, so it is the same however one gets there. */
@@ -262,8 +264,8 @@ export class Film {
         if (kind === 'mine') return `Always ${this.sold}: ${averageOf(this.sold).outside.toFixed(1)} bookings outside on an average night.`;
     }
 
-    /** A bus for whoever is outside. `bus` and `done` are times from now. */
-    private leave(bus: number, done: number) {
+    /** A bus for whoever is outside. `bus` and `done` are times from now, `dawn` is how long before the end it gets light. */
+    private leave(bus: number, done: number, dawn = 420) {
         const n = this.plan.filter((p) => p.at === 'street').length;
         let end = done;
         if (n) {
@@ -272,7 +274,7 @@ export class Film {
             end = Math.max(done, bus + takes - 300);
         }
         // Morning comes while the last sentence still stands there
-        this.in(end - 420, () => this.light(0, 900));
+        this.in(end - dawn, () => this.light(0, dawn + 480));
         this.in(end, () => this.play(this.round + 1));
     }
 
