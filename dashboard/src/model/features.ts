@@ -1,6 +1,6 @@
 import manifest from './data/manifest.json'
 
-// The pages use the training column names as stable drawing IDs. Even for
+// The scanner uses the training column names as stable drawing IDs. Even for
 // *_encoded, the editable value is the original CSV text, never a class index.
 export interface BookingValues {
   lead_time: number

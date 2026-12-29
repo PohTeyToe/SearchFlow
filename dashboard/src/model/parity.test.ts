@@ -3,8 +3,7 @@ import { createInterface } from 'node:readline'
 import { gunzipSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 import { createEngine, scale } from './engine'
-import { bookings } from './bookings'
-import { facts, features, fromRow, type RawBooking } from './index'
+import { bookings, facts, features, fromRow, type RawBooking } from './index'
 import spec from './data/manifest.json'
 
 interface Reference {

@@ -64,10 +64,7 @@ try {
       return fetches === 1 ? route.abort() : route.continue()
     })
     await page.goto(server.resolvedUrls.local[0])
-    await page.evaluate(async rows => {
-      const model = await import('/model.js')
-      window.model = { ...model, bookings: rows.map(({ raw }) => ({ values: model.fromRow(raw) })) }
-    }, JSON.parse(await readFile('src/model/data/bookings.json', 'utf8')))
+    await page.evaluate(async () => { window.model = await import('/model.js') })
     assert.equal(fetches, 0, 'eager model download')
     assert.equal(await page.evaluate(() => window.model.load().then(() => true, () => false)), false)
     const result = await page.evaluate(async () => {

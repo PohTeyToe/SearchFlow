@@ -1,5 +1,22 @@
 import type { ScoreFactor } from '../../types';
-import type { BookingValues, FeatureId } from '../../model';
+import { features, type BookingValues, type Explanation, type FeatureId } from '../../model';
+
+/**
+ * What the scanner shows for one booking. `value` of a factor is the model's own contribution in log-odds.
+ * It has a size and a direction, but it is not a share of the chance, so the screen never writes it as one.
+ */
+export interface Reading {
+    base: number;
+    chance: number;
+    factors: ScoreFactor[];
+}
+
+/** Where the model starts before it looks at any fact. It is there before the model is, and a test holds it to the trees. */
+export const START = 0.3658;
+
+export const logit = (p: number) => Math.log(p / (1 - p));
+
+const featureOf = (id: string) => features.find((f) => f.id === (id as FeatureId))!;
 
 /**
  * Short, and in words nobody has to look up. The authors: transient means not part of a group
@@ -30,6 +47,17 @@ export const shortFact = (id: string, values: BookingValues) => {
     }
 };
 
+export const toReading = ({ base, chance, contributions }: Explanation): Reading => ({
+    base,
+    chance,
+    factors: contributions.map(({ feature, logOdds }) => ({
+        feature,
+        featureLabel: featureOf(feature).label,
+        value: logOdds,
+        direction: logOdds >= 0 ? 'increases' : 'decreases',
+    })),
+});
+
 /** Total push in each direction, both as positive numbers */
 export function pushes(factors: ScoreFactor[]) {
     let up = 0;
@@ -39,4 +67,10 @@ export function pushes(factors: ScoreFactor[]) {
         else down -= value;
     }
     return { up, down };
+}
+
+/** A chance is never certain, however far it rounds */
+export function showChance(chance: number): string {
+    const whole = Math.round(chance * 100);
+    return whole >= 100 ? '>99' : whole <= 0 ? '<1' : String(whole);
 }

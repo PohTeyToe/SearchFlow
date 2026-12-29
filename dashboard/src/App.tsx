@@ -6,7 +6,7 @@ import { PageErrorBoundary } from './components/layout/PageErrorBoundary';
 import { useThemeStore } from './stores';
 import './index.css';
 
-const HotelPage = React.lazy(() => import('./pages/HotelPage').then(m => ({ default: m.HotelPage })));
+const ScannerPage = React.lazy(() => import('./pages/ScannerPage').then(m => ({ default: m.ScannerPage })));
 const DashboardPage = React.lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const PipelinesPage = React.lazy(() => import('./pages/PipelinesPage').then(m => ({ default: m.PipelinesPage })));
 const MetricsPage = React.lazy(() => import('./pages/MetricsPage').then(m => ({ default: m.MetricsPage })));
@@ -63,7 +63,7 @@ export function AnimatedRoutes() {
         <PageErrorBoundary>
           <Suspense fallback={<LoadingFallback />}>
             <Routes location={location}>
-              <Route path="/" element={<HotelPage />} />
+              <Route path="/" element={<ScannerPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/pipelines" element={<PipelinesPage />} />
               <Route path="/metrics" element={<MetricsPage />} />

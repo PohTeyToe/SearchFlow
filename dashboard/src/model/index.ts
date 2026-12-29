@@ -1,8 +1,29 @@
+import rows from './data/bookings.json'
 import { fromRow, type BookingValues, type FeatureId, type RawBooking } from './features'
 
 export { default as facts } from './data/facts.json'
 export { features, fromRow } from './features'
 export type { BookingFeature, BookingValues, FeatureId, RawBooking } from './features'
+
+export interface Booking {
+  readonly id: string
+  readonly line: number
+  readonly hotel: 'Resort Hotel, Algarve' | 'City Hotel, Lisbon'
+  readonly values: Readonly<BookingValues>
+  readonly canceled: boolean
+}
+
+// The source file is sorted by outcome, so a CSV line gives the answer away. The ID is only a place on the belt,
+// where the first pair changes places: it opens with the booking whose reasons are stronger.
+const place = (index: number) => (index < 2 ? 1 - index : index) + 1
+
+export const bookings: readonly Booking[] = Object.freeze(rows.map(({ line, hotel, raw, canceled }, index): Booking =>
+  Object.freeze({
+    id: `Booking ${place(index)}`, line, canceled,
+    hotel: hotel === 'City Hotel' ? 'City Hotel, Lisbon' : 'Resort Hotel, Algarve',
+    values: Object.freeze(fromRow(raw)),
+  }),
+))
 
 export interface Explanation {
   /** Both chance and base are probabilities. logit(base) + sum(logOdds) ≈ logit(chance). */

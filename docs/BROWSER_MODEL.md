@@ -1,10 +1,9 @@
 # Booking predictions in the browser
 
-The [public module](../dashboard/src/model/index.ts) exports `features`, `facts`, `fromRow`, `load` and `explain`. The [40 examples](../dashboard/src/model/bookings.ts) are a file of their own, for tests and measurements. It has no server dependency. The dashboard can import it without starting a worker or fetching any trees.
+The [public module](../dashboard/src/model/index.ts) exports `features`, `bookings`, `facts`, `fromRow`, `load` and `explain`. It has no server dependency. The dashboard can import it without starting a worker or fetching any trees.
 
 ```ts
-import { explain, features, load } from './model'
-import { bookings } from './model/bookings'
+import { bookings, explain, features, load } from './model'
 
 const original = bookings[0]
 await load() // optional warm-up
@@ -13,38 +12,14 @@ const { chance, base, contributions } = await explain(draft)
 const labels = features.map(f => f.show(draft[f.id]))
 ```
 
-Each example has a CSV line, hotel, frozen values and original `canceled` flag. The source file is sorted by outcome, so never show the CSV line before the outcome is known. Keep that flag with the historical record. An edit has no observed outcome. The worker snapshots edits and answers them in order. A failed download, or one that stays silent for 20 seconds, rejects the requests and the next call retries.
+Each booking has a stable ID, CSV line, hotel, frozen values and original `canceled` flag. The ID is only its place on the belt. The source file is sorted by outcome, so never show the CSV line before the outcome is known. Keep that flag with the historical record. An edit has no observed outcome. The worker snapshots edits and answers them in order. A failed download, or one that stays silent for 20 seconds, rejects the requests and the next call retries.
 
 - Feature IDs match the model columns and the drawings. Even for IDs ending in `_encoded`, pass the **text** in `options`, such as `Non Refund`. Call `show` for display. The scorer does not clip to the numeric ranges. The page changes only `lead_time`.
 - `fromRow` converts the original CSV fields into the 14 model inputs, including total guests, total nights and weekend share. `explain` also accepts the original fields directly. Missing children count as zero. Unknown or missing categories map to code zero, following the training code. A zero-night stay has zero weekend share.
 - Both `chance` and `base` are probabilities. The latter is the sigmoid of the path-weighted baseline margin. Each contribution has a feature ID and a signed `logOdds`. Adding the 14 values to the logit of the base recovers the prediction margin up to floating-point rounding. The training intercept in the manifest is separate from the explanation baseline.
 - `facts.calibration` uses the whole test set. Each interval includes its lower edge and excludes the upper edge, except that the last includes 1. Each has a count, number canceled, mean score and observed fraction. The accuracy decision is cancellation for a score above 0.5.
 
-## The nights of the first page
-
-[`scripts/export_nights.py`](../scripts/export_nights.py) draws from the 24,141 held-out bookings, with the risk the model gives each of them. The bookings and what became of them are real. The nights are not: each is a random draw, and the two hotels are mixed.
-
-Everything here counts bookings, not people. A booking can be for several people and needs one room. The 20 bookings left outside on night 9 are for 41 people.
-
-- **30 nights** of 220 bookings each, seed 20261228, in the order they are sold. The first six rounds of the page use four picked nights: 3 for the usual case, 9 and 8 because the model helps a lot, and 4 because it does worse. All others follow in their order. Nothing in a night is changed.
-- **Averages** over 20,000 other nights, seed 7, for every number from 100 to 200 sold.
-
-| For 100 rooms | Rooms dark | Bookings outside | Nights with somebody outside |
-| --- | --- | --- | --- |
-| 100 sold | 38.3 | 0 | none |
-| Always 159 sold | 3.5 | 1.6 | 34% |
-| Sold by the model | 3.9 | 0.6 | 19% |
-
-The model sells for as long as no more than 98 bookings are expected to come, where a booking counts as one minus its risk. Always 159 is the number that brings 98 when nobody looks at who booked, since 61.7% of these bookings came. Night 9 gives 20 bookings outside with 159 sold and 4 with the model. Night 8 gives 10 and 1. Night 4 gives none and 5.
-
-- **Other houses**: the same nights for 40 to 130 rooms. A small house swings more than a large one, so its numbers cannot be scaled from 100 rooms. *Your hotel* only repeats what was measured, always for a fixed number without the model. The file has the number of nights with somebody outside, not a rounded share, so that 2 in 20,000 does not turn into never.
-- **Twins**: for each booking the page looks for the one with the other ending and the closest risk. For nearly all below 93% that is the same whole percent or the next one. Above that nobody in the held-out set came, and the page says so. 52 such rare cases from outside the 30 nights come along in the file.
-
-The first hundred have a room each. Those sold on top of that get the rooms that stayed empty, in the order they booked. That rule, the faces, the bus and the other hotel are drawn, not recorded. The words that explain a booking come from the model's own contributions, see below. "No deposit" is left out of them: it seems to lower the risk only because of how the deposit label was made.
-
-Run `python -m scripts.export_nights` after changing the model. CI runs it with `--check` and compares the files byte for byte. The page loads the first night with its code (3 KB compressed), and the other 29 (79 KB) while the first round plays.
-
-## The 40 examples
+## Which bookings are shown
 
 The source is [Hotel booking demand datasets](https://doi.org/10.1016/j.dib.2018.11.126) by Nuno Antonio, Ana de Almeida and Luis Nunes (2019), © 2018 the authors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via [TidyTuesday](https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-02-11). The export selects rows and columns, labels the locations, combines nights and guests and adds statistics and predictions. CSV lines count the header as line 1, before any filtering.
 
