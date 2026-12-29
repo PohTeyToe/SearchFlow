@@ -5,7 +5,7 @@ All notable changes to SearchFlow are documented in this file.
 ## [Unreleased]
 
 ### Added
-- The first page shows why hotels sell more rooms than they have. A hotel with 100 rooms plays real past bookings, put together into invented nights: 100 sold, 159 sold, and sold by the cancellation model. Pull the roof to sell more, open any booking, compare it with one of the same risk and the other ending, and get the number for another size of house. `scripts/export_nights.py` makes the nights and the averages, and CI checks them. The model runs in the browser and is downloaded when a booking is opened
+- The first page is a baggage belt that runs by itself. Two real past hotel bookings go through a scanner, the cancellation model's chance steps with the days booked ahead, the three other facts that count most and everything else, and a stamp says what really happened. A hand, a tag or a key takes over at any point. A bar shows what the model would say for another booking date. The model runs in the browser and is downloaded only on that page
 - The simulated week moved from the first page to `/dashboard`. All other addresses are unchanged. One menu leads to every page and to the assistant, and the theme is chosen in Settings
 - Users: a "High score only" filter, and a line that explains each segment. Search Analytics: the funnel sorted by day, one suitcase per search. The address of the Users page remembers whose score is open
 

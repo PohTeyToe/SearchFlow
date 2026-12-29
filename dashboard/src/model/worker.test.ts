@@ -1,6 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { bookings } from './bookings'
-import { explain, load, PATIENCE, type BookingValues, type Explanation } from './index'
+import { bookings, explain, load, PATIENCE, type BookingValues, type Explanation } from './index'
 
 test('retries a failed load and snapshots quick edits before the worker is ready', async () => {
   let starts = 0

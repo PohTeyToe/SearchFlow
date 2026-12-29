@@ -1,0 +1,178 @@
+/* The first page: one belt and one beam of light. Left of it the scanner, right of it the room, and dark all the way down. */
+.stage {
+  --xr-up: #ff8126; --xr-down: #4f97ff; --xr-shell: #86c8ba; --accent: #fff;
+  --ink: #1d1016; --rose: #f39ab0; --rose-deep: #e07f98; --sun: #fbb9c8; --soft: #c9dedb;
+  /* The desk is at least this high, and taller when what is on it needs more */
+  --desk: 148px; --small-print: 45px;
+  position: relative; overflow: clip; background: #05090b; color: #fff;
+}
+.dark .stage { --rose: #c46c86; --rose-deep: #a4536c; --sun: #d3839a; }
+.stage p, .stage h1 { margin: 0; }
+
+.scene { position: relative; overflow: hidden; height: calc(100svh - var(--small-print) - var(--desk)); min-height: 350px; max-height: 1050px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.scene.ready { cursor: grab; }
+.scene.ready:active { cursor: grabbing; }
+.handle { position: absolute; inset: 0; }
+.handle:focus-visible { z-index: 5; outline: 3px solid #fff; outline-offset: -7px; pointer-events: none; }
+
+.scanner, .hall { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.scanner { left: 0; background: radial-gradient(62% 58% at 50% 66%, #12363a, #081518 62%, #05090b); }
+.hall { right: 0; background: linear-gradient(105deg, transparent 38%, var(--sun) 38% 62%, transparent 62%), var(--rose); color: var(--ink); }
+.hall::before { content: ''; position: absolute; inset: auto 0 0; height: 21%; background: var(--rose-deep); }
+.hall-view { position: absolute; top: 0; bottom: 0; }
+.case { position: absolute; left: 0; will-change: transform; }
+.tag-place { position: absolute; }
+.tag { display: block; width: 100%; height: auto; font-family: 'B612', system-ui, sans-serif; overflow: visible; }
+.tag-paper { fill: #fffdf6; } .tag text { fill: var(--ink); } .tag-hole { fill: #c4b8a4; }
+.tag-string { fill: none; stroke: #1d1016; stroke-width: 3; }
+.rubber { position: absolute; left: 0; right: 0; bottom: 0; overflow: hidden; background: #17181c; box-shadow: inset 0 3px 0 #3c3e45, inset 0 -5px 0 #0a0b0d; }
+.rubber i { position: absolute; inset: 0 -180px 0 0; background: repeating-linear-gradient(90deg, transparent 0 86px, #33353c 86px 90px); will-change: transform; }
+
+.beam { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #f2fffc; pointer-events: none; }
+/* Behind the case, in the colour of what is in the beam, and only then */
+.glow, .glow i { position: absolute; top: 0; bottom: 0; right: 0; }
+.glow { width: min(300px, 62%); background: linear-gradient(270deg, rgb(150 235 220 / .24), transparent 34%); }
+.glow i { left: 0; opacity: 0; transition: opacity .16s; background: linear-gradient(270deg, rgb(255 129 38 / .85), rgb(255 129 38 / .3) 34%, transparent); }
+.glow i + i { background: linear-gradient(270deg, rgb(79 151 255 / .9), rgb(79 151 255 / .32) 34%, transparent); }
+.glow.up i:first-child, .glow.down i:last-child { opacity: 1; }
+
+/* All that is said above the case. The middle column is the number, and its middle is the beam, however wide it gets. */
+.head { position: absolute; top: 0; left: 0; display: grid; grid-template: "left number ." minmax(0, 1fr) "asked asked ." auto / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding-top: 14px; pointer-events: none; }
+.left { grid-area: left; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 40px 18px 0 var(--gutter); }
+.stage h1 { font-size: clamp(34px, 3.9vw, 66px); line-height: 1; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; }
+.stage .what p { margin-top: 6px; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.25; white-space: nowrap; color: var(--soft); }
+.about { max-width: 10em; text-align: right; font-size: 19px; line-height: 1.2; }
+/* Light on the dark side of the beam and dark on the light one */
+.number { grid-area: number; margin: -.12em 0; padding: .12em 0; line-height: .82; font-weight: 700; letter-spacing: -.055em; white-space: nowrap; font-variant-numeric: tabular-nums; color: transparent; background: linear-gradient(90deg, #fff 50%, var(--ink) 50%); background-clip: text; -webkit-background-clip: text; }
+.head:not(.stacked *, .short *) .number { align-self: end; margin-bottom: calc(2px - .12em); }
+.number small { margin-left: .06em; font-size: .5em; letter-spacing: 0; }
+/* The question right above the tags, and the answer right above the stamp */
+.asked { grid-area: asked; justify-self: start; width: var(--line); min-height: 1.27em; padding: 0 6px; text-align: center; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; outline: 0; }
+
+/* No room for the number beside the question, so it comes below */
+.stacked .head { grid-template: "what what ." auto "about number ." minmax(0, 1fr) "asked asked ." auto / minmax(0, 1fr) auto minmax(0, 1fr); padding-top: 54px; }
+.stacked .left { display: contents; }
+.stage.stacked .what p { white-space: normal; }
+.stacked .what { grid-area: what; width: var(--line); padding: 0 8px 0 var(--gutter); }
+.stacked .about { grid-area: about; justify-self: end; margin-right: 14px; }
+.stacked h1 { font-size: 44px; }
+.short .left { gap: 12px; padding: 34px 12px 0 var(--gutter); }
+.short .asked { font-size: 18px; }
+.short .run { top: 0; min-height: 38px; }
+.short h1 { font-size: 27px; }
+.stage.short .what p { margin-top: 4px; font-size: 13.5px; line-height: 1.15; white-space: normal; text-wrap: balance; }
+.short .about { flex: none; max-width: 8.6em; font-size: 15px; }
+.phone .head { padding-top: 47px; }
+.phone h1 { font-size: clamp(21px, 7.1vw, 36px); }
+.stage.phone .what p { margin-top: 3px; font-size: clamp(11px, 3.42vw, 14.5px); }
+.phone .about { max-width: 10.4em; margin-right: 9px; font-size: clamp(11.5px, 3.5vw, 16px); }
+.phone .asked { display: grid; align-content: end; min-height: 36px; font-size: clamp(13px, 3.95vw, 16.5px); line-height: 1.12; }
+/* Beside the edge of the next one, until somebody has pulled one */
+.grab { position: absolute; max-width: 7.4em; padding-right: .7em; text-align: right; font-size: clamp(22px, 2vw, 30px); line-height: 1.14; font-weight: 700; letter-spacing: -.02em; transform: translateY(50%); pointer-events: none; }
+.phone .grab { max-width: 5.2em; padding-right: .5em; font-size: 15px; }
+.sign { position: absolute; left: 0; text-align: center; font-size: clamp(26px, 3.4vw, 50px); font-weight: 700; letter-spacing: -.02em; color: var(--xr-shell); transform: translateY(50%); pointer-events: none; }
+.hint { position: absolute; width: 8.2em; padding-right: 1em; text-align: right; font-size: clamp(24px, 2.7vw, 42px); line-height: 1.14; font-weight: 700; letter-spacing: -.02em; transform: translateY(50%); pointer-events: none; }
+
+/* The two answers, tied to the handle, and what really happened */
+.answers, .stamped { position: absolute; inset: 0; pointer-events: none; }
+.answers { animation: appear .3s backwards; }
+.strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.strings line { stroke: #f2ead6; stroke-width: 2.5; }
+.paper { position: absolute; display: grid; place-items: center; border-radius: 5px; background: #fffdf6; color: var(--ink); font-weight: 700; line-height: 1; letter-spacing: -.02em; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .25s cubic-bezier(.2, .8, .3, 1); }
+.paper.canceled { padding-right: .6em; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 34%, 100% 66%, calc(100% - 14px) 100%, 0 100%); }
+.paper.stayed { padding-left: .6em; clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 66%, 0 34%); }
+.paper::after { content: ''; position: absolute; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #b9a98c; }
+.paper.canceled::after { right: 5px; }
+.paper.stayed::after { left: 5px; }
+.paper.held { z-index: 2; transition: none; cursor: grabbing; }
+.paper:focus-visible { outline: 0; background: var(--rose); }
+.paper:focus-visible::before { content: ''; position: absolute; inset: 4px; border: 3px solid var(--ink); }
+@media (hover: hover) { .answers .paper:hover { background: #ffe9a8; } }
+.truth { position: absolute; left: 0; right: 0; display: grid; justify-items: center; padding-bottom: 4px; }
+.truth b { padding: .16em .42em .22em; border: .1em solid #fff; border-radius: .16em; background: #05090b; color: #fff; line-height: 1; letter-spacing: -.02em; white-space: nowrap; transform: rotate(-3deg); }
+/* One after the other: the tag that was not taken drops, the stamp lands, and the other tag goes with it */
+.stamped .paper { opacity: 0; pointer-events: none; transition: none; }
+.stamped .other { animation: drop .5s cubic-bezier(.5, 0, .9, .6); }
+.stamped .mine { animation: stay .52s; }
+.now .truth b { animation: slam .24s .3s cubic-bezier(.6, 0, .9, .4) backwards; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes drop { from { opacity: 1; } 70% { opacity: 1; } to { opacity: 0; transform: translateY(260px) rotate(24deg); } }
+@keyframes stay { from, to { opacity: 1; } }
+@keyframes slam { from { transform: rotate(-8deg) scale(1.5); opacity: 0; } 35% { opacity: 1; } }
+
+/* Right below the case: what to do, and the date under the number */
+.desk { position: relative; display: grid; grid-template: "say say" auto "date next" 1fr / calc(var(--line) - var(--gutter)) minmax(0, 1fr); align-items: center; gap: 4px 26px; min-height: var(--desk); padding: 13px var(--gutter) 12px; background: #0b0f12; }
+.desk:not(.rest) .say { padding-right: 80px; }
+.say { grid-area: say; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-height: 1.3em; font-size: 22px; line-height: 1.28; font-weight: 700; letter-spacing: -.015em; }
+.say p { outline: 0; }
+.say button { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.date { grid-area: date; align-self: start; }
+.date label { display: block; font-size: 17px; }
+/* Six stops and the real day. The slider itself lies unseen on top. */
+.stops { --thumb: 30px; position: relative; display: block; height: 38px; }
+.stops i { position: absolute; top: 50%; left: calc(var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb))); }
+.stops .rail { left: 11px; right: 11px; height: 8px; margin-top: -4px; border-radius: 4px; background: #3a4246; }
+.stops .rail.full { right: auto; width: calc(4px + var(--at) * (100% - var(--thumb))); background: #fff; transition: width .16s; }
+.stops .stop { width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: #3a4246; }
+.stops .stop.full { background: #fff; }
+/* The day it was really booked */
+.stops .stop.real { width: 6px; height: 34px; margin: -17px -3px; border-radius: 3px; background: var(--rose); }
+.stops .grip { width: var(--thumb); height: var(--thumb); margin: calc(var(--thumb) / -2); border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #0b0f12; transition: left .16s; }
+.stops input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.stops input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 38px; }
+.stops input::-moz-range-thumb { width: 30px; height: 38px; border: 0; }
+.stops:focus-within .grip { outline: 3px solid var(--rose); outline-offset: 5px; }
+.stage .date .ends { position: relative; height: 1.3em; font-size: 14.5px; color: var(--soft); white-space: nowrap; }
+.ends .last { position: absolute; right: 0; }
+.ends b { position: absolute; left: calc(15px + var(--at) * (100% - 30px)); color: var(--rose); transform: translateX(-50%); }
+.ends b.first { left: 0; transform: none; }
+.ends b.last { left: auto; right: 0; transform: none; }
+.ends b.near { transform: translateX(-84%); }
+.next { grid-area: next; justify-self: end; }
+.run { position: absolute; right: var(--gutter); top: 6px; min-height: 44px; padding: 0 4px; font-size: 16px; color: var(--soft); text-decoration: underline; text-underline-offset: 4px; }
+.next, .stuck button { min-height: 52px; padding: 0 26px; border-radius: 7px; background: #fff; color: #0b0f12; font-size: 18px; font-weight: 700; white-space: nowrap; }
+@media (hover: hover) { .next:hover { background: #ffe9a8; } }
+.next:focus-visible { outline-offset: 3px; }
+.stuck { position: absolute; z-index: 5; inset: auto 0 0; display: grid; justify-items: center; gap: 12px; padding: 26px var(--gutter); background: #0b0f12; text-align: center; }
+
+.small-print { margin: 0; min-height: 45px; padding: 12px var(--gutter); background: #0b0f12; border-top: 1px solid #2a3135; color: #c9dedb; font-size: 13.5px; line-height: 1.45; }
+.small-print a, .small-print button { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.small-print a { margin-right: 12px; }
+
+@media (max-width: 759px) {
+  .stage { --desk: 143px; --small-print: 48px; }
+  .scene { min-height: 497px; }
+  .desk { padding: 8px var(--gutter) 6px; gap: 2px 12px; }
+  .desk.rest { grid-template: "say next" auto "date date" auto / minmax(0, 1fr) auto; align-content: space-between; }
+  .desk:not(.rest) { display: block; }
+  .say { font-size: clamp(15px, 4.35vw, 17px); text-wrap: pretty; }
+  .date label { font-size: clamp(14px, 4.1vw, 16px); }
+  .stage .date .ends { font-size: 13.5px; }
+  .next { min-height: 48px; padding: 0 16px; font-size: 17px; }
+  .small-print { min-height: 48px; line-height: 1.35; padding: 7px var(--gutter); font-size: 12.5px; }
+}
+/* Too short for everything: the small print waits below */
+@media (max-width: 759px) and (max-height: 740px) { .stage { --small-print: 0px; } }
+
+/* How good it is: a staircase of suitcases */
+.good { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.15fr); gap: 40px clamp(36px, 7vw, 120px); align-items: start; padding: clamp(40px, 7vw, 96px) var(--gutter) 40px; background: var(--wall); color: var(--on-wall); --accent: currentColor; }
+.good h2 { margin: 0; font-size: clamp(32px, 4.4vw, 62px); line-height: 1; letter-spacing: -.045em; font-weight: 700; text-wrap: balance; }
+.good p { margin: 18px 0 0; max-width: 60ch; font-size: 17px; line-height: 1.5; }
+.good figure { margin: 0; }
+.stairs { display: flex; }
+.stairs button { flex: 1; min-width: 0; text-align: left; }
+.stairs svg { display: block; width: 100%; height: auto; }
+.stairs path { fill: currentColor; }
+.stairs .stayed { fill-opacity: .13; }
+.stairs .on .stayed { fill-opacity: .3; }
+.stairs .on g path { fill: #7b2b4a; }
+.dark .stairs .on g path { fill: #f7a9bb; }
+.stairs span { display: block; padding: 6px 0 0 2px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.stairs .on span { font-weight: 700; }
+.good figcaption { margin-top: 10px; min-height: 3em; font-size: 16px; line-height: 1.5; }
+.good details { grid-column: 1 / -1; border-top: 2px solid; }
+.good summary { padding: 14px 0; font-size: 17px; font-weight: 700; cursor: pointer; }
+.good details > div { columns: 2 320px; column-gap: 48px; padding-bottom: 20px; }
+.good details p { margin: 0 0 14px; font-size: 15px; break-inside: avoid; }
+.good details a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 860px) { .good { grid-template-columns: minmax(0, 1fr); } }

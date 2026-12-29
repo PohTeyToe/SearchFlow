@@ -73,7 +73,7 @@ export const SettingsPage: React.FC = () => {
                     <h2>About</h2>
                     <p><strong>SearchFlow Dashboard</strong></p>
                     <p>Built with React, TypeScript, Zustand, and Tailwind CSS</p>
-                    <p className="lead">The guests on the first page are real past hotel bookings, put together into invented nights. Everything else is simulated traffic, plus the results of a saved dbt test run.</p>
+                    <p className="lead">The suitcases on the first page are 40 real past hotel bookings. Everything else is simulated traffic, plus the results of a saved dbt test run.</p>
                 </section>
             </div>
         </MainLayout>
