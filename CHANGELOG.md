@@ -16,7 +16,7 @@ All notable changes to SearchFlow are documented in this file.
 - The file importer keeps earlier batches. All three writers upgrade a DuckDB file from an older version, once and in one transaction
 - Several clicks on one search, or several bookings on one click, no longer push a rate past 100%. Clicks and bookings that match no search stay out of segments, recommendations and emails
 - The booking model is tested on bookings whose inputs it never saw in training: AUC 0.88 and accuracy 0.82, instead of 0.89 and 0.83 on an easier split
-- The recommender is compared with simply showing the most popular items. On generated traffic the popular items win, see `docs/ML_MODELS.md`
+- The recommender only suggests destinations. Before, search phrases filled almost every place in its list. It is also compared with simply showing the most popular items. `docs/ML_MODELS.md` has both results and why the new score is easy to reach on generated traffic
 - On a phone, the tables fit, the menu stays open during development, and the search history is no longer cut off
 - The ML API no longer makes up answers. Without a trained model, the recommendation, sentiment and churn endpoints answer 503 with the reason. A churn request must send the booking's features: before, they were derived from the user ID. `/monitor/drift` answers 404 before the first check
 - The documented model scores are the ones `scripts/evaluate_model.py` prints. Scores that no run reproduces are gone

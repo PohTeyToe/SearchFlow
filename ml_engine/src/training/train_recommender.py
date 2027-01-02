@@ -163,6 +163,11 @@ def generate_item_features(items: list[str]) -> pd.DataFrame:
     return features
 
 
+def positive_items(pairs: pd.DataFrame) -> set[str]:
+    """Items that can be recommended. In the warehouse only clicks rate 3, which leaves search phrases out."""
+    return set(pairs.loc[pairs.rating.ge(3), "item_id"])
+
+
 def split_interactions(data: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Hide one positive pair per sampled user, keeping both IDs in training."""
     pairs = data.groupby(["user_id", "item_id"], as_index=False, sort=True).rating.max()
@@ -261,7 +266,7 @@ def train_recommender(
     with mlflow.start_run():
         print("\n[3/4] Evaluating held-out items...")
         recommender = HybridRecommender(n_factors=factors)
-        recommender.fit(train_df, items_df, feature_cols)
+        recommender.fit(train_df, items_df, feature_cols, positive_items(train_df))
         metrics = evaluate_ranking(recommender, test_df)
         metrics.update(popularity_baseline(train_df, test_df))
         mlflow.log_params(params)
@@ -271,7 +276,7 @@ def train_recommender(
             print(f"  Most popular unseen items, same users: {metrics['popular_recall_at_10']:.2%}")
             # The saved model can use all the interactions after evaluation.
             all_pairs = pd.concat([train_df, test_df]).sort_index()
-            recommender.fit(all_pairs, items_df, feature_cols)
+            recommender.fit(all_pairs, items_df, feature_cols, positive_items(all_pairs))
         else:
             print("  No eligible held-out pairs. Ranking metrics unavailable.")
 

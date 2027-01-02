@@ -6,8 +6,10 @@ personalized destination recommendations.
 """
 
 import os
+from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from itertools import islice
+from typing import Dict, List, Optional, Tuple
 
 import joblib
 import numpy as np
@@ -24,6 +26,14 @@ class RecommendationResult:
     recommendations: List[Dict]
     scores: List[float]
     algorithm: str
+
+
+def top_items(
+    scores: np.ndarray, index_to_item: Dict[int, str], top_n: int, allowed: Optional[Collection[str]]
+) -> List[Tuple[str, float]]:
+    """Best-scoring items first. Only allowed items take up places, None allows all."""
+    ranked = ((index_to_item[i], float(scores[i])) for i in np.argsort(scores)[::-1])
+    return list(islice((pair for pair in ranked if allowed is None or pair[0] in allowed), top_n))
 
 
 class CollaborativeFilter:
@@ -75,13 +85,16 @@ class CollaborativeFilter:
 
         return self
 
-    def predict(self, user_id: str, top_n: int = 10) -> List[Tuple[str, float]]:
+    def predict(
+        self, user_id: str, top_n: int = 10, allowed: Optional[Collection[str]] = None
+    ) -> List[Tuple[str, float]]:
         """
         Predict top-N items for a user.
 
         Args:
             user_id: User identifier
             top_n: Number of recommendations
+            allowed: Items that may be returned, all if None
 
         Returns:
             List of (item_id, score) tuples
@@ -95,10 +108,7 @@ class CollaborativeFilter:
         # Score all items
         scores = np.dot(self.item_factors, user_vec)
 
-        # Get top-N
-        top_indices = np.argsort(scores)[::-1][:top_n]
-
-        return [(self.index_to_item[i], float(scores[i])) for i in top_indices]
+        return top_items(scores, self.index_to_item, top_n, allowed)
 
 
 class ContentBasedFilter:
@@ -136,13 +146,16 @@ class ContentBasedFilter:
 
         return self
 
-    def predict(self, liked_items: List[str], top_n: int = 10) -> List[Tuple[str, float]]:
+    def predict(
+        self, liked_items: List[str], top_n: int = 10, allowed: Optional[Collection[str]] = None
+    ) -> List[Tuple[str, float]]:
         """
         Predict similar items based on user's liked items.
 
         Args:
             liked_items: List of item_ids the user has interacted with
             top_n: Number of recommendations
+            allowed: Items that may be returned, all if None
 
         Returns:
             List of (item_id, score) tuples
@@ -163,10 +176,7 @@ class ContentBasedFilter:
         for idx in liked_indices:
             avg_similarity[idx] = -1
 
-        # Get top-N
-        top_indices = np.argsort(avg_similarity)[::-1][:top_n]
-
-        return [(self.index_to_item[i], float(avg_similarity[i])) for i in top_indices]
+        return top_items(avg_similarity, self.index_to_item, top_n, allowed)
 
 
 class HybridRecommender:
@@ -177,6 +187,9 @@ class HybridRecommender:
     - Collaborative: Captures user behavior patterns
     - Content-based: Handles cold-start with item features
     """
+
+    # On the class so that models saved before this setting existed still load.
+    recommendable: Optional[Collection[str]] = None
 
     def __init__(
         self,
@@ -194,7 +207,8 @@ class HybridRecommender:
         self,
         interactions_df: pd.DataFrame,
         items_df: pd.DataFrame,
-        feature_cols: List[str]
+        feature_cols: List[str],
+        recommendable: Optional[Collection[str]] = None
     ) -> 'HybridRecommender':
         """
         Fit both models on training data.
@@ -203,7 +217,11 @@ class HybridRecommender:
             interactions_df: User-item interactions [user_id, item_id, rating]
             items_df: Item features [item_id, ...feature_cols]
             feature_cols: Columns to use for content-based filtering
+            recommendable: Items that may be recommended, all if None. The others, such as
+                search phrases, still shape the user's taste
         """
+        self.recommendable = recommendable
+
         # Fit collaborative filter
         self.collaborative.fit(interactions_df)
 
@@ -234,8 +252,8 @@ class HybridRecommender:
         seen = set(user_items)
         # Both candidate lists can contain history, especially in small catalogs.
         limit = top_n * 2 + len(seen)
-        collab_recs = self.collaborative.predict(user_id, limit)
-        content_recs = self.content_based.predict(user_items, limit)
+        collab_recs = self.collaborative.predict(user_id, limit, self.recommendable)
+        content_recs = self.content_based.predict(user_items, limit, self.recommendable)
 
         # Combine scores
         combined_scores = {}

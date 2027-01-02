@@ -133,7 +133,7 @@ The [FastAPI service](ml_engine/api/main.py) loads artifacts at startup. An unca
 | Task | What runs | What the evaluation means |
 |---|---|---|
 | Hotel cancellation | XGBoost on 14 features, with signed SHAP contributions in log-odds | The test set holds out distinct booking inputs. Booking changes and waiting times may only be known later in the reservation. |
-| Recommendations | Truncated SVD and cosine similarity over TF-IDF character sequences in item names | On one generated warehouse sample, [popular unseen items beat the hybrid](docs/ML_MODELS.md#evaluation) with 31 top-ten hits versus 3 for the same 100 users. Unseen users get an empty list. |
+| Recommendations | Truncated SVD and cosine similarity over TF-IDF character sequences in item names | On one generated warehouse sample, the hybrid [finds the hidden destination for 98 of 100 users](docs/ML_MODELS.md#evaluation) and popular unseen items for 31. The users' own searches name that destination, so this does not show good personalization. Unseen users get an empty list. |
 | Review sentiment | TF-IDF and logistic regression by default, with an optional DistilBERT training path | Generated reviews exercise the code. They cannot establish accuracy on real reviews. |
 
 ### Cancellation benchmark
