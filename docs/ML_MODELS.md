@@ -8,7 +8,7 @@ SearchFlow includes three models served through a FastAPI endpoint at `http://lo
 |-|-|-|
 | Churn | Hotel Booking Demand, 119,390 raw rows | [Grouped holdout results](../README.md#cancellation-benchmark) |
 | Sentiment | Generated reviews, or your own CSV | None: generated text says nothing about real reviews |
-| Recommendations | Warehouse interactions, synthetic data or Booking.com trips | Popular unseen items beat the hybrid on a generated warehouse sample |
+| Recommendations | Warehouse interactions, synthetic data or Booking.com trips | [Finds the hidden destination for 98 of 100 generated users](#evaluation), because their searches name it |
 
 ---
 
@@ -30,12 +30,19 @@ Duplicate user-item pairs keep the strongest rating. The trainer hides one posit
 
 The [trainer](../ml_engine/src/training/train_recommender.py) also ranks the most popular items missing from each user’s training history. Popularity counts distinct training users per item and breaks ties by item ID. Both methods exclude the same seen items and use the same held-out pairs. MLflow and `training_results/recommender_results.json` include the baseline under `popular_*` alongside the model metrics.
 
-**Popularity won on the generated warehouse sample.** The [warehouse fixture](../scripts/check_warehouse.py) produced 4,784 distinct user-item pairs and 469 items in one run. Of 100 held-out items, the hybrid returned 3 in its top ten and popularity returned 31. These numbers describe the generated traffic only. They give no evidence that personalization improves real bookings.
+**The hybrid used to lose because it recommended search phrases.** Training treats searches and clicked destinations as items, and the hybrid ranked both. A phrase such as "cheap flights to Rome" took 993 of its 1,000 top-ten places, but the hidden item is always a clicked destination. Now only items with a rating of at least 3 in the training data can be recommended. Searches still shape the user's taste.
+
+The [warehouse fixture](../scripts/check_warehouse.py) with seed 42 gives 4,784 distinct user-item pairs, 469 items and 100 test users:
 
 | Ranking method | Recall@10 | Precision@10 | NDCG@10 |
 |---|---|---|---|
-| Hybrid | 0.03 | 0.003 | 0.0122 |
+| Hybrid, before the fix | 0.03 | 0.003 | 0.0117 |
+| Hybrid, after the fix | 0.98 | 0.098 | 0.6970 |
 | Most popular unseen items | 0.31 | 0.031 | 0.1574 |
+
+Four more seeds (1 to 4) gave recall of 0.01 to 0.05 before, 0.94 to 0.98 after, and 0.26 to 0.29 for popular items.
+
+**The 0.98 does not show good personalization.** In the generated traffic, a click always goes to the destination named in the search before it. So each test user's own searches name the hidden destination. Listing the unseen destinations a user has searched for finds all 100. In a separate check, the searches naming the hidden destination were left out. The hybrid then averaged 0.25 over the five seeds and popular items 0.29, about what random picks from 36 destinations give. These numbers describe generated traffic only and say nothing about real bookings.
 
 ### Serving
 

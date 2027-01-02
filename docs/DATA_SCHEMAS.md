@@ -41,7 +41,7 @@ A zero denominator produces zero in this mart. With one search, one click and tw
 ## Marketing, ML and downstream tables
 
 - [mart_user_segments](../dbt_transform/models/marts/marketing/mart_user_segments.sql) assigns one segment per user in priority order. A recent booking must have a linked click and search to end abandonment.
-- [mart_recommendations](../dbt_transform/models/marts/marketing/mart_recommendations.sql) ranks destinations from similar travelers using validated journeys. The [ML trainer](../ml_engine/src/training/train_recommender.py) separately scores search queries and linked click destinations.
+- [mart_recommendations](../dbt_transform/models/marts/marketing/mart_recommendations.sql) ranks destinations from similar travelers using validated journeys. The [ML trainer](../ml_engine/src/training/train_recommender.py) separately learns from search queries and linked click destinations, and recommends only destinations.
 - [mart_ml_features](../dbt_transform/models/marts/ml/mart_ml_features.sql) reads the [hotel bookings table](../scripts/load_hotel_bookings.py) separately from travel events.
 - [PostgreSQL setup](../scripts/init_databases.sql) defines the CRM segments and email queue. See [reverse ETL](../reverse_etl/src/syncs) for the destination mappings, including Redis.
 

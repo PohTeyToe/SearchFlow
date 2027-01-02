@@ -41,6 +41,37 @@ def test_ranking_does_not_repeat_training_items():
     assert items == ["D"]
 
 
+def test_only_chosen_items_are_recommended_and_searches_still_count(monkeypatch, tmp_path):
+    from unittest.mock import MagicMock
+
+    # More phrases than places, so they would crowd the cities out of the list.
+    cities = ["Paris", "Tokyo", "Miami"]
+    phrases = [f"{kind} {city}" for city in cities for kind in
+               ("flights to", "hotels in", "cheap", "car rental", "weekend in", "visit", "stay in", "trip to", "deals")]
+    pairs = pd.DataFrame(
+        [(f"u{i}", phrase, 1.0) for i in range(3) for phrase in phrases]
+        + [(f"u{i}", city, 3.0) for i in range(3) for city in cities]
+        + [("searcher", "flights to Tokyo", 1.0), ("searcher", "hotels in Tokyo", 1.0)],
+        columns=["user_id", "item_id", "rating"],
+    )
+    monkeypatch.setattr(trainer, "mlflow", MagicMock())
+    monkeypatch.setattr(trainer, "load_training_data", lambda *args: (pairs, "warehouse"))
+    model, _ = trainer.train_recommender(model_path=str(tmp_path / "models" / "recommendation"))
+    for top_n in (1, 10):
+        items = [r["item_id"] for r in model.predict("searcher", top_n).recommendations]
+        assert set(items) <= set(cities)
+        assert len(items) == min(top_n, len(cities))
+        assert items[0] == "Tokyo"
+
+
+def test_models_saved_before_the_setting_still_predict():
+    data = ratings()
+    features = trainer.generate_item_features(["A", "B", "C", "D"])
+    model = HybridRecommender(n_factors=2).fit(data, features, [c for c in features if c != "item_id"])
+    del model.recommendable  # as unpickled from an older file
+    assert [r["item_id"] for r in model.predict("x").recommendations] == ["D"]
+
+
 def test_content_comes_from_item_text_and_is_order_independent():
     names = ["Paris", "Paris hotels", "Tokyo"]
     features = trainer.generate_item_features(names).set_index("item_id")
